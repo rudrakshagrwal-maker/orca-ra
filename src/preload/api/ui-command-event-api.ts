@@ -87,6 +87,8 @@ export type UiCommandEventApi = {
   getJiraSavedFilters?: () => Promise<JiraSavedFilterState>
   mutateJiraSavedFilters?: (mutation: JiraSavedFilterMutation) => Promise<JiraSavedFilterState>
   get: () => Promise<PersistedUIState>
+  localFreeMemory?: (hostId: string) => Promise<number | null>
+  nextWindowPainting?: (previous?: string) => Promise<{ name: string; src: string } | null>
   set: (args: Partial<PersistedUIState>) => Promise<void>
   /** Unlike web set, rejects transport failures so the diff writer retries unacknowledged patches. */
   setWithAck?: (args: Partial<PersistedUIState>) => Promise<void>

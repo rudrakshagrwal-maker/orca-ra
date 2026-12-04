@@ -13,6 +13,8 @@ import type {
 
 export const uiStateAndMenuCommandsApi = {
   get: () => ipcRenderer.invoke('ui:get'),
+  localFreeMemory: (hostId) => ipcRenderer.invoke('ui:localFreeMemory', hostId),
+  nextWindowPainting: (previous) => ipcRenderer.invoke('ui:nextWindowPainting', previous),
   set: (args) => ipcRenderer.invoke('ui:set', args),
   setWithAck: (args) => ipcRenderer.invoke('ui:set', args),
   recordFeatureInteraction: (id) => ipcRenderer.invoke('ui:recordFeatureInteraction', id),

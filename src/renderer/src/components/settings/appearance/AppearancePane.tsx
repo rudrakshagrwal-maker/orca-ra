@@ -18,6 +18,7 @@ import {
   getLanguageEntries,
   getLayoutEntries,
   getIdleAgentSleepEntry,
+  getPaintedBackgroundEntry,
   getThemeEntries,
   getTypographyEntries,
   getZoomEntries
@@ -32,6 +33,7 @@ import { AppIconSelector } from './AppIconSelector'
 import { normalizeAppIconId } from '../../../../../shared/app-icon'
 import { getRendererAppPlatform } from '@/app-shell/platform/renderer-app-platform'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { SHOW_APP_THEME_SETTINGS } from '@/app-shell/fork-surface-visibility'
 import { SHOW_UI_LANGUAGE_SETTING } from '@/i18n/supported-languages'
 import { useTranslate } from '@/i18n/use-translate'
 
@@ -123,7 +125,8 @@ export function AppearancePane({
   const interfaceSearchEntries = [
     { title: interfaceTitle },
     ...(isWebClient ? [] : [getIdleAgentSleepEntry(t)]),
-    ...getThemeEntries(),
+    ...(window.api?.ui?.nextWindowPainting ? [getPaintedBackgroundEntry(t)] : []),
+    ...(SHOW_APP_THEME_SETTINGS ? getThemeEntries() : []),
     ...getCodeEditorThemeEntries(),
     ...getZoomEntries(),
     ...getTypographyEntries(),

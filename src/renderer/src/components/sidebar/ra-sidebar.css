@@ -87,7 +87,7 @@
   padding: 0 8px;
   border-radius: 11px;
   color: var(--ra-need);
-  background: rgb(115 201 190 / 8%);
+  background: color-mix(in srgb, var(--ra-need) 8%, transparent);
   font: 12px var(--ra-mono);
 }
 .ra-need-pill > span {

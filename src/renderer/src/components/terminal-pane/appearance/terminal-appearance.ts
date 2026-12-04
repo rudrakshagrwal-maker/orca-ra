@@ -206,8 +206,11 @@ export function applyTerminalAppearance(
   paneLastThemeMode: Map<number, 'dark' | 'light'>
 ): void {
   const paneStyles = resolvePaneStyleOptions(settings)
-  const xtermTheme = raTerminalTheme(settings, systemPrefersDark)
-  publishTerminalViewAttributes(xtermTheme, 'dark', settings)
+  const theme = raTerminalTheme(settings, systemPrefersDark)
+  const painted = settings.paintedBackground === true && Boolean(window.api?.ui?.nextWindowPainting)
+  // The pane paints the 78% tint once, including behind the WebGL canvas.
+  const xtermTheme = painted && theme ? { ...theme, background: '#08080800' } : theme
+  publishTerminalViewAttributes(theme, 'dark', settings)
 
   const terminalFontWeights = resolveTerminalFontWeights(
     settings.terminalFontWeight,
@@ -219,21 +222,20 @@ export function applyTerminalAppearance(
   )
 
   for (const pane of manager.getPanes()) {
+    pane.terminal.options.allowTransparency = painted
     // Why value-gated: writing options.theme rebuilds the palette, discarding TUI OSC 4/10/11/12 mutations; skip on no-op change.
     if (xtermTheme && !composedTerminalThemesEqual(pane.terminal.options.theme, xtermTheme)) {
       pane.terminal.options.theme = xtermTheme
     }
     // Use configured background: preserving live OSC-11 mutations above means a TUI background change does not re-gate contrast.
     const minimumContrastRatio = resolveTerminalMinimumContrastRatio(
-      xtermTheme?.background,
+      theme?.background,
       'dark',
       settings.terminalMinimumContrastRatio
     )
     if (pane.terminal.options.minimumContrastRatio !== minimumContrastRatio) {
       pane.terminal.options.minimumContrastRatio = minimumContrastRatio
     }
-    // Why clear explicitly: allowTransparency has rendering cost and a stale `true` could bleed in from a prior opacity.
-    pane.terminal.options.allowTransparency = false
     const cursorStyle = settings.terminalCursorStyle ?? 'block'
     pane.terminal.options.cursorStyle = cursorStyle
     pane.terminal.options.cursorInactiveStyle = resolveTerminalCursorInactiveStyle(cursorStyle)

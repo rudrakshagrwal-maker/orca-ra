@@ -15,6 +15,7 @@ import { useUnreadDockBadge } from './hooks/useUnreadDockBadge'
 import { AppBackgroundServices } from './app-shell/AppBackgroundServices'
 import { AppRootSurfaces } from './app-shell/AppRootSurfaces'
 import { AppWorkspaceShell } from './app-shell/AppWorkspaceShell'
+import { PaintedWindowBackground } from './app-shell/appearance/PaintedWindowBackground'
 import {
   MAC_TRAFFIC_LIGHTS_WIDTH,
   WINDOW_CONTROLS_HEIGHT,
@@ -88,6 +89,7 @@ function App(): React.JSX.Element {
         } as React.CSSProperties
       }
     >
+      <PaintedWindowBackground />
       <TooltipProvider>
         <ConfirmationDialogProvider>
           <BrowserPagePrompts />

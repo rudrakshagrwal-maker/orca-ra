@@ -12,6 +12,7 @@ import {
   type SettingsSearchableSelectOption
 } from '../form-controls/SettingsSearchableSelect'
 import { useAppStore } from '../../../store/index'
+import { SHOW_APP_THEME_SETTINGS } from '@/app-shell/fork-surface-visibility'
 import { useShortcutKeyComboDetails } from '@/hooks/useShortcutLabel'
 import { ShortcutHintList } from './AppearanceShortcutHintList'
 import { FontAutocomplete } from './fonts/FontAutocomplete'
@@ -28,6 +29,7 @@ import { DEFAULT_APP_FONT_FAMILY } from '../../../../../shared/constants'
 import {
   getCodeEditorThemeEntries,
   getLanguageEntries,
+  getPaintedBackgroundEntry,
   getIdleAgentSleepEntry,
   getThemeEntries,
   getTypographyEntries,
@@ -108,6 +110,7 @@ export function AppearanceInterfaceSection({
   const themeEntry = getThemeEntries()[0]
   const themeLabel = t('auto.components.settings.AppearancePane.932ff1fbff', 'Theme')
   const idleAgentSleepEntry = getIdleAgentSleepEntry(t)
+  const paintedBackgroundEntry = getPaintedBackgroundEntry(t)
   const typographyEntry = getTypographyEntries()[0]
   const zoomEntry = getZoomEntries()[0]
   const reduceVisualEffectsEntry = getReduceVisualEffectsEntries()[0]
@@ -139,24 +142,45 @@ export function AppearanceInterfaceSection({
 
   return (
     <div className="divide-y divide-border/40">
-      <SearchableSetting
-        title={themeLabel}
-        description={themeEntry?.description}
-        keywords={themeEntry?.keywords ?? ['dark', 'light', 'system']}
-        forceVisible={forceVisiblePrimary}
-      >
-        <SettingsRow
-          label={themeLabel}
-          control={
-            <AppearanceThemeControl
-              label={themeLabel}
-              settings={settings}
-              updateSettings={updateSettings}
-              applyTheme={applyTheme}
-            />
-          }
-        />
-      </SearchableSetting>
+      {SHOW_APP_THEME_SETTINGS ? (
+        <SearchableSetting
+          title={themeLabel}
+          description={themeEntry?.description}
+          keywords={themeEntry?.keywords ?? ['dark', 'light', 'system']}
+          forceVisible={forceVisiblePrimary}
+        >
+          <SettingsRow
+            label={themeLabel}
+            control={
+              <AppearanceThemeControl
+                label={themeLabel}
+                settings={settings}
+                updateSettings={updateSettings}
+                applyTheme={applyTheme}
+              />
+            }
+          />
+        </SearchableSetting>
+      ) : null}
+
+      {window.api?.ui?.nextWindowPainting ? (
+        <SearchableSetting {...paintedBackgroundEntry} forceVisible={forceVisiblePrimary}>
+          <SettingsRow
+            label={paintedBackgroundEntry.title}
+            control={
+              <SettingsSegmentedControl
+                ariaLabel={paintedBackgroundEntry.title}
+                value={settings.paintedBackground === true ? 'on' : 'off'}
+                onChange={(value) => updateSettings({ paintedBackground: value === 'on' })}
+                options={[
+                  { value: 'off', label: t('settings.appearance.paintingOff', 'Off') },
+                  { value: 'on', label: t('settings.appearance.paintingOn', 'On') }
+                ]}
+              />
+            }
+          />
+        </SearchableSetting>
+      ) : null}
 
       {window.api?.settings ? (
         <SearchableSetting
@@ -186,41 +210,43 @@ export function AppearanceInterfaceSection({
         </SearchableSetting>
       ) : null}
 
-      {themeSlots.map((slot) => (
-        <SearchableSetting
-          key={slot.base}
-          title={slot.title}
-          description={t(
-            'auto.components.settings.AppearanceInterfaceSection.themeSlot.description',
-            'App colors for this mode.'
-          )}
-          keywords={[
-            'plugin',
-            'theme',
-            'terminal',
-            slot.base,
-            ...translateSearchKeyword(
-              'auto.components.settings.appearance.search.matchTerminal',
-              'match terminal',
-              undefined,
-              t
-            )
-          ]}
-          forceVisible={forceVisiblePrimary}
-        >
-          <SettingsRow
-            label={slot.title}
-            control={
-              <AppearanceThemeSlotSelect
-                base={slot.base}
+      {SHOW_APP_THEME_SETTINGS
+        ? themeSlots.map((slot) => (
+            <SearchableSetting
+              key={slot.base}
+              title={slot.title}
+              description={t(
+                'auto.components.settings.AppearanceInterfaceSection.themeSlot.description',
+                'App colors for this mode.'
+              )}
+              keywords={[
+                'plugin',
+                'theme',
+                'terminal',
+                slot.base,
+                ...translateSearchKeyword(
+                  'auto.components.settings.appearance.search.matchTerminal',
+                  'match terminal',
+                  undefined,
+                  t
+                )
+              ]}
+              forceVisible={forceVisiblePrimary}
+            >
+              <SettingsRow
                 label={slot.title}
-                settings={settings}
-                updateSettings={updateSettings}
+                control={
+                  <AppearanceThemeSlotSelect
+                    base={slot.base}
+                    label={slot.title}
+                    settings={settings}
+                    updateSettings={updateSettings}
+                  />
+                }
               />
-            }
-          />
-        </SearchableSetting>
-      ))}
+            </SearchableSetting>
+          ))
+        : null}
 
       {editorThemeSlots.map((slot) => (
         <SearchableSetting

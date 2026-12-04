@@ -5,6 +5,7 @@ import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { translateSearchKeyword } from '../search/settings-search-keywords'
 import { SHOW_UI_LANGUAGE_SETTING } from '@/i18n/supported-languages'
+import { SHOW_APP_THEME_SETTINGS } from '@/app-shell/fork-surface-visibility'
 import { getMenuBarIconEntries, getSystemTrayEntries } from './appearance-system-presence-search'
 import { getReduceVisualEffectsEntries } from './appearance-reduce-visual-effects-search'
 import { getAppIconEntries } from './appearance-app-icon-search'
@@ -27,6 +28,13 @@ export const getThemeEntries = createLocalizedCatalog((): SettingsSearchEntry[] 
     ]
   }
 ])
+
+export function getPaintedBackgroundEntry(t: Translate = translate): SettingsSearchEntry {
+  return {
+    title: t('settings.appearance.paintingBehindWindow', 'Painting behind the window'),
+    keywords: ['wallpaper', 'background']
+  }
+}
 
 export const getCodeEditorThemeEntries = createLocalizedCatalog((): SettingsSearchEntry[] => [
   {
@@ -241,8 +249,10 @@ export function getAppearancePaneSearchEntries(
 ): SettingsSearchEntry[] {
   return [
     ...getAppearanceSectionEntries(),
-    ...(options.showDesktopThemeImports === false ? [] : [getIdleAgentSleepEntry()]),
-    ...getThemeEntries(),
+    ...(options.showDesktopThemeImports === false
+      ? []
+      : [getIdleAgentSleepEntry(), getPaintedBackgroundEntry()]),
+    ...(SHOW_APP_THEME_SETTINGS ? getThemeEntries() : []),
     ...getCodeEditorThemeEntries(),
     ...(SHOW_UI_LANGUAGE_SETTING ? getLanguageEntries() : []),
     ...getTypographyEntries(),
