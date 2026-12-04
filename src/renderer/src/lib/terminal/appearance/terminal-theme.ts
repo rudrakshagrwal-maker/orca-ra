@@ -1,0 +1,135 @@
+import { getTheme, getThemeNames } from './terminal-themes-data'
+import {
+  makeCustomTerminalThemeSelection,
+  normalizeTerminalCustomThemes,
+  terminalCustomThemeToXtermTheme
+} from '../../../../../shared/terminal-themes/terminal-custom-themes'
+import type { TerminalCustomTheme } from '../../../../../shared/terminal-themes/terminal-custom-themes'
+import {
+  DEFAULT_TERMINAL_THEME_DARK,
+  DEFAULT_TERMINAL_THEME_LIGHT,
+  resolveTerminalPalette
+} from '../../../../../shared/terminal-themes/terminal-theme-selection'
+import type { TerminalPaletteSettings } from '../../../../../shared/terminal-themes/terminal-theme-selection'
+import type { ITheme } from '@xterm/xterm'
+import type { GlobalSettings } from '../../../../../shared/global-settings-types'
+
+export const BUILTIN_TERMINAL_THEME_NAMES = getThemeNames()
+
+export { DEFAULT_TERMINAL_THEME_DARK, DEFAULT_TERMINAL_THEME_LIGHT }
+// RA: Missing divider preferences use the same dim border as Tango Black chrome.
+export const DEFAULT_TERMINAL_DIVIDER_DARK = '#1c1c1c'
+export const DEFAULT_TERMINAL_DIVIDER_LIGHT = '#d4d4d8'
+
+export type EffectiveTerminalAppearance = {
+  mode: 'dark' | 'light'
+  sourceTheme: 'system' | 'dark' | 'light'
+  themeName: string
+  dividerColor: string
+  theme: ITheme | null
+  systemPrefersDark: boolean
+}
+
+export type TerminalThemeOption = {
+  value: string
+  label: string
+  group: 'built-in' | 'imported' | 'plugin'
+  sourceLabel?: string
+  mode?: TerminalCustomTheme['mode']
+  previewTheme: ITheme | null
+}
+
+export function getSystemPrefersDark(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return true
+  }
+  return window.matchMedia('(prefers-color-scheme: dark)').matches
+}
+
+export function getAvailableTerminalThemeOptions(
+  settings: Pick<GlobalSettings, 'terminalCustomThemes' | 'terminalPluginPalettes'>
+): TerminalThemeOption[] {
+  const builtinOptions = BUILTIN_TERMINAL_THEME_NAMES.map((name) => ({
+    value: name,
+    label: name,
+    group: 'built-in' as const,
+    previewTheme: getTheme(name)
+  }))
+  const customOptions = normalizeTerminalCustomThemes(settings.terminalCustomThemes).map(
+    (theme) => ({
+      value: makeCustomTerminalThemeSelection(theme.id),
+      label: theme.name,
+      group: 'imported' as const,
+      sourceLabel:
+        theme.source === 'warp' ? 'Warp' : theme.source === 'ghostty' ? 'Ghostty' : 'Manual',
+      mode: theme.mode,
+      previewTheme: terminalCustomThemeToXtermTheme(theme)
+    })
+  )
+  return [...builtinOptions, ...customOptions]
+}
+
+export function resolveEffectiveTerminalAppearance(
+  settings: Pick<
+    GlobalSettings,
+    | 'theme'
+    | 'terminalThemeDark'
+    | 'terminalDividerColorDark'
+    | 'terminalUseSeparateLightTheme'
+    | 'terminalThemeLight'
+    | 'terminalCustomThemes'
+    | 'terminalPluginPalettes'
+    | 'terminalDividerColorLight'
+  > &
+    TerminalPaletteSettings,
+  systemPrefersDark = getSystemPrefersDark()
+): EffectiveTerminalAppearance {
+  const { mode, useLightVariant, themeName, theme } = resolveTerminalPalette(
+    settings,
+    systemPrefersDark
+  )
+  const dividerColor = useLightVariant
+    ? normalizeColor(settings.terminalDividerColorLight, DEFAULT_TERMINAL_DIVIDER_LIGHT)
+    : normalizeColor(settings.terminalDividerColorDark, DEFAULT_TERMINAL_DIVIDER_DARK)
+
+  return {
+    mode,
+    sourceTheme: settings.theme,
+    themeName,
+    dividerColor,
+    theme,
+    systemPrefersDark
+  }
+}
+
+export function normalizeColor(value: string | undefined, fallback: string): string {
+  const trimmed = value?.trim()
+  if (!trimmed) {
+    return fallback
+  }
+  return trimmed
+}
+
+export function clampNumber(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value))
+}
+
+export function resolvePaneStyleOptions(
+  settings: Pick<
+    GlobalSettings,
+    | 'terminalInactivePaneOpacity'
+    | 'terminalActivePaneOpacity'
+    | 'terminalPaneOpacityTransitionMs'
+    | 'terminalDividerThicknessPx'
+    | 'terminalFocusFollowsMouse'
+  >
+) {
+  return {
+    inactivePaneOpacity: clampNumber(settings.terminalInactivePaneOpacity, 0, 1),
+    activePaneOpacity: clampNumber(settings.terminalActivePaneOpacity, 0, 1),
+    opacityTransitionMs: clampNumber(settings.terminalPaneOpacityTransitionMs, 0, 5000),
+    dividerThicknessPx: clampNumber(settings.terminalDividerThicknessPx, 1, 32),
+    // Why no clamping: boolean pass-through. Both true and false are valid.
+    focusFollowsMouse: settings.terminalFocusFollowsMouse
+  }
+}

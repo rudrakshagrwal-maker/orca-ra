@@ -1,0 +1,23 @@
+import { useAppStore } from '@/store'
+import { useSystemPrefersDark } from '@/hooks/theme/use-system-prefers-dark'
+import { resolvePaintedDark } from '@/app-shell/appearance/terminal-app-theme'
+
+/** The mode the Appearance setting asks for; it picks the app and terminal theme slots. */
+export function useSettingsDarkTheme(): boolean {
+  const theme = useAppStore((s) => s.settings?.theme ?? 'system')
+  const systemPrefersDark = useSystemPrefersDark()
+  // `orca plugin shot --theme` paints the other mode for one capture, leaving the setting alone.
+  // RA: plugin capture overrides are removed.
+  return theme === 'system' ? systemPrefersDark : theme === 'dark'
+}
+
+/** The mode Orca is painted in: the requested one, unless Match Terminal follows a terminal
+ *  theme of the other mode. */
+export function useDocumentDarkTheme(): boolean {
+  const requestedDark = useSettingsDarkTheme()
+  const systemPrefersDark = useSystemPrefersDark()
+  const paintedDark = useAppStore((s) =>
+    resolvePaintedDark(s.settings, requestedDark, systemPrefersDark)
+  )
+  return paintedDark
+}

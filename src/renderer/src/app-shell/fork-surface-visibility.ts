@@ -1,0 +1,9 @@
+export const SHOW_REMOTE_SERVER_UI = false
+export const SHOW_HOST_MANAGEMENT = false
+export const SHOW_QUICK_COMMANDS = false
+export const SHOW_NATIVE_CHAT_CREATION = false
+export const SHOW_SESSION_SEARCH = false
+export const SHOW_SIDEBAR_FILES = false
+export const SHOW_KEEP_AWAKE = true
+export const SHOW_ORCHESTRATION_WALKTHROUGH = false
+export const SHOW_HELP_LINKS = false

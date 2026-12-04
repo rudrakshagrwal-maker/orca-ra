@@ -1,0 +1,45 @@
+// RA: Remove unused surfaces and their startup dependencies from the lean fork.
+
+import { BrowserWindow, ipcMain, Notification } from 'electron'
+
+import type { RuntimeDesktopSurface } from '../runtime/construction/runtime-desktop-surface'
+import { translateMain } from '../i18n/main-i18n'
+import { encodeRepoIconPng } from './electron-repo-icon-png'
+import { fetchWithElectronManualRedirects } from './electron-manual-redirect-fetch'
+import { ORCA_SIDEBAR_INPUTS_IS_MAIN } from '../../shared/sidebar-inputs-switch'
+
+export const electronRuntimeDesktopSurface: RuntimeDesktopSurface = {
+  translateNotification: translateMain,
+
+  showNotification: ({ title, body }) => {
+    if (!Notification.isSupported()) {
+      return false
+    }
+    new Notification({ title, body }).show()
+    return true
+  },
+  sendToRenderers: (channel, payload) => {
+    for (const window of BrowserWindow.getAllWindows()) {
+      if (window.isDestroyed()) {
+        continue
+      }
+      try {
+        window.webContents.send(channel, payload)
+      } catch {
+        // A renderer can disappear between isDestroyed() and send().
+      }
+    }
+  },
+  findWindowById: (id) => BrowserWindow.fromId(id),
+  
+  onIpc: (channel, listener) => {
+    ipcMain.on(channel, listener as Parameters<typeof ipcMain.on>[1])
+  },
+  removeIpcListener: (channel, listener) => {
+    ipcMain.removeListener(channel, listener as Parameters<typeof ipcMain.removeListener>[1])
+  },
+  // Only the phone icon source needs these codecs and fetcher.
+  ...(ORCA_SIDEBAR_INPUTS_IS_MAIN
+    ? { encodeRepoIconPng, fetchRepoIcon: fetchWithElectronManualRedirects }
+    : {})
+}

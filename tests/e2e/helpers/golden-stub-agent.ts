@@ -1,0 +1,81 @@
+import { existsSync, readFileSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import type { Page } from '@stablyai/playwright-test'
+import { expect } from '@stablyai/playwright-test'
+import { focusActiveTerminalInput, waitForTerminalOutput } from './terminal'
+import type { BuiltInWindowsTerminalShell } from '../../../src/shared/windows-terminal-shell'
+
+export const GOLDEN_STUB_READY_MARKER = 'GOLDEN_STUB_AGENT_READY'
+export const GOLDEN_STUB_EXIT_MARKER = 'GOLDEN_STUB_AGENT_EXITED'
+
+/** Agents exposed by the fixture directory for tab-bar detection. */
+export const GOLDEN_STUB_AGENTS = [
+  { id: 'codex', menuItemName: /^Codex(?:\s|$)/i },
+  { id: 'claude', menuItemName: /^Claude(?:\s|$)/i }
+] as const
+
+const fixtureDir = path.join(process.cwd(), 'tests', 'e2e', 'fixtures', 'golden-stub-agent')
+
+export function getGoldenStubAgentLaunchEnv(options: { inputLog?: string } = {}): NodeJS.ProcessEnv {
+  const pathKey = Object.keys(process.env).find((key) => key.toLowerCase() === 'path') ?? 'PATH'
+  return {
+    [pathKey]: [fixtureDir, process.env[pathKey] ?? ''].filter(Boolean).join(path.delimiter),
+    // RA: makes the stub log the raw stdin chunks it receives, for assertions on child-side input.
+    ...(options.inputLog ? { GOLDEN_STUB_INPUT_LOG: options.inputLog } : {})
+  }
+}
+
+/** RA: a fresh log path for GOLDEN_STUB_INPUT_LOG. */
+export function newGoldenStubInputLogPath(): string {
+  return path.join(os.tmpdir(), `golden-stub-input-${process.pid}-${Date.now()}.log`)
+}
+
+/** RA: the stdin chunks the stub process received so far, in order. */
+export function readGoldenStubReceivedInput(logPath: string): string[] {
+  return existsSync(logPath)
+    ? readFileSync(logPath, 'utf8')
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => JSON.parse(line) as string)
+    : []
+}
+
+export async function configureGoldenStubAgent(
+  page: Page,
+  options: {
+    agent?: (typeof GOLDEN_STUB_AGENTS)[number]['id'] | 'grok'
+    agentArgs?: string
+    /** Windows default shell the launch command must survive; ignored elsewhere. */
+    windowsShell?: BuiltInWindowsTerminalShell
+  } = {}
+): Promise<void> {
+  const agent = options.agent ?? 'codex'
+  await page.evaluate(
+    async ({ agent, agentArgs, windowsShell }) => {
+      const store = window.__store
+      if (!store) {
+        throw new Error('Orca store is unavailable')
+      }
+      await store.getState().updateSettings({
+        defaultTuiAgent: agent,
+        agentCmdOverrides: { [agent]: 'golden-stub-agent' },
+        agentDefaultArgs: { [agent]: agentArgs },
+        ...(windowsShell ? { terminalWindowsShell: windowsShell } : {})
+      })
+    },
+    { agent, agentArgs: options.agentArgs ?? '', windowsShell: options.windowsShell ?? null }
+  )
+}
+
+export async function launchGoldenStubAgentFromNewTab(
+  page: Page,
+  menuItemName: RegExp = /^Codex(?:\s|$)/i
+): Promise<void> {
+  await page.getByRole('button', { name: 'New tab' }).click({ force: true })
+  const launchOption = page.getByRole('menuitem', { name: menuItemName }).first()
+  await expect(launchOption).toBeVisible({ timeout: 15_000 })
+  await launchOption.click({ force: true })
+  await focusActiveTerminalInput(page)
+  await waitForTerminalOutput(page, GOLDEN_STUB_READY_MARKER, 20_000)
+}

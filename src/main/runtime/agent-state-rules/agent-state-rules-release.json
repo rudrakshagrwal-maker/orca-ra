@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "liveUpdatable": [
+    "claude",
+    "codex",
+    "unknown-pane"
+  ]
+}

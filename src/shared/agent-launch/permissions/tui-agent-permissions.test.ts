@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest'
+import {
+  applyAgentPermissionMode,
+  resolveAgentPermissionModeSummary,
+  AUTO_TUI_AGENT_ARGS,
+  YOLO_TUI_AGENT_ENV
+} from './tui-agent-permissions'
+
+describe('tui agent permissions', () => {
+  it.each(['yolo', 'manual'] as const)(
+    'applies auto to supporting agents while preserving the %s policy elsewhere',
+    (mode) => {
+      const previous = applyAgentPermissionMode({ mode })
+      const automatic = applyAgentPermissionMode({ mode: 'auto', ...previous })
+
+      expect(automatic.agentDefaultArgs).toMatchObject(AUTO_TUI_AGENT_ARGS)
+      expect(automatic.agentDefaultArgs.gemini).toBe(previous.agentDefaultArgs.gemini)
+      expect(automatic.agentDefaultEnv).toEqual(previous.agentDefaultEnv)
+      expect(resolveAgentPermissionModeSummary(automatic)).toBe('auto')
+      expect(applyAgentPermissionMode({ mode, ...automatic })).toEqual(previous)
+    }
+  )
+
+
+  it('preserves custom agent arguments when applying manual mode', () => {
+    const result = applyAgentPermissionMode({
+      mode: 'manual',
+      agentDefaultArgs: {
+        claude: '--dangerously-skip-permissions',
+        codex: '--model gpt-5'
+      },
+      agentDefaultEnv: YOLO_TUI_AGENT_ENV
+    })
+
+    expect(result.agentDefaultArgs.claude).toBe('')
+    expect(result.agentDefaultArgs.codex).toBe('--model gpt-5')
+    expect(result.agentDefaultEnv.goose).toEqual({})
+  })
+})

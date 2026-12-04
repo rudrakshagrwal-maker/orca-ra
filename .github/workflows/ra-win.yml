@@ -1,0 +1,108 @@
+name: Orca RA Windows
+
+# RA: Build an unsigned manual installer without an update feed or telemetry keys.
+on:
+  push:
+    branches: [ra]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ra-win
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build-win:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      NODE_OPTIONS: --max-old-space-size=4096
+      ORCA_BUILD_COMMIT: ${{ github.sha }}
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Setup pnpm from packageManager
+        uses: pnpm/setup@v2
+        with:
+          install: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # RA: build:desktop:assets resolves Expo and React Native from mobile/node_modules.
+      - uses: ./.github/actions/install-mobile-dependencies
+
+      - name: Typecheck
+        run: pnpm run typecheck:ci
+
+      # RA: build:release also builds native/ (the orca.exe CLI launcher electron-builder packs).
+      - name: Build app
+        run: pnpm build:release
+
+      - name: Prepare Electron runtime
+        run: pnpm run ensure:electron-runtime
+
+      - name: Package Windows installer
+        run: pnpm exec electron-builder --config config/electron-builder.config.cjs --win --publish never
+
+      # RA: keep the installer even when the boot gate fails, so it can be debugged locally.
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: orca-ra-installer
+          path: dist/Orca-RA-Setup-*.exe
+          retention-days: 3
+
+      # RA: boot gate. A build that crashes on start never reaches the release.
+      - name: Boot packaged app
+        timeout-minutes: 8
+        run: node config/scripts/desktop-distribution/runtime-verification/smoke-packaged-app-boot.mjs dist/win-unpacked
+
+      - name: Keep the previous installer and publish the new one
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # RA: The NSIS artifact includes the packaged version.
+          installers=(dist/Orca-RA-Setup-*.exe)
+          test "${#installers[@]}" -eq 1
+          test -s "${installers[0]}"
+          releases="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.tag_name == "ra-latest" or .tag_name == "ra-prev") | [.tag_name, .draft] | @tsv')"
+          if grep -Fxq $'ra-latest\tfalse' <<<"$releases"; then
+            prior_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/ra-latest" --jq .object.sha)"
+            if [[ "$prior_sha" == "$GITHUB_SHA" ]]; then
+              exit 0
+            fi
+            backup_dir="$(mktemp -d)"
+            gh release download ra-latest --pattern 'Orca-RA-Setup-*.exe' --dir "$backup_dir"
+            previous=("$backup_dir"/Orca-RA-Setup-*.exe)
+            test "${#previous[@]}" -eq 1
+            test -s "${previous[0]}"
+            if grep -q $'^ra-prev\t' <<<"$releases"; then
+              gh release delete ra-prev --yes --cleanup-tag
+            fi
+            gh release create ra-prev "${previous[0]}" --title "Orca RA ${prior_sha::7} (rollback)" \
+              --notes "Previous boot-tested installer" --latest=false --target "$prior_sha"
+          fi
+          if grep -q $'^ra-latest\t' <<<"$releases"; then
+            gh release delete ra-latest --yes --cleanup-tag
+          fi
+          gh release create ra-latest "${installers[0]}" --title "Orca RA ${GITHUB_SHA::7}" \
+            --notes ok --latest --target "$GITHUB_SHA"
