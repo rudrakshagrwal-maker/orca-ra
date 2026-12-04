@@ -120,7 +120,8 @@ export function buildSettingsNavigationMetadata(
     ...buildRemoteSettingsSections(options, runtimeEnvironmentsSearchEntry, reposById, t)
   ].filter(
     (section) =>
-      (section.id !== 'servers' || SHOW_REMOTE_SERVER_UI || requestedPane === 'servers') &&
+      // RA 4 Dec: Machines (paired Orca servers: Hetzner box, Mac mini) always shows.
+      (section.id !== 'servers' || true || SHOW_REMOTE_SERVER_UI || requestedPane === 'servers') &&
       (section.id !== 'ssh' || SHOW_HOST_MANAGEMENT || requestedPane === 'ssh') &&
       (section.id !== 'quick-commands' || SHOW_QUICK_COMMANDS || requestedPane === 'quick-commands') &&
       // RA: settings retain terminal, launch, host and orchestration controls only.

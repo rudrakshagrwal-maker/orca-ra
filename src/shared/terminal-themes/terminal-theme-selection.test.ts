@@ -62,7 +62,7 @@ describe('plugin terminal palettes', () => {
   })
 
   it('falls back to the default theme for a missing or malformed snapshot', () => {
-    const fallback = { foreground: '#d3d7cf', background: '#000000' }
+    const fallback = { foreground: '#d4d4d4', background: '#080808' }
     for (const terminalPluginPalettes of [[], [{ id, colors: { background: 'red;' } }]]) {
       expect(
         resolveConfiguredTerminalColors(
@@ -75,7 +75,7 @@ describe('plugin terminal palettes', () => {
 
   it('stops painting while its plugin is off and paints again once it is back on', () => {
     const selected = { ...base, terminalThemeDark: id, terminalPluginPalettes: [{ id, colors }] }
-    const fallback = { foreground: '#d3d7cf', background: '#000000' }
+    const fallback = { foreground: '#d4d4d4', background: '#080808' }
     expect(
       resolveConfiguredTerminalColors({ ...selected, disabledPlugins: ['samples.dusk'] }, true)
     ).toEqual(fallback)
@@ -114,7 +114,7 @@ describe('deleting an imported terminal theme (#32138)', () => {
     const { updates, undo } = terminalCustomThemeRemoval(settings, 'warp:dusk')
     expect(updates).toEqual({
       terminalCustomThemes: [kept],
-      terminalThemeDark: 'Tango Black',
+      terminalThemeDark: 'Orca Black',
       terminalColorOverrides: undefined,
       terminalThemeLight: 'Builtin Tango Light',
       terminalColorOverridesLight: undefined

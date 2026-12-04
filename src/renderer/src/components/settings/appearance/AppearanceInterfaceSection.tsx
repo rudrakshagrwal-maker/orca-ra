@@ -7,6 +7,7 @@ import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { ReduceVisualEffectsSetting } from './ReduceVisualEffectsSetting'
 import { getReduceVisualEffectsEntries } from './appearance-reduce-visual-effects-search'
 import { AppearanceAdvancedDisclosure } from './AppearanceAdvancedDisclosure'
+import { WindowPaintingPicker } from './WindowPaintingPicker'
 import {
   SettingsSearchableSelect,
   type SettingsSearchableSelectOption
@@ -111,6 +112,7 @@ export function AppearanceInterfaceSection({
   const themeLabel = t('auto.components.settings.AppearancePane.932ff1fbff', 'Theme')
   const idleAgentSleepEntry = getIdleAgentSleepEntry(t)
   const paintedBackgroundEntry = getPaintedBackgroundEntry(t)
+  const paintingLibrary = window.api?.ui?.windowPaintings
   const typographyEntry = getTypographyEntries()[0]
   const zoomEntry = getZoomEntries()[0]
   const reduceVisualEffectsEntry = getReduceVisualEffectsEntries()[0]
@@ -163,7 +165,7 @@ export function AppearanceInterfaceSection({
         </SearchableSetting>
       ) : null}
 
-      {window.api?.ui?.nextWindowPainting ? (
+      {paintingLibrary ? (
         <SearchableSetting {...paintedBackgroundEntry} forceVisible={forceVisiblePrimary}>
           <SettingsRow
             label={paintedBackgroundEntry.title}
@@ -179,6 +181,13 @@ export function AppearanceInterfaceSection({
               />
             }
           />
+          {settings.paintedBackground === true && (
+            <WindowPaintingPicker
+              library={paintingLibrary}
+              selected={settings.windowPainting}
+              onSelect={(name) => updateSettings({ windowPainting: name })}
+            />
+          )}
         </SearchableSetting>
       ) : null}
 

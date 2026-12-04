@@ -4,6 +4,22 @@ import { platformBindings } from './definitions-support'
 
 export const KEYBINDING_DEFINITION_CORE_1: readonly KeybindingDefinition[] = [
   {
+    id: 'app.newAgentBar',
+    title: 'Open new agent bar',
+    group: 'Global',
+    scope: 'global',
+    searchKeywords: ['agent', 'launch'],
+    defaultBindings: platformBindings(['Mod+Shift+K'])
+  },
+  {
+    id: 'app.openAgentsBoard',
+    title: 'Open All agents',
+    group: 'Global',
+    scope: 'global',
+    searchKeywords: ['agent', 'board'],
+    defaultBindings: platformBindings(['Mod+2'])
+  },
+  {
     id: 'view.tasks',
     title: 'Toggle tasks',
     group: 'Global',

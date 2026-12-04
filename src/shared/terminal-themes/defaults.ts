@@ -1,6 +1,31 @@
 import type { TerminalThemeMap } from './types'
 
 export const DEFAULT_TERMINAL_THEMES: TerminalThemeMap = {
+  'Orca Black': {
+    background: '#080808',
+    foreground: '#d4d4d4',
+    cursor: '#e6e6e6',
+    cursorAccent: '#080808',
+    selectionBackground: '#2e3436',
+    selectionForeground: '#d4d4d4',
+    black: '#1f1f1f',
+    red: '#c87878',
+    green: '#5fb878',
+    yellow: '#d7a87a',
+    blue: '#7fb4e0',
+    magenta: '#ba9bc7',
+    cyan: '#93bac4',
+    white: '#d4d4d4',
+    brightBlack: '#6b6b6b',
+    brightRed: '#df9393',
+    brightGreen: '#9fbf9f',
+    brightYellow: '#e7bc92',
+    brightBlue: '#a0c9e9',
+    brightMagenta: '#d0afd8',
+    brightCyan: '#afd3dc',
+    brightWhite: '#ededed'
+  },
+
   // RA: Exact Tango ANSI palette on a pure-black terminal canvas.
   'Tango Black': {
     background: '#000000',

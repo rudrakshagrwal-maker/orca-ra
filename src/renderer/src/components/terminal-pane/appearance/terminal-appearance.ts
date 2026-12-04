@@ -53,34 +53,9 @@ export function resolveRaTerminalMetrics(
   }
 }
 
-const RA_TERMINAL_PALETTE = {
-  background: '#080808',
-  foreground: '#d4d4d4',
-  cursor: '#e6e6e6',
-  black: '#1f1f1f',
-  red: '#c87878',
-  green: '#5fb878',
-  yellow: '#d7a87a',
-  blue: '#7fb4e0',
-  magenta: '#ba9bc7',
-  cyan: '#93bac4',
-  white: '#d4d4d4',
-  brightBlack: '#6b6b6b',
-  brightRed: '#df9393',
-  brightGreen: '#9fbf9f',
-  brightYellow: '#e7bc92',
-  brightBlue: '#a0c9e9',
-  brightMagenta: '#d0afd8',
-  brightCyan: '#afd3dc',
-  brightWhite: '#ededed'
-}
-
 function raTerminalTheme(settings: GlobalSettings, systemPrefersDark: boolean): ITheme | null {
   return composeActiveTerminalTheme(
-    {
-      ...resolveEffectiveTerminalAppearance(settings, systemPrefersDark).theme,
-      ...RA_TERMINAL_PALETTE
-    },
+    resolveEffectiveTerminalAppearance(settings, systemPrefersDark).theme,
     { ...settings, terminalBackgroundOpacity: undefined }
   )
 }
@@ -208,8 +183,10 @@ export function applyTerminalAppearance(
   const paneStyles = resolvePaneStyleOptions(settings)
   const theme = raTerminalTheme(settings, systemPrefersDark)
   const painted = settings.paintedBackground === true && Boolean(window.api?.ui?.nextWindowPainting)
-  // The pane paints the 78% tint once, including behind the WebGL canvas.
+  // Paint the theme's tint once behind the transparent WebGL canvas.
   const xtermTheme = painted && theme ? { ...theme, background: '#08080800' } : theme
+  const paintedTint =
+    painted && theme?.background ? `color-mix(in srgb, ${theme.background} 86%, transparent)` : null
   publishTerminalViewAttributes(theme, 'dark', settings)
 
   const terminalFontWeights = resolveTerminalFontWeights(
@@ -222,6 +199,11 @@ export function applyTerminalAppearance(
   )
 
   for (const pane of manager.getPanes()) {
+    if (paintedTint) {
+      pane.container.style.setProperty('--ra-painted-pane', paintedTint)
+    } else {
+      pane.container.style.removeProperty('--ra-painted-pane')
+    }
     pane.terminal.options.allowTransparency = painted
     // Why value-gated: writing options.theme rebuilds the palette, discarding TUI OSC 4/10/11/12 mutations; skip on no-op change.
     if (xtermTheme && !composedTerminalThemesEqual(pane.terminal.options.theme, xtermTheme)) {

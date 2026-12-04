@@ -14,7 +14,17 @@ import type {
 export const uiStateAndMenuCommandsApi = {
   get: () => ipcRenderer.invoke('ui:get'),
   localFreeMemory: (hostId) => ipcRenderer.invoke('ui:localFreeMemory', hostId),
-  nextWindowPainting: (previous) => ipcRenderer.invoke('ui:nextWindowPainting', previous),
+  nextWindowPainting: (previous, selected) =>
+    ipcRenderer.invoke('ui:nextWindowPainting', previous, selected),
+  windowPaintings: {
+    pending: () => ipcRenderer.invoke('ui:windowPaintings:pending'),
+    thumbnails: () => ipcRenderer.invoke('ui:windowPaintings:thumbnails'),
+    readOriginal: (name) => ipcRenderer.invoke('ui:windowPaintings:readOriginal', name),
+    write: (original, jpeg) => ipcRenderer.invoke('ui:windowPaintings:write', original, jpeg),
+    add: () => ipcRenderer.invoke('ui:windowPaintings:add'),
+    remove: (name) => ipcRenderer.invoke('ui:windowPaintings:remove', name),
+    openFolder: () => ipcRenderer.invoke('ui:windowPaintings:openFolder')
+  },
   set: (args) => ipcRenderer.invoke('ui:set', args),
   setWithAck: (args) => ipcRenderer.invoke('ui:set', args),
   recordFeatureInteraction: (id) => ipcRenderer.invoke('ui:recordFeatureInteraction', id),

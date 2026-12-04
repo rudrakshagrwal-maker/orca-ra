@@ -20,11 +20,8 @@ import { classifyProfileStateStorage } from '../database/profile-state-storage-c
 import { migrateProfileStateToSqlite } from '../startup/profile-state-migration'
 import { ensureProfileStateAuthorityMarker } from '../database/profile-state-authority-marker'
 
-export type ProfileStateOfflineLocation = {
-  dataFile: string
-  databaseFile: string
-  profileId: string
-}
+import type { ProfileStateOfflineLocation } from '../../../../shared/profile-state-storage-paths'
+export type { ProfileStateOfflineLocation } from '../../../../shared/profile-state-storage-paths'
 
 export type AgentHookSettings = Pick<
   GlobalSettings,

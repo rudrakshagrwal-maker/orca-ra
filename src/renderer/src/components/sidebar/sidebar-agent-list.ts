@@ -44,6 +44,42 @@ export type SidebarRow = {
   closed: boolean
 }
 
+function sidebarHostAliases(hostOptions: SidebarHostOption[]) {
+  return new Map(
+    hostOptions.flatMap(
+      (host) => host.aliasHostIds?.map((alias) => [alias, host.id] as const) ?? []
+    )
+  )
+}
+
+export function buildSidebarProjects(
+  projectState: ReturnType<typeof selectRaProjectState>,
+  worktrees: ReadonlyMap<string, Worktree>,
+  hostOptions: SidebarHostOption[]
+) {
+  const aliases = sidebarHostAliases(hostOptions)
+  const worktreesByRepo = Map.groupBy(worktrees.values(), (worktree) => worktree.repoId)
+  return [
+    ...projectState.repos.map((repo) => {
+      const host = getRepoExecutionHostId(repo)
+      const owned = worktreesByRepo.get(repo.id) ?? []
+      return {
+        id: repo.id,
+        label: repo.displayName,
+        hostId: aliases.get(host) ?? host,
+        target: (owned.find((worktree) => worktree.isMainWorktree) ?? owned[0])?.id
+      }
+    }),
+    ...projectState.folders
+      .filter((folder) => !folder.isArchived)
+      .map((folder) => {
+        const id = folderWorkspaceKey(folder.id)
+        const host = getFolderWorkspaceHostId(folder, projectState.groups)
+        return { id, label: folder.name, hostId: aliases.get(host) ?? host, target: id }
+      })
+  ]
+}
+
 export function buildSidebarAgentList(
   tree: ReturnType<typeof buildSidebarAgentTree>,
   inputs: ReturnType<typeof readSidebarAgentRows>['inputs'],
@@ -56,11 +92,7 @@ export function buildSidebarAgentList(
   const folders = new Map<string, (typeof projectState.folders)[number]>(
     projectState.folders.map((folder) => [folderWorkspaceKey(folder.id), folder])
   )
-  const aliasHosts = new Map(
-    hostOptions.flatMap(
-      (host) => host.aliasHostIds?.map((alias) => [alias, host.id] as const) ?? []
-    )
-  )
+  const aliasHosts = sidebarHostAliases(hostOptions)
   const sleepByTabId = new Map(
     Object.values(sleeping)
       .filter(isPaneSleepRecord)
@@ -169,6 +201,7 @@ export function groupSidebarRows(
   const yesterday = new Date(today).setDate(new Date(today).getDate() - 1)
   return [
     ['Today', rows.filter((row) => row.timestamp >= today)],
-    ['Yesterday', rows.filter((row) => row.timestamp >= yesterday && row.timestamp < today)]
+    ['Yesterday', rows.filter((row) => row.timestamp >= yesterday && row.timestamp < today)],
+    ['Older', rows.filter((row) => row.timestamp < yesterday)]
   ]
 }

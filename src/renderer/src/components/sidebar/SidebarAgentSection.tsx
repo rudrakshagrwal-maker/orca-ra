@@ -1,38 +1,46 @@
-import { useCallback, useDeferredValue, useMemo, useRef, useState, type ReactNode } from 'react'
-import { ChevronDown, Laptop, ListFilter, Plus, Search, Server } from 'lucide-react'
+import {
+  memo,
+  useCallback,
+  useDeferredValue,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode
+} from 'react'
+import { ListFilter, Plus, Search } from 'lucide-react'
 import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
 import { useAppStore } from '@/store'
 import { useWorktreeMap } from '@/store/slices/worktrees/listing/use-worktree-catalog'
-import { useNow } from '@/hooks/use-now'
+import { useOptionalShortcutLabel } from '@/hooks/useShortcutLabel'
 import { INLINE_ACTION_CLASS_NAMES } from '@/components/ui/sonner'
-import { getShortcutPlatform } from '@/lib/keyboard/shortcut-platform'
-import { activateAndRevealWorktree } from '@/lib/workspace/activation/worktree-activation'
+import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
 import { activateTabAndFocusPane } from '@/lib/workspace/tabs/activate-tab-and-focus-pane'
 import { pickerExecutionHosts } from '../../../../shared/execution-host/managed-orcad-execution-host'
 import { useSidebarAgentRows } from './use-sidebar-agent-rows'
 import {
   openSidebarBoard,
   showSidebarProjects,
-  useSidebarAgentShortcuts
+  useSidebarBoardOpen
 } from './use-sidebar-agent-shortcuts'
 import { buildSidebarAgentTree } from './sidebar-agent-tree'
 import {
   buildSidebarAgentList,
-  groupSidebarRows,
+  buildSidebarProjects,
   sidebarQuestion,
   type SidebarRow
 } from './sidebar-agent-list'
 import { selectRaProjectState } from './ra-project-rows'
 import { useSidebarHostScopeOptions } from './worktree-list/controls/use-sidebar-host-scope-options'
 import { SidebarAgentTreeRow } from './SidebarAgentTreeRow'
-import SidebarToolbar, { pairSidebarMachine, sidebarMachineName } from './SidebarToolbar'
+import SidebarToolbar from './SidebarToolbar'
+import { SidebarAgentGroups, SIDEBAR_AGENT_GROUPS as GROUPS } from './SidebarAgentGroups'
 import type { AddRemoteHostMode } from './host-admission/ssh/AddRemoteHostDialog'
 import { activateWorktreeAgentPane } from './workspace-card/activity/use-worktree-agent-activation'
 import { activateRetainedAgentRow } from './workspace-card/activity/activate-retained-agent-row'
 import { getFocusedAgentPaneKeyForWorktree } from './workspace-card/activity/focused-agent-row-highlight'
-
-const GROUPS = ['Machine', 'Company', 'State', 'Time'] as const
 
 export default function SidebarAgentSection({
   children
@@ -42,12 +50,30 @@ export default function SidebarAgentSection({
   const agentRows = useSidebarAgentRows()
   const rows = useDeferredValue(agentRows.rows)
   const inputs = useDeferredValue(agentRows.inputs)
+  const sleeping = useDeferredValue(useAppStore((s) => s.sleepingAgentSessionsByPaneKey))
+  const acknowledged = useDeferredValue(useAppStore((s) => s.acknowledgedAgentsByPaneKey))
+  return (
+    <SidebarAgentList rows={rows} inputs={inputs} sleeping={sleeping} acknowledged={acknowledged}>
+      {children}
+    </SidebarAgentList>
+  )
+}
+
+const SidebarAgentList = memo(function SidebarAgentList({
+  rows,
+  inputs,
+  sleeping,
+  acknowledged,
+  children
+}: ReturnType<typeof useSidebarAgentRows> & {
+  sleeping: ReturnType<typeof useAppStore.getState>['sleepingAgentSessionsByPaneKey']
+  acknowledged: ReturnType<typeof useAppStore.getState>['acknowledgedAgentsByPaneKey']
+  children?: ReactNode
+}): React.JSX.Element {
   const worktrees = useWorktreeMap()
   const projectState = useAppStore(useShallow(selectRaProjectState))
   const { hostOptions } = useSidebarHostScopeOptions()
-  const hosts = pickerExecutionHosts(hostOptions)
-  const sleeping = useAppStore((s) => s.sleepingAgentSessionsByPaneKey)
-  const acknowledged = useAppStore((s) => s.acknowledgedAgentsByPaneKey)
+  const hosts = useMemo(() => pickerExecutionHosts(hostOptions), [hostOptions])
   const focusedPane = useAppStore((s) =>
     s.activeWorktreeId ? getFocusedAgentPaneKeyForWorktree(s, s.activeWorktreeId) : null
   )
@@ -56,12 +82,11 @@ export default function SidebarAgentSection({
   const toggleCollapsed = useAppStore((s) => s.toggleCollapsedGroup)
   const [group, setGroup] = useState<(typeof GROUPS)[number]>('Machine')
   const [query, setQuery] = useState('')
-  const [revealedDone, setRevealedDone] = useState<ReadonlySet<string>>(new Set())
   const [retired, setRetired] = useState<ReadonlyMap<string, number>>(new Map())
   const [hostDialog, setHostDialog] = useState<AddRemoteHostMode | null>(null)
-  const searchRef = useRef<HTMLInputElement>(null)
-  const now = useNow(30_000)
-  const mac = getShortcutPlatform() === 'darwin'
+  const allOpen = useSidebarBoardOpen()
+  const boardShortcut = useOptionalShortcutLabel('app.openAgentsBoard')
+  const launchShortcut = useOptionalShortcutLabel('app.newAgentBar')
 
   const tree = useMemo(
     () =>
@@ -76,11 +101,34 @@ export default function SidebarAgentSection({
     () => buildSidebarAgentList(tree, inputs, projectState, worktrees, hostOptions, sleeping),
     [hostOptions, inputs, projectState, sleeping, tree, worktrees]
   )
+  const projects = useMemo(
+    () => buildSidebarProjects(projectState, worktrees, hostOptions),
+    [hostOptions, projectState, worktrees]
+  )
+  const occupiedProjects = useMemo(() => new Set(list.map((row) => row.companyId)), [list])
+  const byId = useMemo(() => new Map(list.map((row) => [row.id, row])), [list])
+  const parents = useMemo(
+    () =>
+      new Map(
+        [...tree.childrenByParentPaneKey].flatMap(([parent, workers]) =>
+          workers.map(({ paneKey }) => [paneKey, parent] as const)
+        )
+      ),
+    [tree.childrenByParentPaneKey]
+  )
+  const committedRows = useRef(byId)
+  useLayoutEffect(() => {
+    committedRows.current = byId
+  }, [byId])
 
   const available = list.filter(
     (row) => row.state !== 'Done' || retired.get(row.id) !== row.agent?.entry.stateStartedAt
   )
   const search = query.trim().toLowerCase()
+  const idleProjects = projects.filter(
+    (project) =>
+      !occupiedProjects.has(project.id) && (!search || project.label.toLowerCase().includes(search))
+  )
   const matches = available.filter(
     (row) =>
       !search ||
@@ -94,18 +142,11 @@ export default function SidebarAgentSection({
         (a.agent?.entry.stateStartedAt || a.timestamp) -
         (b.agent?.entry.stateStartedAt || b.timestamp)
     )
-  const jumps = available
-    .filter(
-      (row) =>
-        !row.closed &&
-        (row.state === 'Needs you' || row.dotState === 'working' || row.dotState === 'monitoring')
-    )
-    .slice(0, 7)
   const activate = useCallback((row: SidebarRow): void => {
     showSidebarProjects()
     const { agent, tab } = row
     if (!agent) {
-      activateAndRevealWorktree(tab.worktreeId)
+      activateAndRevealWorkspace(tab.worktreeId)
       activateTabAndFocusPane(tab.id, null)
       return
     }
@@ -116,62 +157,99 @@ export default function SidebarAgentSection({
       activateWorktreeAgentPane(tab.worktreeId, tab.id, paneKey)
     }
   }, [])
-  const allOpen = useSidebarAgentShortcuts(jumps, activate, searchRef)
-
-  const retire = (row: SidebarRow): void => {
-    const stamp = row.agent?.entry.stateStartedAt
-    if (stamp === undefined) {
-      return
-    }
-    setRetired((previous) => new Map(previous).set(row.id, stamp))
-    toast('Agent retired', {
-      position: 'bottom-center',
-      duration: 4000,
-      classNames: INLINE_ACTION_CLASS_NAMES,
-      action: {
-        label: 'Undo',
-        onClick: () =>
-          setRetired((previous) => {
-            const next = new Map(previous)
-            if (next.get(row.id) === stamp) {
-              next.delete(row.id)
-            }
-            return next
-          })
+  const getEventRow = useCallback((event: MouseEvent): SidebarRow | undefined => {
+    const id =
+      event.currentTarget.closest<HTMLElement>('[data-sidebar-agent-id]')?.dataset.sidebarAgentId
+    return id ? committedRows.current.get(id) : undefined
+  }, [])
+  const activateRow = useCallback(
+    (event: MouseEvent): void => {
+      const row = getEventRow(event)
+      if (row && !row.closed) {
+        activate(row)
       }
-    })
-  }
+    },
+    [activate, getEventRow]
+  )
+  const toggleWorkers = useCallback(
+    (event: MouseEvent): void => {
+      const row = getEventRow(event)
+      if (row) {
+        toggleCollapsed(`ra:sidebar-agent:${row.id}`)
+      }
+    },
+    [getEventRow, toggleCollapsed]
+  )
+  const retire = useCallback(
+    (event: MouseEvent): void => {
+      const row = getEventRow(event)
+      const stamp = row?.agent?.entry.stateStartedAt
+      if (!row || stamp === undefined) {
+        return
+      }
+      setRetired((previous) => new Map(previous).set(row.id, stamp))
+      toast('Agent retired', {
+        position: 'bottom-center',
+        duration: 4000,
+        classNames: INLINE_ACTION_CLASS_NAMES,
+        action: {
+          label: 'Undo',
+          onClick: () =>
+            setRetired((previous) => {
+              const next = new Map(previous)
+              if (next.get(row.id) === stamp) {
+                next.delete(row.id)
+              }
+              return next
+            })
+        }
+      })
+    },
+    [getEventRow]
+  )
 
-  const renderRows = (items: SidebarRow[], nested: boolean) => {
-    const byId = new Map(items.map((row) => [row.id, row]))
-    const childIds = nested
-      ? new Set(
-          items.flatMap(({ id }) =>
-            (tree.childrenByParentPaneKey.get(id) ?? []).map((worker) => worker.paneKey)
-          )
-        )
-      : new Set<string>()
+  const renderRows = (items: SidebarRow[]) => {
+    const included = new Set<string>()
+    for (const item of items) {
+      for (let id: string | undefined = item.id; id && !included.has(id); id = parents.get(id)) {
+        included.add(id)
+      }
+    }
+    const matchesHere = new Set(items.map((row) => row.id))
+    const workersByParent = new Map<string, SidebarRow[]>()
+    const roots: SidebarRow[] = []
+    for (const id of included) {
+      const row = byId.get(id)
+      if (!row) {
+        continue
+      }
+      let parent = parents.get(id)
+      while (parent && !byId.has(parent)) {
+        parent = parents.get(parent)
+      }
+      if (!parent) {
+        roots.push(row)
+      } else {
+        const workers = workersByParent.get(parent) ?? []
+        workers.push(row)
+        workersByParent.set(parent, workers)
+      }
+    }
     const renderRow = (row: SidebarRow): ReactNode => {
-      const workers = nested
-        ? (tree.childrenByParentPaneKey.get(row.id) ?? []).flatMap((worker) => {
-            const item = byId.get(worker.paneKey)
-            return item ? [item] : []
-          })
-        : []
+      const workers = workersByParent.get(row.id) ?? []
       const foldKey = `ra:sidebar-agent:${row.id}`
       const expanded = !!search || !collapsed.has(foldKey)
-      const index = jumps.indexOf(row)
+      const detail = row.agent?.childRow?.detail
       return (
-        <li key={row.id}>
+        <li key={row.id} data-sidebar-agent-id={row.id}>
           <SidebarAgentTreeRow
-            agent={row.agent}
+            toolName={detail?.kind === 'operation' ? detail.toolName : row.agent?.entry.toolName}
             agentType={row.agentType}
             dragTabId={!row.closed && row.agent?.rowSource !== 'subagent' ? row.tab.id : undefined}
             displayLabel={row.title}
             dotState={row.dotState}
             isUnvisited={tree.unvisitedPaneKeys.has(row.id)}
             timestamp={row.timestamp}
-            now={now}
             highlighted={
               !allOpen && (row.agent ? row.id === focusedPane : row.tab.id === activeTabId)
             }
@@ -179,12 +257,11 @@ export default function SidebarAgentSection({
             activationDisabled={row.closed}
             asleep={row.state === 'Asleep' && !row.closed}
             question={sidebarQuestion(row)}
-            shortcut={index === -1 ? undefined : index + 3}
             childAgentCount={workers.length}
             childAgentsExpanded={expanded}
-            onToggleChildAgents={search ? undefined : () => toggleCollapsed(foldKey)}
-            onRetire={row.state === 'Done' ? () => retire(row) : undefined}
-            onActivate={() => activate(row)}
+            onToggleChildAgents={search ? undefined : toggleWorkers}
+            onRetire={matchesHere.has(row.id) && row.state === 'Done' ? retire : undefined}
+            onActivate={activateRow}
           />
           {expanded && workers.length ? (
             <ul className="ra-agent-workers">{workers.map(renderRow)}</ul>
@@ -192,147 +269,8 @@ export default function SidebarAgentSection({
         </li>
       )
     }
-    return <ul>{items.filter((item) => !childIds.has(item.id)).map(renderRow)}</ul>
+    return <ul>{roots.map(renderRow)}</ul>
   }
-
-  const section = (
-    id: string,
-    label: string,
-    count: number,
-    content: ReactNode,
-    machine?: (typeof hosts)[number]
-  ) => {
-    const key = `ra:sidebar-group:${id}`
-    const open = !!search || !collapsed.has(key)
-    const Icon = machine ? (machine.kind === 'local' ? Laptop : Server) : ChevronDown
-    return (
-      <section key={id} className={machine ? 'ra-machine' : 'ra-company'}>
-        <button
-          type="button"
-          className="ra-group-heading"
-          aria-expanded={open}
-          aria-disabled={!!search}
-          onClick={search ? undefined : () => toggleCollapsed(key)}
-        >
-          {machine ? <ChevronDown className="ra-fold" size={9} aria-hidden="true" /> : null}
-          <Icon size={machine ? 14 : 9} aria-hidden="true" />
-          <span className="ra-agent-title">{label}</span>
-          {count ? <span className="ra-group-count">{count}</span> : null}
-        </button>
-        {open ? content : null}
-      </section>
-    )
-  }
-
-  const listedHosts = new Set<string>(hosts.map((host) => host.id))
-  const unlisted = matches.filter((row) => !row.hostId || !listedHosts.has(row.hostId))
-  const companiesForMachine = (rows: SidebarRow[]) =>
-    [...Map.groupBy(rows, (row) => row.companyId)].map(([id, company]) => {
-      const key = `ra:sidebar-group:mc:${company[0].hostId ?? ''}:${id}`
-      const open = !!search || !collapsed.has(key)
-      return (
-        <div key={id}>
-          <button
-            type="button"
-            className="ra-company-label"
-            aria-expanded={open}
-            onClick={search ? undefined : () => toggleCollapsed(key)}
-          >
-            <ChevronDown className="ra-fold" size={9} aria-hidden="true" />
-            {company[0].project}
-          </button>
-          {open ? renderRows(company, true) : null}
-        </div>
-      )
-    })
-  const flatGroups =
-    group === 'State' || group === 'Time'
-      ? groupSidebarRows(matches, group, now).filter(([, items]) => items.length)
-      : null
-  const content =
-    group === 'Machine' ? (
-      <>
-        {hosts.map((host) => {
-          const items = matches.filter((row) => row.hostId === host.id)
-          if (search && !items.length) {
-            return null
-          }
-          const offline =
-            host.health === 'disconnected' || host.health === 'error' || host.health === 'blocked'
-          return section(
-            `machine:${host.id}`,
-            sidebarMachineName(host),
-            items.filter((row) => row.state === 'Working' || row.state === 'Needs you').length,
-            <>
-              {offline ? (
-                <button
-                  type="button"
-                  className="ra-pair-machine"
-                  onClick={() => void pairSidebarMachine(host, setHostDialog)}
-                >
-                  Pair this machine
-                </button>
-              ) : null}
-              {companiesForMachine(items)}
-            </>,
-            host
-          )
-        })}
-        {unlisted.length
-          ? section(
-              'unknown-host',
-              'Unknown machine',
-              unlisted.length,
-              companiesForMachine(unlisted)
-            )
-          : null}
-      </>
-    ) : group === 'Company' ? (
-      <>
-        {matches.some((row) => row.pinned)
-          ? section(
-              'pinned',
-              'Pinned',
-              0,
-              renderRows(
-                matches.filter((row) => row.pinned),
-                true
-              )
-            )
-          : null}
-        {[
-          ...Map.groupBy(
-            matches.filter((row) => !row.pinned),
-            (row) => row.companyId
-          )
-        ].map(([id, items]) => {
-          const done = items.filter((row) => row.state === 'Done')
-          const shown = revealedDone.has(id) || search ? done : done.slice(0, 3)
-          const live = items.filter((row) => row.state !== 'Done')
-          return section(
-            `company:${id}`,
-            items[0].project,
-            live.filter((row) => row.state !== 'Asleep').length,
-            <>
-              {renderRows([...live, ...shown], true)}
-              {done.length > shown.length ? (
-                <button
-                  type="button"
-                  className="ra-more"
-                  onClick={() => setRevealedDone((previous) => new Set(previous).add(id))}
-                >
-                  Show {done.length - shown.length} more
-                </button>
-              ) : null}
-            </>
-          )
-        })}
-      </>
-    ) : (
-      flatGroups?.map(([label, items]) =>
-        section(`${group}:${label}`, label, items.length, renderRows(items, false))
-      )
-    )
 
   return (
     <>
@@ -342,7 +280,6 @@ export default function SidebarAgentSection({
           className="ra-side-tab"
           aria-pressed={!allOpen}
           onClick={showSidebarProjects}
-          title={mac ? '⌘1' : 'Ctrl+1'}
         >
           Projects
         </button>
@@ -351,7 +288,7 @@ export default function SidebarAgentSection({
           className="ra-side-tab"
           aria-pressed={allOpen}
           onClick={openSidebarBoard}
-          title={mac ? '⌘2' : 'Ctrl+2'}
+          title={boardShortcut ? `All agents (${boardShortcut})` : undefined}
         >
           All
         </button>
@@ -381,7 +318,7 @@ export default function SidebarAgentSection({
           type="button"
           className="ra-side-icon"
           aria-label="New agent"
-          title={mac ? 'New agent (⌘K)' : 'New agent (Ctrl+K)'}
+          title={launchShortcut ? `New agent (${launchShortcut})` : 'New agent'}
           onClick={() => window.dispatchEvent(new Event('ra:open-new-agent'))}
         >
           <Plus size={14} />
@@ -390,7 +327,6 @@ export default function SidebarAgentSection({
       <label className="ra-side-search">
         <Search size={13} aria-hidden="true" />
         <input
-          ref={searchRef}
           type="search"
           autoComplete="off"
           aria-label="Search agents"
@@ -406,16 +342,21 @@ export default function SidebarAgentSection({
             event.currentTarget.blur()
           }}
         />
-        <span aria-hidden="true">{mac ? '⌘ F' : 'Ctrl F'}</span>
       </label>
       <div className="ra-side-list worktree-sidebar-scrollbar">
         {children}
-        {content}
-        {!(flatGroups?.length ?? matches.length) ? (
-          <div className="ra-empty">{search ? 'No agents match' : 'No agents'}</div>
-        ) : null}
+        <SidebarAgentGroups
+          group={group}
+          search={search}
+          matches={matches}
+          projects={projects}
+          idleProjects={idleProjects}
+          hosts={hosts}
+          renderRows={renderRows}
+          onHostDialogChange={setHostDialog}
+        />
       </div>
       <SidebarToolbar hosts={hosts} hostDialog={hostDialog} onHostDialogChange={setHostDialog} />
     </>
   )
-}
+})

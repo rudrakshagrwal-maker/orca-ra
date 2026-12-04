@@ -152,8 +152,14 @@ export function registerCoreHandlers(
   })
   registerShellHandlers(store)
   registerSessionHandlers(store, runtime)
-  ipcMain.handle('session:read-terminal-scrollback', (_event, args?: { ref?: unknown }) =>
-    typeof args?.ref === 'string' ? store.readTerminalScrollbackSnapshotAsync(args.ref) : null
+  ipcMain.handle(
+    'session:read-terminal-scrollback',
+    (_event, args?: { ref?: unknown; tail?: unknown }) =>
+      typeof args?.ref === 'string'
+        ? args.tail === true
+          ? store.readTerminalScrollbackSnapshotAsync(args.ref, true)
+          : store.readTerminalScrollbackSnapshotAsync(args.ref)
+        : null
   )
   registerUIHandlers(store)
   registerFilesystemHandlers(store, commitMessageAgentEnv)

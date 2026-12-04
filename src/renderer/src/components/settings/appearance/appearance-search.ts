@@ -32,7 +32,7 @@ export const getThemeEntries = createLocalizedCatalog((): SettingsSearchEntry[] 
 export function getPaintedBackgroundEntry(t: Translate = translate): SettingsSearchEntry {
   return {
     title: t('settings.appearance.paintingBehindWindow', 'Painting behind the window'),
-    keywords: ['wallpaper', 'background']
+    keywords: ['wallpaper', 'background', 'add painting', 'rotate hourly', 'open folder']
   }
 }
 

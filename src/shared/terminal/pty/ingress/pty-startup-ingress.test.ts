@@ -6,8 +6,8 @@ import type { PtyIngressEmission } from './pty-startup-ingress-contract'
 const COLORS = { foreground: '#2e3434', background: '#ffffff' }
 const FOREGROUND_REPLY = '\x1b]10;rgb:2e2e/3434/3434\x1b\\'
 const BACKGROUND_REPLY = '\x1b]11;rgb:ffff/ffff/ffff\x1b\\'
-// RA: Tango Black answers until a viewer reports colours.
-const DEFAULT_BACKGROUND_REPLY = '\x1b]11;rgb:0000/0000/0000\x1b\\'
+// Orca Black answers until a viewer reports colours.
+const DEFAULT_BACKGROUND_REPLY = '\x1b]11;rgb:0808/0808/0808\x1b\\'
 // The two echo shapes a cooked POSIX tty produces for a written reply: ECHOCTL
 // caret forms, and readline eating `ESC ]` / ST while self-inserting the rest.
 const POSIX_COOKED_ECHOES = [

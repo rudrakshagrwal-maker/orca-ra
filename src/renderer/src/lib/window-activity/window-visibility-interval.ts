@@ -15,6 +15,14 @@ export function isWindowVisible(): boolean {
   )
 }
 
+export function subscribeWindowVisibility(onChange: () => void): () => void {
+  if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') {
+    return () => {}
+  }
+  document.addEventListener('visibilitychange', onChange)
+  return () => document.removeEventListener('visibilitychange', onChange)
+}
+
 export function windowPollSlowdown(): number {
   return isOrcaWindowForegroundFocused() ? 1 : UNFOCUSED_POLL_SLOWDOWN
 }
@@ -23,6 +31,7 @@ export function installWindowVisibilityInterval(args: {
   run: () => void
   // Visibility transition is evidence-bearing for hidden signal-dropping callers; default it to run.
   runOnVisible?: () => void
+  onHidden?: () => void
   intervalMs: number
   setIntervalFn?: (callback: () => void, intervalMs: number) => WindowVisibilityIntervalTimer
   clearIntervalFn?: (handle: WindowVisibilityIntervalTimer) => void
@@ -111,6 +120,7 @@ export function installWindowVisibilityInterval(args: {
       start(args.jitterOnVisible === true, args.runOnVisible ?? args.run)
     } else {
       stop()
+      args.onHidden?.()
     }
   }
 
@@ -122,16 +132,12 @@ export function installWindowVisibilityInterval(args: {
   if (listensForFocus) {
     window.addEventListener('focus', catchUpOnFocus)
   }
-  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
-    document.addEventListener('visibilitychange', reconcile)
-  }
+  const unsubscribe = subscribeWindowVisibility(reconcile)
   return () => {
     stop()
     if (listensForFocus) {
       window.removeEventListener('focus', catchUpOnFocus)
     }
-    if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
-      document.removeEventListener('visibilitychange', reconcile)
-    }
+    unsubscribe()
   }
 }

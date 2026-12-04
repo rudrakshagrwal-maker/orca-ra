@@ -51,4 +51,4 @@ export type GlobalSettingsBase = AntigravityChatAuthSettings &
   BrowserPasswordsGlobalSettings &
   NestedWorkerDepthSettings &
   AgentWorkspaceTrustSettings &
-  KeybindingGlobalSettings & { paintedBackground?: boolean }
+  KeybindingGlobalSettings & { paintedBackground?: boolean; windowPainting?: string | null }

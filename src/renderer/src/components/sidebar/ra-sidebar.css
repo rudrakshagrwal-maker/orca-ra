@@ -126,10 +126,6 @@
 .ra-side-search input::-webkit-search-cancel-button {
   display: none;
 }
-.ra-side-search > span {
-  flex: none;
-  font: 10.5px var(--ra-mono);
-}
 
 .ra-side-list {
   flex: 1;
@@ -331,16 +327,9 @@
   font: 11px var(--ra-mono);
   white-space: nowrap;
 }
-.ra-agent-shortcut,
 .ra-agent-retire {
   position: absolute;
   right: 0;
-  visibility: hidden;
-}
-.ra-agent-shortcut {
-  font-size: 10.5px;
-}
-.ra-agent-retire {
   display: grid;
   place-items: center;
   width: 18px;
@@ -355,13 +344,8 @@
   background: #222;
   color: var(--ra-text);
 }
-.ra-agent-row:is(:hover, :focus-within)
-  .ra-agent-tail:has(.ra-agent-shortcut, .ra-agent-retire)
-  .ra-agent-age {
+.ra-agent-row:is(:hover, :focus-within) .ra-agent-tail:has(.ra-agent-retire) .ra-agent-age {
   visibility: hidden;
-}
-.ra-agent-row:is(:hover, :focus-within) .ra-agent-shortcut {
-  visibility: visible;
 }
 .ra-agent-row:is(:hover, :focus-within) .ra-agent-retire {
   opacity: 1;
@@ -505,6 +489,10 @@
 }
 .ra-state-glyph[data-glyph='ask'] svg {
   animation: ra-bob 1.6s ease-in-out infinite;
+}
+.ra-window-hidden .ra-state-glyph *,
+.ra-sidebar[data-open='false'] .ra-state-glyph * {
+  animation-play-state: paused;
 }
 @keyframes ra-dots {
   0%,

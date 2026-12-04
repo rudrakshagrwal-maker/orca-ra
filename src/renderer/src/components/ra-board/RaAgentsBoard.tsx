@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useAppStore } from '@/store'
 import { useNow } from '@/hooks/use-now'
 import { useWorktreeMap } from '@/store/slices/worktrees/listing/use-worktree-catalog'
-import { readMountedPaneTails } from '@/lib/pane-manager/pane-manager-registry'
+import { findRegisteredTerminalTab } from '@/runtime/hosted-terminals/mounted-surfaces/mounted-terminal-tab-registry'
+import { isWindowVisible } from '@/lib/window-activity/window-visibility-interval'
 import type { DashboardAgentRow } from '../dashboard/useDashboardData'
 import { activateWorktreeAgentPane } from '../sidebar/workspace-card/activity/use-worktree-agent-activation'
 import { activateRetainedAgentRow } from '../sidebar/workspace-card/activity/activate-retained-agent-row'
@@ -22,12 +23,119 @@ import { formatCompactDuration } from '../../../../shared/agent-status/presentat
 
 // RA 4 Dec: no state filter on the board; needs-you boxes already sort first.
 const ORDER = ['Needs you', 'Working', 'Asleep', 'Done']
-type GroupBy = 'Projects' | 'Machines'
+
+const terminalLine = (line: string): boolean => !!line.trim() && !/^\s*[─━═]{3,}\s*$/.test(line)
+
+const visibleTailCards = new WeakMap<Element, (visible: boolean) => void>()
+let tailObserver: IntersectionObserver | undefined
+
+const BoardTerminalTail = memo(function BoardTerminalTail({
+  tabId,
+  worktreeId,
+  paneKey,
+  lineCount
+}: {
+  tabId: string
+  worktreeId: string
+  paneKey: string
+  lineCount: number
+}) {
+  const [visible, setVisible] = useState(false)
+  const [tail, setTail] = useState('')
+  const clock = useNow(2_000, visible)
+  const parked = useRef<{ ref: string; until: number; tail: Promise<string> } | null>(null)
+  const leafId = parsePaneKey(paneKey)?.leafId
+  const watch = useCallback((node: HTMLSpanElement | null) => {
+    const card = node?.closest('.ra-board-card-main')
+    if (!card) {
+      return
+    }
+    tailObserver ??= new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        visibleTailCards.get(entry.target)?.(entry.isIntersecting)
+      }
+    })
+    const observer = tailObserver
+    visibleTailCards.set(card, setVisible)
+    observer.observe(card)
+    return () => {
+      observer.unobserve(card)
+      visibleTailCards.delete(card)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!visible || !leafId || !isWindowVisible()) {
+      return undefined
+    }
+    const manager = findRegisteredTerminalTab(tabId, worktreeId)?.tab.getManager()
+    const pane = manager?.getPanes().find((item) => item.leafId === leafId)
+    const buffer = pane?.terminal.buffer.active
+    if (buffer) {
+      const lines: string[] = []
+      const last = Math.min(buffer.length - 1, buffer.baseY + buffer.cursorY)
+      for (let index = last; index >= Math.max(0, last - 100) && lines.length < 3; index--) {
+        const line = buffer.getLine(index)?.translateToString(true)
+        if (line && terminalLine(line)) {
+          lines.unshift(line.slice(0, 160))
+        }
+      }
+      if (lines.length) {
+        parked.current = null
+        setTail(lines.join('\n'))
+        return undefined
+      }
+    }
+
+    const formatTail = (raw: string): string =>
+      raw
+        .slice(-8192)
+        .split('\n')
+        .map(terminalSafeLine)
+        .filter(terminalLine)
+        .slice(-3)
+        .map((line) => line.slice(0, 160))
+        .join('\n')
+    const layout = useAppStore.getState().terminalLayoutsByTabId[tabId]
+    const inline = layout?.buffersByLeafId?.[leafId]
+    const ref = layout?.scrollbackRefsByLeafId?.[leafId]
+    if (inline || !ref) {
+      parked.current = null
+      setTail(inline ? formatTail(inline) : '')
+      return undefined
+    }
+    if (parked.current?.ref !== ref || parked.current.until <= clock) {
+      parked.current = {
+        ref,
+        until: clock + 30_000,
+        tail: window.api.session
+          .readTerminalScrollback({ ref, tail: true })
+          .then((raw) => (raw ? formatTail(raw) : ''))
+          .catch(() => '')
+      }
+    }
+    let current = true
+    void parked.current.tail.then((text) => {
+      if (current && isWindowVisible()) {
+        setTail(text)
+      }
+    })
+    return () => {
+      current = false
+    }
+  }, [clock, leafId, tabId, visible, worktreeId])
+
+  return (
+    <span className="ra-board-tail" ref={watch}>
+      {tail.split('\n').slice(-lineCount).join('\n')}
+    </span>
+  )
+})
 
 export function RaAgentsBoard({ onClose }: { onClose: () => void }): React.JSX.Element {
-  const [groupBy, setGroupBy] = useState<GroupBy>('Projects')
-  const [parkedBuffers, setParkedBuffers] = useState<ReadonlyMap<string, string>>(new Map())
-  const now = useNow(2_000)
+  // RA 4 Dec: columns are always projects; a machine dropdown picks whose agents fill them.
+  const [machine, setMachine] = useState<string>('all')
+  const now = useNow(30_000)
   const worktrees = useWorktreeMap()
   const projectState = useAppStore(useShallow(selectRaProjectState))
   const sleeping = useAppStore((s) => s.sleepingAgentSessionsByPaneKey)
@@ -50,72 +158,16 @@ export function RaAgentsBoard({ onClose }: { onClose: () => void }): React.JSX.E
       ),
     [tree, inputs, projectState, worktrees, hostOptions, sleeping]
   )
-  const scrollback = readMountedPaneTails(3)
   const parentKeys = new Map(
     [...tree.childrenByParentPaneKey].flatMap(([parent, children]) =>
       children.map((row) => [row.paneKey, parent] as const)
     )
   )
 
-  const parkedRefs = JSON.stringify(
-    [
-      ...new Set(
-        list.flatMap(({ agent, tab }) => {
-          const paneKey = agent.activationPaneKey ?? agent.paneKey
-          const leaf = parsePaneKey(paneKey)?.leafId
-          if (!leaf) {
-            return []
-          }
-          const layout = inputs.terminalLayoutsByTabId[tab.id]
-          const ref = layout?.scrollbackRefsByLeafId?.[leaf]
-          return ref && !layout?.buffersByLeafId?.[leaf] ? [ref] : []
-        })
-      )
-    ].sort()
-  )
-  useEffect(() => {
-    let current = true
-    const refs = JSON.parse(parkedRefs) as string[]
-    void Promise.all(
-      refs.map(async (ref) => {
-        try {
-          const content = await window.api.session.readTerminalScrollback({ ref })
-          return [ref, content ?? ''] as const
-        } catch {
-          return [ref, ''] as const
-        }
-      })
-    ).then((values) => {
-      if (current) {
-        setParkedBuffers(new Map(values))
-      }
-    })
-    return () => {
-      current = false
-    }
-  }, [parkedRefs])
-
   const agents = list.map(
     ({ agent: row, title, state, timestamp, hostId, companyId, project, dotState }) => {
       const activationKey = row.activationPaneKey ?? row.paneKey
-      const leaf = parsePaneKey(activationKey)?.leafId
-      const layout = inputs.terminalLayoutsByTabId[row.tab.id]
       const status = dotState ?? 'idle'
-      const raw =
-        leaf &&
-        (layout?.buffersByLeafId?.[leaf] ??
-          parkedBuffers.get(layout?.scrollbackRefsByLeafId?.[leaf] ?? ''))
-      const lineCount = state === 'Needs you' ? 3 : 2
-      const tail =
-        scrollback.get(activationKey) ||
-        (raw
-          ? raw
-              .split('\n')
-              .slice(-80)
-              .map(terminalSafeLine)
-              .filter((line) => line.trim() && !/^\s*[─━═]{3,}\s*$/.test(line))
-              .join('\n')
-          : '')
       const age = now - timestamp
       return {
         row,
@@ -127,38 +179,29 @@ export function RaAgentsBoard({ onClose }: { onClose: () => void }): React.JSX.E
         companyId,
         activationKey,
         timestamp,
-        tail: tail
-          .split('\n')
-          .slice(-lineCount)
-          .map((line) => line.slice(0, 160))
-          .join('\n'),
         age: age < 60_000 ? 'now' : formatCompactDuration(age)
       }
     }
   )
-  const matching = agents.filter((agent) => agent.state !== 'Done')
-  const columnId = (agent: (typeof agents)[number]): string =>
-    groupBy === 'Projects' ? agent.companyId : (agent.hostId ?? 'unknown')
+  const machines = pickerExecutionHosts(hostOptions)
+  const matching = agents.filter(
+    (agent) => agent.state !== 'Done' && (machine === 'all' || agent.hostId === machine)
+  )
+  const columnId = (agent: (typeof agents)[number]): string => agent.companyId
   const columns = new Map<string, { title: string; rows: typeof agents }>()
-  if (groupBy === 'Projects') {
-    for (const repo of projectState.repos) {
-      columns.set(repo.id, { title: repo.displayName, rows: [] })
-    }
-    for (const folder of projectState.folders) {
-      if (!folder.isArchived) {
-        columns.set(folderWorkspaceKey(folder.id), { title: folder.name, rows: [] })
-      }
-    }
-  } else {
-    for (const host of pickerExecutionHosts(hostOptions)) {
-      columns.set(host.id, { title: sidebarMachineName(host), rows: [] })
+  for (const repo of projectState.repos) {
+    columns.set(repo.id, { title: repo.displayName, rows: [] })
+  }
+  for (const folder of projectState.folders) {
+    if (!folder.isArchived) {
+      columns.set(folderWorkspaceKey(folder.id), { title: folder.name, rows: [] })
     }
   }
   for (const agent of matching) {
     const id = columnId(agent)
     if (!columns.has(id)) {
       columns.set(id, {
-        title: groupBy === 'Projects' ? agent.project : (agent.hostId ?? 'Unknown machine'),
+        title: agent.project,
         rows: []
       })
     }
@@ -188,25 +231,28 @@ export function RaAgentsBoard({ onClose }: { onClose: () => void }): React.JSX.E
       </h2>
       <div className="ra-board-scroll scrollbar-sleek">
         <div className="ra-board-filters">
-          <div className="ra-segments" role="group" aria-label="Group agents">
-            {(['Projects', 'Machines'] as const).map((group) => (
-              <button
-                type="button"
-                key={group}
-                aria-pressed={groupBy === group}
-                onClick={() => setGroupBy(group)}
-              >
-                {group}
-              </button>
+          <select
+            className="ra-machine-select"
+            aria-label="Machine"
+            value={machine}
+            onChange={(event) => setMachine(event.target.value)}
+          >
+            <option value="all">All machines</option>
+            {machines.map((host) => (
+              <option key={host.id} value={host.id}>
+                {sidebarMachineName(host)}
+              </option>
             ))}
-          </div>
+          </select>
         </div>
         <div className="ra-board-columns">
           {[...columns].map(([id, column]) => {
             const ids = new Set(column.rows.map(({ row }) => row.paneKey))
             const roots = column.rows.filter((agent) => !parentIn(agent, ids))
             const rootIds = new Set(roots.map(({ row }) => row.paneKey))
-            const allInColumn = agents.filter((agent) => columnId(agent) === id)
+            const allInColumn = agents.filter(
+              (agent) => columnId(agent) === id && (machine === 'all' || agent.hostId === machine)
+            )
             roots.sort(
               (a, b) => ORDER.indexOf(a.state) - ORDER.indexOf(b.state) || b.timestamp - a.timestamp
             )
@@ -220,7 +266,7 @@ export function RaAgentsBoard({ onClose }: { onClose: () => void }): React.JSX.E
                 </h3>
                 {roots.length ? (
                   roots.map((agent) => {
-                    const { row, title, state, status, age, tail } = agent
+                    const { row, title, state, status, age, activationKey } = agent
                     const action = raAgentAction(row.entry, status)
                     const children = allInColumn.filter(
                       (child) => parentIn(child, rootIds) === row.paneKey
@@ -252,8 +298,13 @@ export function RaAgentsBoard({ onClose }: { onClose: () => void }): React.JSX.E
                               <span>{action}</span>
                             </span>
                           ) : null}
-                          {tail && state !== 'Asleep' ? (
-                            <span className="ra-board-tail">{tail}</span>
+                          {state !== 'Asleep' ? (
+                            <BoardTerminalTail
+                              tabId={row.tab.id}
+                              worktreeId={row.tab.worktreeId}
+                              paneKey={activationKey}
+                              lineCount={state === 'Needs you' ? 3 : 2}
+                            />
                           ) : null}
                         </button>
                         {children.length ? (

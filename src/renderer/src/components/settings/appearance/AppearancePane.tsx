@@ -125,7 +125,7 @@ export function AppearancePane({
   const interfaceSearchEntries = [
     { title: interfaceTitle },
     ...(isWebClient ? [] : [getIdleAgentSleepEntry(t)]),
-    ...(window.api?.ui?.nextWindowPainting ? [getPaintedBackgroundEntry(t)] : []),
+    ...(window.api?.ui?.windowPaintings ? [getPaintedBackgroundEntry(t)] : []),
     ...(SHOW_APP_THEME_SETTINGS ? getThemeEntries() : []),
     ...getCodeEditorThemeEntries(),
     ...getZoomEntries(),

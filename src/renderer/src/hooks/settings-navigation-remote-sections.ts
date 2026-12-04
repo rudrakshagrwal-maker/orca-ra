@@ -41,7 +41,7 @@ export function buildRemoteSettingsSections(
       : []),
     {
       id: 'servers',
-      title: t('auto.hooks.useSettingsNavigationMetadata.de0c2907a1', 'Remote Orca Servers'),
+      title: 'Machines',
       description: isWebClient
         ? 'Connect this browser to a saved Orca server.'
         : 'Run Orca on another machine and work on it from here.',

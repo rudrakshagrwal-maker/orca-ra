@@ -1,7 +1,6 @@
 import type React from 'react'
 import { useEffect, useState } from 'react'
 import { useAppStore } from '@/store'
-import { isMac } from '@/app-shell/app-window-chrome'
 import { addAppKeyListener, removeAppKeyListener } from '@/lib/keyboard/app-keyboard-router'
 import { hasVisibleOverlay } from '@/lib/overlay-interaction/visible-overlay'
 import {
@@ -72,21 +71,10 @@ export function TerminalWorkbenchContainer({
       ) {
         return
       }
-      const mod = isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey
-      const key = event.key.toLowerCase()
-      if (mod && !event.altKey && !event.shiftKey && key === 'k') {
-        if (!event.repeat) {
-          openLaunch(event)
-        }
-      } else if (mod && !event.altKey && event.shiftKey && key === 'a') {
-        if (!event.repeat) {
-          window.dispatchEvent(new Event(boardOpen ? 'ra:close-all-agents' : 'ra:open-all-agents'))
-        }
-      } else if (key === 'escape' && boardOpen) {
-        window.dispatchEvent(new Event('ra:close-all-agents'))
-      } else {
+      if (event.key !== 'Escape' || !boardOpen) {
         return
       }
+      window.dispatchEvent(new Event('ra:close-all-agents'))
       event.preventDefault()
       event.stopImmediatePropagation()
     }

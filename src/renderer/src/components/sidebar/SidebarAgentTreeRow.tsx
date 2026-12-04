@@ -1,9 +1,9 @@
-import type { MouseEvent } from 'react'
+import { memo, useCallback, type MouseEvent } from 'react'
 import { Check, ChevronRight } from 'lucide-react'
 import { AgentStateDot, type AgentDotState } from '@/components/AgentStateDot'
 import { RaAgentTile } from '@/components/ra-board/RaAgentMark'
 import type { DashboardAgentRow } from '@/components/dashboard/useDashboardData'
-import { getShortcutPlatform } from '@/lib/keyboard/shortcut-platform'
+import { useNowSnapshot } from '@/hooks/use-now'
 import { formatCompactDuration } from '../../../../shared/agent-status/presentation/agent-row-decay-state'
 
 type Props = {
@@ -13,23 +13,35 @@ type Props = {
   dotTooltipLabel?: string
   highlighted: boolean
   isUnvisited?: boolean
-  now: number
+  now?: number
   workspaceName?: string
   activationDisabled?: boolean
   childAgentCount?: number
   childAgentsExpanded?: boolean
-  onToggleChildAgents?: () => void
+  onToggleChildAgents?: (event: MouseEvent) => void
   onActivate: (event: MouseEvent) => void
-  onRetire?: () => void
+  onRetire?: (event: MouseEvent) => void
   asleep?: boolean
-  shortcut?: number
   question?: string
   timestamp?: number
   dragTabId?: string
   agentType?: string
+  toolName?: string
 }
 
-export function SidebarAgentTreeRow({
+function SidebarAgentAge({ timestamp, now }: { timestamp: number; now?: number }) {
+  const format = useCallback(
+    (clock: number) => {
+      const elapsed = Math.max(0, clock - timestamp)
+      return elapsed < 60_000 ? 'now' : formatCompactDuration(elapsed)
+    },
+    [timestamp]
+  )
+  const age = useNowSnapshot(30_000, format, now === undefined)
+  return <span className="ra-agent-age">{now === undefined ? age : format(now)}</span>
+}
+
+export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
   agent,
   agentType,
   displayLabel,
@@ -45,10 +57,10 @@ export function SidebarAgentTreeRow({
   onActivate,
   onRetire,
   asleep,
-  shortcut,
   question,
   timestamp,
-  dragTabId
+  dragTabId,
+  toolName: currentTool
 }: Props): React.JSX.Element {
   const type = agentType ?? agent?.agentType
   const brand =
@@ -60,10 +72,10 @@ export function SidebarAgentTreeRow({
           ? 'antigravity'
           : 'terminal'
   const marker = timestamp ?? agent?.entry.updatedAt
-  const elapsed = marker == null || marker <= 0 ? null : Math.max(0, now - marker)
   const needsYou = dotState === 'blocked' || dotState === 'waiting' || dotState === 'permission'
   const detail = agent?.childRow?.detail
-  const toolName = detail?.kind === 'operation' ? detail.toolName : agent?.entry.toolName
+  const toolName =
+    currentTool ?? (detail?.kind === 'operation' ? detail.toolName : agent?.entry.toolName)
   return (
     <>
       <div
@@ -87,11 +99,6 @@ export function SidebarAgentTreeRow({
           onClick={onActivate}
           disabled={activationDisabled}
           aria-current={highlighted || undefined}
-          aria-keyshortcuts={
-            shortcut
-              ? `${getShortcutPlatform() === 'darwin' ? 'Meta' : 'Control'}+${shortcut}`
-              : undefined
-          }
           title={workspaceName ? `${displayLabel} · ${workspaceName}` : displayLabel}
         >
           <RaAgentTile agent={brand} />
@@ -120,17 +127,7 @@ export function SidebarAgentTreeRow({
           />
         ) : null}
         <span className="ra-agent-tail">
-          {elapsed !== null ? (
-            <span className="ra-agent-age">
-              {elapsed < 60_000 ? 'now' : formatCompactDuration(elapsed)}
-            </span>
-          ) : null}
-          {shortcut ? (
-            <span className="ra-agent-shortcut" aria-hidden="true">
-              {getShortcutPlatform() === 'darwin' ? '⌘' : 'Ctrl '}
-              {shortcut}
-            </span>
-          ) : null}
+          {marker && marker > 0 ? <SidebarAgentAge timestamp={marker} now={now} /> : null}
           {onRetire ? (
             <button
               type="button"
@@ -151,4 +148,4 @@ export function SidebarAgentTreeRow({
       ) : null}
     </>
   )
-}
+})

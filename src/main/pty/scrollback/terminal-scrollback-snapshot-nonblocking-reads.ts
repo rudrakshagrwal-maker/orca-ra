@@ -48,8 +48,8 @@ async function readTrailingUtf8Async(path: string, maxBytes: number): Promise<st
       return ''
     }
     const bytes = Buffer.allocUnsafe(length)
-    await handle.read(bytes, 0, length, size - length)
-    return decodeFromFirstUtf8Boundary(bytes)
+    const { bytesRead } = await handle.read(bytes, 0, length, size - length)
+    return decodeFromFirstUtf8Boundary(bytes.subarray(0, bytesRead))
   } finally {
     await handle.close()
   }
@@ -58,11 +58,12 @@ async function readTrailingUtf8Async(path: string, maxBytes: number): Promise<st
 /** Async twin of `readTerminalScrollbackSnapshotSync` for request paths that must not block. */
 export async function readTerminalScrollbackSnapshot(
   ref: string,
-  storage?: TerminalScrollbackSnapshotStorage
+  storage?: TerminalScrollbackSnapshotStorage,
+  tail = false
 ): Promise<string | null> {
   for (const path of snapshotReadPaths(ref, storage)) {
     try {
-      return await readTrailingUtf8Async(path, TERMINAL_SCROLLBACK_REPLAY_BYTE_LIMIT)
+      return await readTrailingUtf8Async(path, tail ? 8192 : TERMINAL_SCROLLBACK_REPLAY_BYTE_LIMIT)
     } catch {
       // Try the legacy/global fallback when a profile-local snapshot is absent.
     }

@@ -98,6 +98,35 @@ export function createAppCommandHandlers(
   }
   return new Map<KeybindingActionId, () => boolean>([
     [
+      'app.newAgentBar',
+      () => {
+        const terminal = keybindingContext === 'terminal'
+        const key = input?.key?.toLowerCase() ?? ''
+        const terminalOwnsKey =
+          terminal &&
+          !input?.shiftKey &&
+          (/^[kf1-9]$/.test(key) || /^(Key[KF]|(?:Digit|Numpad)[1-9])$/.test(input?.code ?? ''))
+        return (
+          !terminalOwnsKey &&
+          !creationLayoutActive &&
+          activeView === 'terminal' &&
+          useAppStore.getState().activeModal === 'none' &&
+          !hasVisibleOverlay() &&
+          claim('app.newAgentBar', () => window.dispatchEvent(new Event('ra:open-new-agent')))
+        )
+      }
+    ],
+    [
+      'app.openAgentsBoard',
+      () =>
+        keybindingContext === 'app' &&
+        !creationLayoutActive &&
+        activeView === 'terminal' &&
+        useAppStore.getState().activeModal === 'none' &&
+        !hasVisibleOverlay() &&
+        claim('app.openAgentsBoard', () => window.dispatchEvent(new Event('ra:open-all-agents')))
+    ],
+    [
       'app.commandPalette',
       () => {
         const store = useAppStore.getState()

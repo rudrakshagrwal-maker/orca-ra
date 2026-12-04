@@ -128,10 +128,11 @@ export class SessionHostPartitionOperations {
     )
   }
 
-  readTerminalScrollbackSnapshotAsync(ref: string): Promise<string | null> {
+  readTerminalScrollbackSnapshotAsync(ref: string, tail = false): Promise<string | null> {
     return readTerminalScrollbackSnapshot(
       ref,
-      this[sessionHostPartitionOperationsContext].runtime.terminalScrollbackSnapshotStorage
+      this[sessionHostPartitionOperationsContext].runtime.terminalScrollbackSnapshotStorage,
+      tail
     )
   }
 

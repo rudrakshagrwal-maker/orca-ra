@@ -33,6 +33,8 @@ export type KeybindingActionId =
   | 'worktree.navigateDown'
   | 'app.settings'
   | 'app.commandPalette'
+  | 'app.newAgentBar'
+  | 'app.openAgentsBoard'
   | 'app.forceReload'
   | 'workspace.create'
   | 'workspace.rename'

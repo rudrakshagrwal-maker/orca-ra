@@ -5,6 +5,7 @@ import {
   toModifierDoubleTapEvent
 } from '../../shared/modifier-double-tap-detector'
 import {
+  keybindingMatchesAction,
   normalizeTerminalShortcutPolicy,
   type KeybindingMatchOptions
 } from '../../shared/keybindings'
@@ -240,6 +241,16 @@ export function installMainWindowShortcutRouting(args: {
     }
 
     if (input.type !== 'keyDown') {
+      return
+    }
+
+    // Let the renderer's board shortcut win the digit in app chrome only.
+    if (
+      action.type === 'jumpToTabIndex' &&
+      terminalShortcutContext.context === 'app' &&
+      !focus.isFloatingPanelFocused() &&
+      keybindingMatchesAction('app.openAgentsBoard', input, process.platform, keybindings)
+    ) {
       return
     }
 

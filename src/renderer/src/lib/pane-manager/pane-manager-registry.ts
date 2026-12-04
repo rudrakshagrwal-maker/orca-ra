@@ -2,8 +2,6 @@ import { isTerminalOutputSuspended } from './terminal-output/pane-terminal-outpu
 import { recordTerminalWebglDiagnostic } from '../../../../shared/terminal/diagnostics/terminal-webgl-diagnostics'
 import { registerRendererMemoryProfileContributor } from '../../diagnostics/memory/renderer-memory-profile'
 import type { PaneRenderingDiagnostics } from './pane-manager-types'
-import type { Terminal } from '@xterm/xterm'
-import { makePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 
 type RegisteredPaneManager = {
   resetWebglTextureAtlases(): void
@@ -21,33 +19,6 @@ type RegisteredPaneManager = {
 
 const liveManagers = new Set<RegisteredPaneManager>()
 
-export function readMountedPaneTails(lineCount: number): Map<string, string> {
-  const tails = new Map<string, string>()
-  for (const manager of liveManagers) {
-    for (const pane of manager.getPanes?.() ?? []) {
-      const tabId =
-        pane.container?.closest<HTMLElement>('[data-terminal-tab-id]')?.dataset.terminalTabId
-      if (!tabId || !pane.leafId) {
-        continue
-      }
-      const buffer = (pane.terminal as Terminal).buffer.active
-      const lines: string[] = []
-      const last = Math.min(buffer.length - 1, buffer.baseY + buffer.cursorY)
-      for (
-        let index = last;
-        index >= Math.max(0, last - 100) && lines.length < lineCount;
-        index--
-      ) {
-        const line = buffer.getLine(index)?.translateToString(true)
-        if (line?.trim() && !/^\s*[─━═]{3,}\s*$/.test(line)) {
-          lines.unshift(line.slice(0, 160))
-        }
-      }
-      tails.set(makePaneKey(tabId, pane.leafId), lines.join('\n'))
-    }
-  }
-  return tails
-}
 const managerIds = new WeakMap<RegisteredPaneManager, number>()
 /** Detaches a manager's WebGL renderers and returns the step that reattaches them. */
 type WebglRendererDetacher = () => () => void

@@ -3,6 +3,7 @@ import type { GlobalSettings } from './global-settings-types'
 import type { NotificationSettings } from './notification-settings-types'
 import type { VoiceSettings } from './speech-types'
 import { DEFAULT_TERMINAL_FONT_WEIGHT_BOLD } from './terminal/appearance/terminal-fonts'
+import { DEFAULT_TERMINAL_THEME_DARK } from './terminal-themes/terminal-theme-selection'
 import { getDefaultTerminalQuickCommands } from './terminal/quick-commands/terminal-quick-commands'
 import { TASK_PROVIDERS } from './work-items/task-providers'
 import { getDefaultSourceControlAiSettings } from './source-control/ai/settings/source-control-ai-settings'
@@ -98,8 +99,7 @@ export function buildDefaultSettings(args: {
     terminalCursorStyle: 'block',
     terminalCursorStyleDefaultedToBlock: true,
     terminalCursorBlink: true,
-    // RA: Tango Black is the local fork's default terminal palette.
-    terminalThemeDark: 'Tango Black',
+    terminalThemeDark: DEFAULT_TERMINAL_THEME_DARK,
     terminalDividerColorDark: '#1c1c1c',
     terminalUseSeparateLightTheme: true,
     terminalColorOverridesSplit: true,

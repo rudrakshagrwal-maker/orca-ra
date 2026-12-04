@@ -1,20 +1,14 @@
 // RA: Remove unused surfaces and their startup dependencies from the lean fork.
 
-import { app, BrowserWindow, ipcMain, webContents, type WebContents } from 'electron'
+import { BrowserWindow, ipcMain, webContents, type WebContents } from 'electron'
 import { freemem } from 'node:os'
-import { lstat, readdir, realpath } from 'node:fs/promises'
-import { join } from 'node:path'
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host'
-import { filePreviewForPath } from '../../shared/file-preview/file-preview-kind'
-import { assertLocalPreviewRasterHeader } from '../media/preview-raster-header-check'
-import { isPathAbsentError } from './filesystem/access/filesystem-path-containment'
-import { MAX_PREVIEWABLE_BINARY_SIZE } from './filesystem/filesystem-file-content-inspection'
-import { openLocalRegularFile, readLocalFileBounded } from './filesystem/local-regular-file-read'
 import type { Store } from '../persistence/loading-store/store'
 import type { PersistedUIState } from '../../shared/persisted-ui-state-types'
 import { isFeatureInteractionId } from '../../shared/feature-interactions'
 import { isWslMoveWindowWriteHeld } from '../persistence/moving-wsl-projects/quiescence/wsl-move-window-write-hold'
 import { isTrustedMainRendererSender } from './main-renderer-sender-trust'
+import { registerWindowPaintingHandlers } from './window-painting-ipc'
 
 let trustedUIRendererWebContentsId: number | null = null
 
@@ -69,65 +63,7 @@ export function registerUIHandlers(store: Store): void {
       : null
   )
 
-  ipcMain.handle('ui:nextWindowPainting', async (event, previous: unknown) => {
-    if (
-      !event.senderFrame ||
-      event.senderFrame !== event.sender.mainFrame ||
-      !isTrustedUIRenderer(event.sender)
-    ) {
-      return null
-    }
-    const profile =
-      process.platform === 'win32'
-        ? join(app.getPath('appData'), 'Orca-RA')
-        : app.getPath('userData')
-    const directory = join(profile, 'backgrounds', 'blurred')
-    try {
-      const root = await realpath(directory)
-      const entries = await readdir(root, { withFileTypes: true })
-      const names = entries
-        .filter(
-          (entry) => entry.isFile() && /\.jpe?g$/i.test(entry.name) && entry.name !== previous
-        )
-        .map((entry) => entry.name)
-      while (names.length > 0) {
-        const [name] = names.splice(Math.floor(Math.random() * names.length), 1)
-        const preview = filePreviewForPath(name)
-        if (preview?.kind !== 'image') {
-          continue
-        }
-        try {
-          const path = join(root, name)
-          const expected = await lstat(path)
-          if (!expected.isFile()) {
-            continue
-          }
-          const { handle, stats } = await openLocalRegularFile(path)
-          try {
-            if (stats.ino !== expected.ino || stats.dev !== expected.dev) {
-              continue
-            }
-            await assertLocalPreviewRasterHeader(preview, handle, stats.size)
-            const bytes = await readLocalFileBounded(
-              handle,
-              MAX_PREVIEWABLE_BINARY_SIZE,
-              stats.size
-            )
-            return { name, src: `data:image/jpeg;base64,${bytes.toString('base64')}` }
-          } finally {
-            await handle.close()
-          }
-        } catch {
-          // The file can disappear or be replaced after the listing.
-        }
-      }
-    } catch (error) {
-      if (!isPathAbsentError(error)) {
-        throw error
-      }
-    }
-    return null
-  })
+  registerWindowPaintingHandlers(isTrustedUIRenderer)
 
   ipcMain.handle('ui:get', () => {
     return store.getUI()

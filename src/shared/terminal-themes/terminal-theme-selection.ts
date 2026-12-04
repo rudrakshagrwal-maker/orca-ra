@@ -21,8 +21,7 @@ import type { TerminalOscColorQueryReplyColors } from '../terminal/protocol/quer
 import { TERMINAL_THEME_CATALOG } from './terminal-theme-catalog'
 import type { TerminalThemeMap } from './types'
 
-// RA: Use Tango Black for missing, removed or invalid dark theme selections too.
-export const DEFAULT_TERMINAL_THEME_DARK = 'Tango Black'
+export const DEFAULT_TERMINAL_THEME_DARK = 'Orca Black'
 export const DEFAULT_TERMINAL_THEME_LIGHT = 'Builtin Tango Light'
 
 export type TerminalThemeSelectionSettings = Pick<

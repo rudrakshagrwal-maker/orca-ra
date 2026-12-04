@@ -1,19 +1,9 @@
 import { Suspense, useEffect, useState } from 'react'
-import { Monitor, Plus } from 'lucide-react'
+import { Monitor } from 'lucide-react'
 import { toast } from 'sonner'
 import { SHOW_KEEP_AWAKE } from '@/app-shell/fork-surface-visibility'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import { useAppStore } from '@/store'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger
-} from '@/components/ui/dropdown-menu'
 import { LOCAL_EXECUTION_HOST_ID, parseExecutionHostId } from '../../../../shared/execution-host'
 import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
 import { unwrapRuntimeRpcResult } from '@/runtime/rpc/calls/runtime-rpc-result'
@@ -21,7 +11,6 @@ import { SidebarAgentUsage } from './SidebarAgentUsage'
 import { SidebarComputerAwakeMenu } from './SidebarComputerAwakeMenu'
 import type { AddRemoteHostMode } from './host-admission/ssh/AddRemoteHostDialog'
 import {
-  getSidebarHostHealthLabel,
   sidebarHostDisplayLabel,
   type SidebarHostOption
 } from './worktree-list/controls/sidebar-host-options'
@@ -111,54 +100,21 @@ export default function SidebarToolbar({
 
   return (
     <div className="ra-side-foot">
-      <DropdownMenu modal={false}>
-        <DropdownMenuTrigger asChild>
-          <button
-            type="button"
-            className="ra-machine-button"
-            aria-label={memoryLabel ? `Machines, ${memoryLabel} free on this laptop` : 'Machines'}
-            title={memoryLabel ? `${memoryLabel} free on this laptop` : 'Machines'}
-          >
-            <Monitor size={13} />
-            {memoryLabel ? <span className="text-[var(--ra-muted)]">{memoryLabel}</span> : null}
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent side="top" align="start" sideOffset={8} className="ra-machine-menu">
-          <DropdownMenuLabel>Machines</DropdownMenuLabel>
-          {hosts.map((host) => (
-            <div className="ra-machine-menu-row" key={host.id}>
-              <i
-                data-online={host.health === 'available' || host.health === 'local' || undefined}
-              />
-              <span>{sidebarMachineName(host)}</span>
-              <span>
-                {host.health === 'available' || host.health === 'local'
-                  ? 'Online'
-                  : getSidebarHostHealthLabel(
-                      host.health,
-                      host.blockedReason,
-                      undefined,
-                      host.vmState
-                    )}
-              </span>
-            </div>
-          ))}
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger>
-              <Plus size={13} />
-              Add a machine
-            </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent className="ra-machine-menu">
-              <DropdownMenuItem onSelect={() => onHostDialogChange('ssh')}>
-                SSH or Tailscale
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => onHostDialogChange('server')}>
-                Pairing URL
-              </DropdownMenuItem>
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      {/* RA 4 Dec: machines are set up in Settings > Machines; the foot only shows this laptop's free RAM. */}
+      <button
+        type="button"
+        className="ra-machine-button"
+        aria-label={memoryLabel ? `Machines, ${memoryLabel} free on this laptop` : 'Machines'}
+        title={memoryLabel ? `${memoryLabel} free on this laptop. Click for Machines` : 'Machines'}
+        onClick={() => {
+          const state = useAppStore.getState()
+          state.openSettingsTarget({ pane: 'servers', repoId: null })
+          state.openSettingsPage()
+        }}
+      >
+        <Monitor size={13} />
+        {memoryLabel ? <span className="text-[var(--ra-muted)]">{memoryLabel}</span> : null}
+      </button>
       <SidebarAgentUsage />
       <span className="flex-1" />
       {SHOW_KEEP_AWAKE ? <SidebarComputerAwakeMenu /> : null}
