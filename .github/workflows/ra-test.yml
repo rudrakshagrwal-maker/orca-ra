@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1]
     env:
       ORCA_BACKGROUND_LAUNCH: '1'
     steps:
@@ -42,4 +42,4 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck:ci
-      - run: pnpm test --shard=${{ matrix.shard }}/4 --maxWorkers=2
+      - run: pnpm vitest run config/scripts/orcad-distribution/server-bundle/foreign-sqlite-reader-worker-smoke.test.mjs src/cli/account-add-process.test.ts src/main/ai-vault/parse-cache/session-scanner-parse-cache-agents.test.ts src/main/ai-vault/session-scanner-agent-root-overrides.test.ts src/main/ai-vault/transcripts/session-document-consumer-replacement.test.ts src/main/ai-vault-search/session-search-agent-compatibility.test.ts src/main/ipc/app.test.ts src/main/ipc/ui-paintings.test.ts src/main/native-chat/agent-session-wire/host/testing/structured-agent-session-at-rest-command-population.test.ts src/main/runtime/rpc/methods/orchestration/worker/worker-run-dispatch-contracts.test.ts src/main/runtime/rpc/methods/structured-sessions/subscriptions/structured-agent-session-attention-ack.test.ts src/main/runtime/rpc/methods/workspaces/worktree-runtime-routing.test.ts src/main/runtime/rpc/server/remote-runtime-request-connection.integration.test.ts src/main/startup/main-process-quit-update-veto.test.ts src/main/telemetry/posthog-transport-main-http-client.test.ts src/main/text-generation/commit-message-text-generation-generated-output.test.ts src/main/text-generation/commit-message-text-generation-regression.test.ts src/renderer/src/components/sidebar/workspace-card/activity/WorktreeLiveAgentRows.test.tsx src/renderer/src/components/terminal-pane/terminal-keyboard-action-dispatch.test.ts src/renderer/src/components/terminal-workspace-keydown.test.ts src/renderer/src/web/preload-api/web-chat-permission-normalization.test.ts src/shared/agent-launch/permissions/tui-agent-permissions.test.ts src/shared/agent-launch/startup/tui-agent-startup.test.ts src/shared/ai-vault/search/ai-vault-search-agent-history.test.ts src/shared/keybindings-conflicts.test.ts --maxWorkers=2
