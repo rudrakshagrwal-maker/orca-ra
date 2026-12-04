@@ -78,9 +78,16 @@ try {
 
     # RA: -OnExit stages the download now and installs only once he closes Orca himself.
     if ($OnExit) {
-        Get-CimInstance Win32_Process -Filter "Name='Orca.exe'" |
-            Where-Object { $_.ExecutablePath -eq $appPath -and $_.CommandLine -notmatch '--type=|\.js' } |
-            ForEach-Object { Wait-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }
+        $mainOrca = {
+            Get-CimInstance Win32_Process -Filter "Name='Orca.exe'" |
+                Where-Object { $_.ExecutablePath -eq $appPath -and $_.CommandLine -notmatch '--type=|\.js' }
+        }
+        do {
+            & $mainOrca | ForEach-Object { Wait-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }
+            # RA 4 Dec: a shutdown also closes Orca. Wait it out so Windows ends this watcher,
+            # not a half-run installer (0xC000026B on 4 Dec); a quick reopen re-arms the wait.
+            Start-Sleep -Seconds 20
+        } while (& $mainOrca)
     }
     $orcaProcesses = @(Get-Process -Name Orca -ErrorAction SilentlyContinue |
         Where-Object { $_.Path -eq $appPath })
