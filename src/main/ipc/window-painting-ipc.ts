@@ -195,7 +195,7 @@ export function registerWindowPaintingHandlers(
     if (canceled) {
       return true
     }
-    const { directory, originals, baked } = await windowPaintingLibrary()
+    const { directory, blurred, originals, baked } = await windowPaintingLibrary()
     await ensurePaintingDirectory(directory)
     const used = new Set([...originals, ...baked].map(paintingStem))
     let success = true
@@ -211,6 +211,7 @@ export function registerWindowPaintingHandlers(
           name = `${stem} (${suffix})${extension}`
         }
         await copyFile(path, join(directory, name), constants.COPYFILE_EXCL)
+        rmSync(join(blurred, `${name}.removed`), { force: true })
         used.add(paintingStem(name))
       } catch {
         success = false
@@ -228,7 +229,8 @@ export function registerWindowPaintingHandlers(
     const source = recorded.get(selected)
     const target = join(blurred, selected)
     if (source && originals.includes(source)) {
-      rmSync(join(directory, source), { force: true })
+      // Recycle Bin, never a hard delete: the original may be RA's only copy.
+      await shell.trashItem(join(directory, source))
     } else if (!source) {
       // Legacy JPEGs lack provenance. Keep the originals and suppress their automatic rebake.
       for (const original of originals.filter(

@@ -223,9 +223,21 @@ const SidebarAgentList = memo(function SidebarAgentList({
       if (!row) {
         continue
       }
+      const seen = new Set<string>([id])
       let parent = parents.get(id)
-      while (parent && !byId.has(parent)) {
+      while (parent && !byId.has(parent) && !seen.has(parent)) {
+        seen.add(parent)
         parent = parents.get(parent)
+      }
+      // A cycle back to this row (or through hidden rows) makes it a root instead of vanishing.
+      for (let up = parent, steps = 0; up && steps < 64; up = parents.get(up), steps++) {
+        if (up === id) {
+          parent = undefined
+          break
+        }
+      }
+      if (parent && seen.has(parent)) {
+        parent = undefined
       }
       if (!parent) {
         roots.push(row)

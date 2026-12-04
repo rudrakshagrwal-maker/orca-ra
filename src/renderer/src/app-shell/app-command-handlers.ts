@@ -102,10 +102,12 @@ export function createAppCommandHandlers(
       () => {
         const terminal = keybindingContext === 'terminal'
         const key = input?.key?.toLowerCase() ?? ''
+        // RA 4 Dec: inside a terminal every plain Ctrl/Cmd chord belongs to the program running there.
         const terminalOwnsKey =
           terminal &&
           !input?.shiftKey &&
-          (/^[kf1-9]$/.test(key) || /^(Key[KF]|(?:Digit|Numpad)[1-9])$/.test(input?.code ?? ''))
+          !input?.altKey &&
+          (key.length > 0 || /^(Key[A-Z]|(?:Digit|Numpad)[0-9])$/.test(input?.code ?? ''))
         return (
           !terminalOwnsKey &&
           !creationLayoutActive &&
