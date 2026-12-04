@@ -14,12 +14,6 @@ export function useTerminalPaneHeaderActions({
   TerminalPaneContextController,
   'managerRef' | 'paneTransportsRef' | 'paneCwdRef' | 'cwd' | 'worktreeId' | 'tabId'
 >) {
-  const activatePaneTitleInteraction = useCallback(
-    (paneId: number): void => {
-      managerRef.current?.setActivePane(paneId, { focus: false })
-    },
-    [managerRef]
-  )
   const splitTerminalPaneFromHeader = useCallback(
     (pane: ManagedPane, direction: 'vertical' | 'horizontal') => {
       const manager = managerRef.current
@@ -41,11 +35,5 @@ export function useTerminalPaneHeaderActions({
     },
     [cwd, managerRef, paneCwdRef, paneTransportsRef, tabId, worktreeId]
   )
-  const beginPaneDragFromHeader = useCallback(
-    (paneId: number, handle: HTMLElement, event: PointerEvent) => {
-      managerRef.current?.beginPaneDragFromPointerDown(paneId, handle, event)
-    },
-    [managerRef]
-  )
-  return { activatePaneTitleInteraction, splitTerminalPaneFromHeader, beginPaneDragFromHeader }
+  return { splitTerminalPaneFromHeader }
 }

@@ -4,16 +4,12 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { ComputerAwakeStatus } from '../../../../shared/computer-awake-mode'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import SidebarToolbar from './SidebarToolbar'
+import { SidebarComputerAwakeMenu } from './SidebarComputerAwakeMenu'
 
 const mocks = vi.hoisted(() => ({ updateSettings: vi.fn() }))
 vi.mock('@/store/index', () => ({
   useAppStore: (select: (state: unknown) => unknown) =>
     select({ updateSettingsOrThrow: mocks.updateSettings })
-}))
-vi.mock('./SidebarSettingsHelpMenu', () => ({ SidebarSettingsHelpMenu: () => null }))
-vi.mock('./worktree-list/navigation/ScrollToCurrentWorkspaceToolbarButton', () => ({
-  ScrollToCurrentWorkspaceToolbarButton: () => null
 }))
 
 const originalApi = window.api
@@ -47,7 +43,7 @@ afterEach(() => {
 function renderControl() {
   return render(
     <TooltipProvider>
-      <SidebarToolbar />
+      <SidebarComputerAwakeMenu />
     </TooltipProvider>
   )
 }

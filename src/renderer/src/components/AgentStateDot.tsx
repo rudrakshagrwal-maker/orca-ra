@@ -1,190 +1,188 @@
 import React from 'react'
-import { Activity, CircleCheck, CircleDashed } from 'lucide-react'
 import { cn } from '@/lib/class-names'
 import { translate } from '@/i18n/i18n'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
-import { AgentQuestionIcon } from '@/components/AgentQuestionIcon'
-import { AgentWorkingSpinner } from '@/components/AgentWorkingSpinner'
-import {
-  AgentProgressRing,
-  formatAgentProgressPercent,
-  type AgentProgressRingTone
-} from '@/components/AgentProgressRing'
+import { formatAgentProgressPercent } from '@/components/AgentProgressRing'
 import {
   StateIndicatorTooltip,
   type StateIndicatorTooltipSide
 } from '@/components/StateIndicatorTooltip'
 import type { AgentListStatus } from '../../../shared/agent-status/presentation/agent-list-status'
-
-// Share state glyphs across agent surfaces. Keep the agent identity icon separate; completion uses a check while sidebar StatusIndicator uses an emerald dot/tooltip.
+import './sidebar/ra-sidebar.css'
 
 export type AgentDotState = AgentListStatus
 
-/** Return the accessible label shared by every visual agent-state marker. */
 export function agentStateLabel(state: AgentDotState): string {
-  switch (state) {
-    case 'working':
-      return translate('auto.components.AgentStateDot.working', 'Working')
-    case 'monitoring':
-      return translate('auto.components.AgentStateDot.monitoring', 'Monitoring background tasks')
-    case 'blocked':
-      return translate('auto.components.AgentStateDot.blocked', 'Blocked')
-    case 'waiting':
-      return translate('auto.components.AgentStateDot.waiting', 'Waiting for input')
-    case 'interrupted':
-      return translate('auto.components.AgentStateDot.interrupted', 'Interrupted')
-    case 'failed':
-      return translate('auto.components.AgentStateDot.failed', 'Failed')
-    case 'done':
-      return translate('auto.components.AgentStateDot.done', 'Done')
-    case 'idle':
-      return translate('auto.components.AgentStateDot.idle', 'Idle')
-    case 'unverifiable':
-      return translate('auto.components.AgentStateDot.unverifiable', 'No recent update')
-    case 'unconfirmed':
-      return translate('auto.components.AgentStateDot.unconfirmed', 'Couldn’t confirm')
-    case 'permission':
-      return translate('auto.components.AgentStateDot.permission', 'Needs attention')
+  const labels = {
+    working: 'Working',
+    monitoring: 'Monitoring background tasks',
+    blocked: 'Blocked',
+    waiting: 'Waiting for input',
+    interrupted: 'Interrupted',
+    failed: 'Failed',
+    done: 'Done',
+    idle: 'Idle',
+    unverifiable: 'No recent update',
+    unconfirmed: 'Couldn’t confirm',
+    permission: 'Needs attention'
   }
+  return translate(`auto.components.AgentStateDot.${state}`, labels[state])
+}
+
+export function agentStateProgressLabel(
+  state: AgentDotState,
+  progress: number | undefined,
+  baseLabel = agentStateLabel(state)
+): string {
+  return progress !== undefined && (state === 'working' || needsYou(state))
+    ? `${baseLabel} · ${formatAgentProgressPercent(progress)}`
+    : baseLabel
+}
+
+function needsYou(state: AgentDotState): boolean {
+  return state === 'waiting' || state === 'blocked' || state === 'permission'
+}
+
+function workingGlyph(toolName = ''): keyof typeof glyphs {
+  const tool = (toolName.split('__').at(-1) ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z]/g, '')
+  if (/^(read|view|open)(file|lines|notebook)?$/.test(tool)) {
+    return 'read'
+  }
+  if (
+    /^(edit|write|update|replace|create|notebookedit|applypatch|multiedit|strreplace)(file|text)?$/.test(
+      tool
+    )
+  ) {
+    return 'write'
+  }
+  if (
+    /^(search|grep|rg|glob|find|ls|list|websearch|webfetch)(files|text|dir|directory|code|web)?$/.test(
+      tool
+    )
+  ) {
+    return 'search'
+  }
+  if (/^(bash|shell|exec|execute|run|powershell|terminal)(command|code|script)?$/.test(tool)) {
+    return 'run'
+  }
+  return 'think'
+}
+
+const glyphs = {
+  think: {
+    label: 'Thinking',
+    shape: (
+      <g fill="currentColor" stroke="none">
+        <circle cx="3" cy="7" r="1.3" />
+        <circle cx="7" cy="7" r="1.3" />
+        <circle cx="11" cy="7" r="1.3" />
+      </g>
+    )
+  },
+  read: {
+    label: 'Reading',
+    shape: (
+      <>
+        <rect x="2" y="1.5" width="10" height="11" rx="1.5" />
+        <path d="M4 4h6" strokeWidth="1.6" />
+      </>
+    )
+  },
+  write: {
+    label: 'Writing',
+    shape: (
+      <g fill="currentColor" stroke="none">
+        <rect x="2" y="3" width="10" height="1.6" rx=".8" />
+        <rect x="2" y="6.2" width="8" height="1.6" rx=".8" />
+        <rect x="2" y="9.4" width="6" height="1.6" rx=".8" />
+      </g>
+    )
+  },
+  run: {
+    label: 'Running code',
+    shape: (
+      <g strokeWidth="1.4">
+        <path d="M2.5 4l3 3-3 3" />
+        <path d="M7.5 10.5h4" />
+      </g>
+    )
+  },
+  search: {
+    label: 'Searching',
+    shape: (
+      <g strokeWidth="1.3">
+        <circle cx="6" cy="6" r="3.6" />
+        <path d="M8.7 8.7L12 12" />
+      </g>
+    )
+  },
+  ask: {
+    label: 'Asking you',
+    shape: (
+      <g strokeWidth="1.4">
+        <path d="M4.8 4.8a2.3 2.3 0 114 1.6c-.9.7-1.8 1.1-1.8 2.3" />
+        <circle cx="7" cy="11.4" r=".5" fill="currentColor" />
+      </g>
+    )
+  },
+  done: { label: 'Done', shape: <path d="M3 7.2l2.6 2.6L11 4.4" strokeWidth="1.4" /> },
+  sleep: { label: 'Asleep, wakes on focus', shape: <path d="M4 4h4L4 9h4M9 2.5h2.5L9 5h2.5" /> },
+  quiet: { label: '', shape: <circle cx="7" cy="7" r="1.3" fill="currentColor" stroke="none" /> }
 }
 
 type Props = {
   state: AgentDotState
   size?: 'sm' | 'md'
   className?: string
-  /** Overrides the hover tooltip; null suppresses it for an existing tooltip. */
   title?: string | null
   tooltipSide?: StateIndicatorTooltipSide
-  /** Program-reported 0–100; live states then draw a filling ring instead of the spinner/glyph. */
   progress?: number
+  toolName?: string
+  asleep?: boolean
 }
 
-type ProgressRing = { tone: AgentProgressRingTone; percent: number }
-
-// Finished rows’ last percentages must not imply work remains in flight.
-function progressRing(state: AgentDotState, progress: number | undefined): ProgressRing | null {
-  if (progress === undefined) {
-    return null
-  }
-  if (state === 'working') {
-    return { tone: 'working', percent: progress }
-  }
-  return state === 'waiting' || state === 'blocked' || state === 'permission'
-    ? { tone: 'attention', percent: progress }
-    : null
-}
-
-function withRingPercent(baseLabel: string, ring: ProgressRing | null): string {
-  return ring ? `${baseLabel} · ${formatAgentProgressPercent(ring.percent)}` : baseLabel
-}
-
-/** A state's label, with the percentage only when AgentStateDot draws a progress ring for it. */
-export function agentStateProgressLabel(
-  state: AgentDotState,
-  progress: number | undefined,
-  baseLabel: string = agentStateLabel(state)
-): string {
-  return withRingPercent(baseLabel, progressRing(state, progress))
-}
-
-/** Render the compact state glyph used by agent rows and terminal tabs. */
 export const AgentStateDot = React.memo(function AgentStateDot({
   state,
   size = 'sm',
   className,
   title,
   tooltipSide,
-  progress
+  progress,
+  toolName,
+  asleep
 }: Props): React.JSX.Element {
   useUiLanguageRevision()
-  const box = size === 'md' ? 'h-3 w-3' : 'h-2.5 w-2.5'
-  const inner = size === 'md' ? 'size-2' : 'size-1.5'
-  const icon = size === 'md' ? 'size-3' : 'size-2.5'
-  const ring = progressRing(state, progress)
-  const label = withRingPercent(agentStateLabel(state), ring)
-  const tooltipLabel = title === null ? null : (title ?? label)
-
-  let indicator: React.JSX.Element
-
-  if (ring) {
-    // Announce the label once on the progressbar itself.
-    indicator = (
-      <span className={cn('inline-flex shrink-0 items-center justify-center', box, className)}>
-        <AgentProgressRing percent={ring.percent} tone={ring.tone} label={label} className={icon} />
-      </span>
-    )
-  } else if (state === 'working') {
-    indicator = (
-      <span
-        className={cn('inline-flex shrink-0 items-center justify-center', box, className)}
-        aria-label={agentStateLabel(state)}
-      >
-        <AgentWorkingSpinner className={inner} />
-      </span>
-    )
-  } else if (state === 'monitoring') {
-    indicator = (
-      <span
-        className={cn('inline-flex shrink-0 items-center justify-center', box, className)}
-        aria-label={agentStateLabel(state)}
-      >
-        <Activity className={cn('text-agent-working', icon)} aria-hidden="true" />
-      </span>
-    )
-  } else if (state === 'done') {
-    // A check distinguishes reported completion from live/idle dots; sidebar StatusIndicator intentionally differs.
-    indicator = (
-      <span
-        className={cn('inline-flex shrink-0 items-center justify-center', box, className)}
-        aria-label={agentStateLabel(state)}
-      >
-        <CircleCheck className={cn('text-emerald-500', icon)} aria-hidden="true" />
-      </span>
-    )
-  } else if (state === 'unverifiable' || state === 'unconfirmed') {
-    // A dashed amber ring reports missing evidence without claiming progress or completion.
-    indicator = (
-      <span
-        className={cn('inline-flex shrink-0 items-center justify-center', box, className)}
-        aria-label={agentStateLabel(state)}
-      >
-        <CircleDashed className={cn('text-amber-500', icon)} aria-hidden="true" />
-      </span>
-    )
-  } else if (state === 'permission' || state === 'waiting') {
-    indicator = (
-      <span
-        className={cn('inline-flex shrink-0 items-center justify-center', box, className)}
-        aria-label={agentStateLabel(state)}
-      >
-        <AgentQuestionIcon className={icon} />
-      </span>
-    )
-  } else {
-    indicator = (
-      <span
-        className={cn('inline-flex shrink-0 items-center justify-center', box, className)}
-        aria-label={agentStateLabel(state)}
-      >
-        <span
-          className={cn(
-            'block rounded-full',
-            inner,
-            state === 'blocked' || state === 'failed'
-              ? 'bg-red-500'
-              : // User Stop is muted, not a fault or completion.
-                state === 'interrupted'
-                ? 'bg-muted-foreground'
-                : 'bg-neutral-500/40'
-          )}
-        />
-      </span>
-    )
-  }
-
+  const glyph = needsYou(state)
+    ? 'ask'
+    : asleep
+      ? 'sleep'
+      : state === 'done'
+        ? 'done'
+        : state === 'working' || state === 'monitoring'
+          ? workingGlyph(toolName)
+          : 'quiet'
+  const { label: action, shape } = glyphs[glyph]
+  const label = agentStateProgressLabel(state, progress, action || agentStateLabel(state))
   return (
-    <StateIndicatorTooltip label={tooltipLabel} side={tooltipSide}>
-      {indicator}
+    <StateIndicatorTooltip label={title === undefined ? label : title} side={tooltipSide}>
+      <span
+        className={cn('ra-state-glyph', size === 'md' ? 'size-3.5' : 'size-3', className)}
+        aria-label={label}
+        data-glyph={glyph}
+      >
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 14 14"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.2"
+        >
+          {shape}
+        </svg>
+      </span>
     </StateIndicatorTooltip>
   )
 })

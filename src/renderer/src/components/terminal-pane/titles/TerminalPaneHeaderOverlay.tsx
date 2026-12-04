@@ -1,7 +1,14 @@
 import type { PaneTitleOverlayRect } from './pane-title-overlay-rects'
 import { ImeInput } from '@/lib/text-input/ime/ime-text-field'
-import type { CSSProperties, RefObject } from 'react'
-import { MessageSquarePlus, SquareSplitVertical, SquareTerminal, X } from 'lucide-react'
+import { useLayoutEffect, type CSSProperties, type RefObject } from 'react'
+import {
+  Maximize2,
+  Minimize2,
+  SquareSplitHorizontal,
+  SquareSplitVertical,
+  SquareTerminal,
+  X
+} from 'lucide-react'
 import type { ManagedPane } from '@/lib/pane-manager/pane-manager-types'
 import type { PaneManager } from '@/lib/pane-manager/pane-manager'
 import { Button } from '@/components/ui/button'
@@ -15,26 +22,35 @@ import { isImeCompositionKeyDown } from '@/lib/text-input/ime/ime-composition-ke
 import type { PtyTransport } from '../pty-transport/pty-transport-types'
 import { TerminalPaneHeaderDropSurface } from '../input/file-drop/TerminalPaneHeaderDropSurface'
 import { makePaneKey } from '../../../../../shared/workspace-layout/stable-pane-id'
-import { NativeChatSettingsButton } from '../../native-chat/appearance/NativeChatSettingsButton'
+import { useAppStore } from '@/store'
+import { useWorktreeMap } from '@/store/slices/worktrees/listing/use-worktree-catalog'
+import { agentRowDisplayDotState } from '@/lib/agent-status/presentation/agent-row-dot-state'
+import { RaAgentGlyph, RaAgentTile, raAgentAction, raNeedsYou } from '../../ra-board/RaAgentMark'
+import { resolveAgentRowState } from '../../../../../shared/agent-status/presentation/agent-row-decay-state'
+import { useNow } from '@/hooks/use-now'
+import type { PaneCwdMap } from '../layout/split/resolve-split-cwd'
+import { basename } from '@/lib/path'
+import { shortcutPlatform } from '@/app-shell/app-window-chrome'
+import { getKnownExecutionHostIdForWorktree } from '@/lib/workspace/ownership/worktree-runtime-owner'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host'
 
 type TerminalPaneHeaderOverlayProps = {
   tabId: string
   worktreeId: string
   cwd: string
-  showAlwaysOnHeaders: boolean
+  paneCwdRef: RefObject<PaneCwdMap>
   /** Used by ephemeral one-off command terminals that omit the header affordance. */
   showSplitButton?: boolean
   isTabPinned: boolean
   paneCount: number
   activePaneId: number | null | undefined
+  expandedPaneId: number | null
   panes: readonly ManagedPane[]
   paneTitles: Readonly<Record<number, string>>
   paneTitleOverlayRects: Readonly<Record<number, PaneTitleOverlayRect>>
   renamingPaneId: number | null
   renameValue: string
   renameInputRef: RefObject<HTMLInputElement | null>
-  titleUsesLightSurface: boolean
-  paneTitleBackground: string
   terminalContentVisible: boolean
   hiddenStartupStyle: CSSProperties
   managerRef: RefObject<PaneManager | null>
@@ -43,17 +59,10 @@ type TerminalPaneHeaderOverlayProps = {
   canShowTerminal?: boolean
   /** Flip the active pane from the native chat view back to the terminal. */
   onShowTerminal?: () => void
-  /** Offers the tab menu's "Switch to Chat" for the active pane's own conversation. */
-  /** RA: unused; the resume-in-chat button was removed. Kept so callers still type-check. */
-  canResumeInNewNativeChat?: boolean
-  canContinueAgentSessionInNewSession?: boolean
-  onContinueAgentSessionInNewSession?: (pane: ManagedPane) => void
   onSplitPane: (pane: ManagedPane, direction: 'vertical' | 'horizontal') => void
-  onBeginPaneDrag: (paneId: number, handle: HTMLElement, event: PointerEvent) => void
-  onActivatePaneTitleInteraction: (paneId: number) => void
+  onZoomPane: (paneId: number) => void
   onPaneTitleContextMenu: (event: React.MouseEvent<HTMLElement>, paneId: number) => void
   onStartRename: (paneId: number) => void
-  onRemoveTitle: (paneId: number) => void
   onClosePane: (paneId: number) => void
   onRenameValueChange: (value: string) => void
   onRenameSubmit: () => void
@@ -65,33 +74,28 @@ export default function TerminalPaneHeaderOverlay({
   tabId,
   worktreeId,
   cwd,
-  showAlwaysOnHeaders,
+  paneCwdRef,
   showSplitButton = true,
   isTabPinned,
   paneCount,
   activePaneId,
+  expandedPaneId,
   panes,
   paneTitles,
   paneTitleOverlayRects,
   renamingPaneId,
   renameValue,
   renameInputRef,
-  titleUsesLightSurface,
-  paneTitleBackground,
   terminalContentVisible,
   hiddenStartupStyle,
   managerRef,
   paneTransportsRef,
   canShowTerminal,
   onShowTerminal,
-  canContinueAgentSessionInNewSession,
-  onContinueAgentSessionInNewSession,
   onSplitPane,
-  onBeginPaneDrag,
-  onActivatePaneTitleInteraction,
+  onZoomPane,
   onPaneTitleContextMenu,
   onStartRename,
-  onRemoveTitle,
   onClosePane,
   onRenameValueChange,
   onRenameSubmit,
@@ -99,18 +103,17 @@ export default function TerminalPaneHeaderOverlay({
   onRenameBlur
 }: TerminalPaneHeaderOverlayProps): React.JSX.Element {
   const t = useTranslate()
-  const splitRightLabel = t(
-    'auto.components.terminal.pane.TerminalContextMenu.20e565d865',
-    'Split Terminal Right'
-  )
+  const branch = useWorktreeMap()
+    .get(worktreeId)
+    ?.branch?.replace(/^refs\/heads\//, '')
+  const diff = useAppStore((s) => s.gitBranchLineTotalByWorktree[worktreeId])
 
   return (
     <div
       className="pane-title-overlay-layer"
-      data-pane-title-surface={titleUsesLightSurface ? 'light' : 'dark'}
+      data-pane-title-surface="dark"
       style={{
         display: terminalContentVisible ? undefined : 'none',
-        ['--orca-pane-title-bg' as string]: paneTitleBackground,
         ...hiddenStartupStyle
       }}
     >
@@ -119,16 +122,9 @@ export default function TerminalPaneHeaderOverlay({
         const isEditing = renamingPaneId === pane.id
         const overlayRect = paneTitleOverlayRects[pane.id]
         const isActivePane = activePaneId === pane.id
-        const isChromeless = showAlwaysOnHeaders && !title && !isEditing
-        const showHeader = overlayRect && (showAlwaysOnHeaders || Boolean(title) || isEditing)
         const closeLabel = terminalPaneCloseLabel(paneCount, t)
-        // Titled split panes use X to clear titles; titled single panes still need a close control.
-        const showCloseButton =
-          showAlwaysOnHeaders &&
-          (paneCount > 1
-            ? !title
-            : canCloseTerminalPane({ paneCount, showSplitButton, isTabPinned }))
-        if (!showHeader || !overlayRect) {
+        const showCloseButton = canCloseTerminalPane({ paneCount, showSplitButton, isTabPinned })
+        if (!terminalContentVisible || !overlayRect) {
           return null
         }
 
@@ -136,20 +132,22 @@ export default function TerminalPaneHeaderOverlay({
           <TerminalPaneHeaderDropSurface
             key={makePaneKey(tabId, pane.leafId)}
             destination={{ pane, tabId, worktreeId, cwd, managerRef, paneTransportsRef }}
-            className="pane-title-bar"
+            className="pane-title-bar ra-pane-header"
             data-terminal-tab-id={tabId}
+            data-ra-pane-id={pane.id}
             data-pane-prevent-terminal-focus=""
             {...(isActivePane ? { 'data-active-pane': '' } : {})}
-            {...(isChromeless ? { 'data-chromeless': '' } : {})}
             {...(isEditing ? { 'data-editing': '' } : {})}
             onPointerDownCapture={
-              title || isEditing ? () => onActivatePaneTitleInteraction(pane.id) : undefined
+              title || isEditing
+                ? () => managerRef.current?.setActivePane(pane.id, { focus: false })
+                : undefined
             }
             onContextMenuCapture={(event) => onPaneTitleContextMenu(event, pane.id)}
             style={{
-              left: overlayRect.left,
-              top: overlayRect.top,
-              width: overlayRect.width
+              left: overlayRect.left + 1,
+              top: overlayRect.top + 1,
+              width: overlayRect.width - 2
             }}
           >
             {isEditing ? (
@@ -184,57 +182,31 @@ export default function TerminalPaneHeaderOverlay({
               />
             ) : (
               <>
-                {paneCount > 1 && !isChromeless && (
+                {paneCount > 1 && (
                   <div
                     className="pane-title-drag-handle"
                     aria-hidden="true"
                     onPointerDown={(event) => {
-                      onBeginPaneDrag(pane.id, event.currentTarget, event.nativeEvent)
+                      managerRef.current?.beginPaneDragFromPointerDown(
+                        pane.id,
+                        event.currentTarget,
+                        event.nativeEvent
+                      )
                     }}
                   />
                 )}
-                {title ? (
-                  <button
-                    type="button"
-                    className="pane-title-text"
-                    onClick={() => onStartRename(pane.id)}
-                    aria-label={t(
-                      'auto.components.terminal.pane.TerminalPane.cc5a2dc706',
-                      'Edit pane title: {{value0}}',
-                      { value0: title }
-                    )}
-                  >
-                    {title}
-                  </button>
-                ) : null}
-                <div className="pane-title-actions ml-auto flex shrink-0 items-center gap-0">
-                  {canContinueAgentSessionInNewSession && isActivePane ? (
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          type="button"
-                          variant="pane-title"
-                          size="icon-xs"
-                          aria-label={t(
-                            'components.agentSessionContinuation.handOffToAnotherAgent',
-                            'Hand Off to Another Agent'
-                          )}
-                          onClick={(event) => {
-                            event.stopPropagation()
-                            onContinueAgentSessionInNewSession?.(pane)
-                          }}
-                        >
-                          <MessageSquarePlus className="size-3" />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent side="bottom" sideOffset={4}>
-                        {t(
-                          'components.agentSessionContinuation.handOffToAnotherAgent',
-                          'Hand Off to Another Agent'
-                        )}
-                      </TooltipContent>
-                    </Tooltip>
-                  ) : null}
+                <PaneIdentity
+                  pane={pane}
+                  tabId={tabId}
+                  worktreeId={worktreeId}
+                  cwd={cwd}
+                  paneCwdRef={paneCwdRef}
+                  branch={branch}
+                  diff={diff}
+                  title={title}
+                  onRename={() => onStartRename(pane.id)}
+                />
+                <div className="pane-title-actions ra-pane-actions">
                   {canShowTerminal && isActivePane ? (
                     <Tooltip>
                       <TooltipTrigger asChild>
@@ -259,77 +231,46 @@ export default function TerminalPaneHeaderOverlay({
                       </TooltipContent>
                     </Tooltip>
                   ) : null}
-                  {showAlwaysOnHeaders && showSplitButton ? (
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          type="button"
-                          variant="pane-title"
-                          size="icon-xs"
-                          data-contextual-tour-target={
-                            isActivePane ? 'terminal-pane-split-target' : undefined
-                          }
-                          aria-label={splitRightLabel}
-                          onClick={(event) => {
-                            event.stopPropagation()
-                            onSplitPane(pane, 'vertical')
-                          }}
-                        >
-                          <SquareSplitVertical className="size-3" />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent side="bottom" sideOffset={4}>
-                        {splitRightLabel}
-                      </TooltipContent>
-                    </Tooltip>
+                  {showSplitButton ? (
+                    <>
+                      <button
+                        type="button"
+                        title="Split right"
+                        aria-label="Split right"
+                        onClick={() => onSplitPane(pane, 'vertical')}
+                      >
+                        <SquareSplitVertical />
+                      </button>
+                      <button
+                        type="button"
+                        title="Split down"
+                        aria-label="Split down"
+                        onClick={() => onSplitPane(pane, 'horizontal')}
+                      >
+                        <SquareSplitHorizontal />
+                      </button>
+                    </>
                   ) : null}
-                  {title ? (
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          type="button"
-                          variant="pane-title-close"
-                          size="icon-xs"
-                          onClick={(event) => {
-                            event.stopPropagation()
-                            onRemoveTitle(pane.id)
-                          }}
-                          aria-label={t(
-                            'auto.components.terminal.pane.TerminalPane.f984ab2a30',
-                            'Remove pane title: {{value0}}',
-                            { value0: title }
-                          )}
-                        >
-                          <X className="size-3" />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent side="bottom" sideOffset={4}>
-                        {t('auto.components.terminal.pane.TerminalPane.ac112e9036', 'Remove title')}
-                      </TooltipContent>
-                    </Tooltip>
+                  {paneCount > 1 ? (
+                    <button
+                      type="button"
+                      title={expandedPaneId === pane.id ? 'Restore pane' : 'Zoom pane'}
+                      aria-label={expandedPaneId === pane.id ? 'Restore pane' : 'Zoom pane'}
+                      onClick={() => onZoomPane(pane.id)}
+                    >
+                      {expandedPaneId === pane.id ? <Minimize2 /> : <Maximize2 />}
+                    </button>
                   ) : null}
                   {showCloseButton ? (
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          type="button"
-                          variant="pane-title-close"
-                          size="icon-xs"
-                          onClick={(event) => {
-                            event.stopPropagation()
-                            onClosePane(pane.id)
-                          }}
-                          aria-label={closeLabel}
-                        >
-                          <X className="size-3" />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent side="bottom" sideOffset={4}>
-                        {closeLabel}
-                      </TooltipContent>
-                    </Tooltip>
+                    <button
+                      type="button"
+                      title={closeLabel}
+                      aria-label={closeLabel}
+                      onClick={() => onClosePane(pane.id)}
+                    >
+                      <X />
+                    </button>
                   ) : null}
-                  {canShowTerminal && isActivePane ? <NativeChatSettingsButton /> : null}
                 </div>
               </>
             )}
@@ -337,5 +278,118 @@ export default function TerminalPaneHeaderOverlay({
         )
       })}
     </div>
+  )
+}
+
+function PaneIdentity({
+  pane,
+  tabId,
+  worktreeId,
+  cwd,
+  paneCwdRef,
+  branch,
+  diff,
+  title,
+  onRename
+}: {
+  pane: ManagedPane
+  tabId: string
+  worktreeId: string
+  cwd: string
+  paneCwdRef: RefObject<PaneCwdMap>
+  branch?: string
+  diff?: { added: number; removed: number } | null
+  title?: string
+  onRename: () => void
+}): React.JSX.Element {
+  const key = makePaneKey(tabId, pane.leafId)
+  const entry = useAppStore((s) => s.agentStatusByPaneKey[key])
+  const foreground = useAppStore((s) => s.paneForegroundAgentByPaneKey[key])
+  const tab = useAppStore((s) =>
+    s.tabsByWorktree[worktreeId]?.find((candidate) => candidate.id === tabId)
+  )
+  const configuredShell = useAppStore((s) =>
+    getKnownExecutionHostIdForWorktree(s, worktreeId) === LOCAL_EXECUTION_HOST_ID
+      ? shortcutPlatform === 'win32'
+        ? s.settings?.terminalWindowsShell
+        : s.settings?.terminalDefaultShell
+      : undefined
+  )
+  const now = useNow(15_000)
+  const path = paneCwdRef.current.get(pane.id)?.cwd ?? cwd
+  const shell = tab?.shellOverride ?? configuredShell
+  const agent = foreground?.shellForeground
+    ? null
+    : (foreground?.agent ??
+      entry?.agentType ??
+      (tab?.agentLaunchPane?.leafId === pane.leafId && !tab.agentLaunchPane.outcome
+        ? tab.launchAgent
+        : null))
+  const state =
+    entry && agent
+      ? agentRowDisplayDotState({ entry, state: resolveAgentRowState(entry, now, true) })
+      : 'idle'
+  const shellName = shell && basename(shell).replace(/\.exe$/i, '')
+  const name = agent === 'antigravity' ? 'agy' : (agent ?? (shellName || 'terminal'))
+  const action = agent ? raAgentAction(entry, state) : ''
+  const needs = raNeedsYou(state)
+  useLayoutEffect(() => {
+    pane.container.toggleAttribute('data-ra-needs', needs)
+    return () => pane.container.removeAttribute('data-ra-needs')
+  }, [needs, pane.container])
+  useLayoutEffect(() => {
+    const setHovered = (hovered: boolean): void => {
+      pane.container
+        .closest('.pane-manager-root')
+        ?.parentElement?.querySelector(`.ra-pane-header[data-ra-pane-id="${pane.id}"]`)
+        ?.toggleAttribute('data-ra-hovered', hovered)
+    }
+    const enter = (): void => setHovered(true)
+    const leave = (): void => setHovered(false)
+    pane.container.addEventListener('pointerenter', enter)
+    pane.container.addEventListener('pointerleave', leave)
+    return () => {
+      leave()
+      pane.container.removeEventListener('pointerenter', enter)
+      pane.container.removeEventListener('pointerleave', leave)
+    }
+  }, [pane.container, pane.id])
+  return (
+    <>
+      <RaAgentTile agent={agent} />
+      {title ? (
+        <button className="ra-pane-program" type="button" title={title} onClick={onRename}>
+          {name}
+        </button>
+      ) : (
+        <span className="ra-pane-program">{name}</span>
+      )}
+      {path ? (
+        <span className="ra-pane-path" title={path}>
+          {path}
+        </span>
+      ) : null}
+      {branch ? (
+        <span className="ra-pane-branch" title={branch}>
+          {branch}
+        </span>
+      ) : null}
+      {diff && (diff.added || diff.removed) ? (
+        <span className="ra-pane-diff">
+          <span>+{diff.added}</span> <span>-{diff.removed}</span>
+        </span>
+      ) : null}
+      <span className="ra-pane-spacer" />
+      {action ? (
+        <span className="ra-pane-action" data-needs={needs} title={action}>
+          {action}
+        </span>
+      ) : null}
+      {agent ? (
+        <span data-ra-pane-state={needs ? 'needs' : undefined}>
+          <RaAgentGlyph state={state} entry={entry} />
+        </span>
+      ) : null}
+    </>
   )
 }

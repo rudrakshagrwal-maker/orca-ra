@@ -1,13 +1,11 @@
-import { SHOW_QUICK_COMMANDS } from '@/app-shell/fork-surface-visibility'
 import { backgroundJobsDisabled } from '../../../../shared/fork-background-policy'
-import { Suspense, useCallback, useMemo } from 'react'
+import { Suspense, useCallback, useMemo, useState } from 'react'
+import { Maximize2, Minimize2, SquareSplitHorizontal, SquareSplitVertical, X } from 'lucide-react'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { useDroppable } from '@dnd-kit/core'
 import { useAppStore } from '../../store/index'
 import TabBar from '../tab-bar/TabBar'
 
-import { TabBarQuickCommandsButton } from '../tab-bar/TabBarQuickCommandsButton'
-import { TabGroupPaneActionsMenu } from './TabGroupPaneActionsMenu'
 import { useTabGroupWorkspaceModel } from './useTabGroupWorkspaceModel'
 import { closeTerminalTab } from '../terminal/terminal-tab-actions'
 import { resolveGroupTabFromVisibleId } from './tab-group-visible-id'
@@ -22,13 +20,12 @@ import type { ClientHostedBrowserRow } from '../../../../shared/client-hosted-br
 import { useClientHostedBrowserRows } from '@/runtime/browser/client-hosting/client-hosted-browser-row-state'
 import { resolveClientHostedBrowserRowStripGroupId } from '../tab-bar/client-hosted-browser-row-strip-placement'
 import { useEditorGroupFileDropOwner } from '../editor/use-editor-group-file-drop-owner'
-import { cn } from '@/lib/class-names'
 import { UNFOCUSED_SPLIT_GROUP_OPACITY } from './split-group-dim'
 import { useWindowBackdropActive } from '@/app-shell/appearance/window-backdrop'
 import { EditorRevealFlash } from './EditorRevealFlash'
 import { SplitPaneLanding } from './SplitPaneLanding'
 import { isSplitLandingGroup } from '@/store/slices/tabs/split-landing-groups'
-import { hasCustomTitleBar, shortcutPlatform } from '@/app-shell/app-window-chrome'
+import { RaAgentTile } from '../ra-board/RaAgentMark'
 
 const EditorPanel = lazy(() => import('../editor/EditorPanel'))
 const EMPTY_GROUPS: readonly TabGroup[] = []
@@ -51,7 +48,6 @@ export default function TabGroupPanel({
   suppressLeftBorder = false,
   suppressRightBorder = false,
   suppressBottomBorder = false,
-  reserveClosedExplorerToggleSpace,
   reserveCollapsedSidebarHeaderSpace,
   isTabDragActive = false,
   hoveredTabInsertion = null
@@ -76,10 +72,9 @@ export default function TabGroupPanel({
   hoveredTabInsertion?: HoveredTabInsertion | null
 }): React.JSX.Element {
   const t = useTranslate()
-  const rightSidebarOpen = useAppStore((state) => state.rightSidebarOpen)
-  const hasWindowsControls = hasCustomTitleBar && shortcutPlatform === 'win32'
   const sidebarOpen = useAppStore((state) => state.sidebarOpen)
   const model = useTabGroupWorkspaceModel({ groupId, worktreeId })
+  const [zoomedBrowserId, setZoomedBrowserId] = useState<string>()
   const {
     activeTab,
     agentSessionItems,
@@ -89,6 +84,10 @@ export default function TabGroupPanel({
     tabBarOrder,
     terminalTabs
   } = model
+  const browser = tabStrip === 'attached' && activeTab?.contentType === 'browser' ? activeTab : null
+  const browserZoomed = Boolean(
+    hasSplitGroups && browser && zoomedBrowserId === browser.id && isFocused
+  )
   const showsSplitLanding = useAppStore((state) =>
     isSplitLandingGroup(state, worktreeId, model.group ?? undefined)
   )
@@ -255,15 +254,11 @@ export default function TabGroupPanel({
     />
   )
 
-  const actionChromeClassName = cn(
-    // RA: Adjacent 28px controls need no extra horizontal gaps.
-    'flex shrink-0 items-center gap-0 transition-opacity duration-150',
-    !isFocused && 'opacity-50 hover:opacity-100 focus-within:opacity-100'
-  )
   return (
     <div
       // RA: The main shell frames each group independently, including its attached tab strip.
       data-slot="workspace-tab-group"
+      data-ra-browser-zoom={browserZoomed || undefined}
       // Dim unfocused splits only when siblings exist; keep vertical seams neutral and change only the bottom focus border.
       className={`group/tab-group relative flex flex-col flex-1 min-w-0 min-h-0 overflow-hidden${
         hasSplitGroups
@@ -310,39 +305,53 @@ export default function TabGroupPanel({
               />
             ) : null}
             <div className="min-w-0 flex-1 h-full">{tabBar}</div>
-            <div
-              className={actionChromeClassName}
-              style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
-            >
-              {SHOW_QUICK_COMMANDS ? (
-                <TabBarQuickCommandsButton
-                  worktreeId={worktreeId}
-                  groupId={groupId}
-                  isFocused={isFocused}
-                />
-              ) : null}
-              {hasSplitGroups ? (
-                <TabGroupPaneActionsMenu isFocused={isFocused} onCloseGroup={commands.closeGroup} />
-              ) : null}
-            </div>
-            {/* Windows controls remain overlaid even when a legacy profile says the removed right sidebar is open. */}
-            {reserveClosedExplorerToggleSpace && (hasWindowsControls || !rightSidebarOpen) ? (
-              <div
-                className="shrink-0"
-                style={
-                  {
-                    width: hasWindowsControls
-                      ? 'var(--window-controls-width, 0px)'
-                      : 'calc(40px + var(--window-controls-width, 0px))',
-                    WebkitAppRegion: 'no-drag'
-                  } as React.CSSProperties
-                }
-              />
-            ) : null}
           </div>
         </div>
       )}
 
+      {browser ? (
+        <div className="ra-pane-header ra-browser-header">
+          <RaAgentTile agent="browser" />
+          <span className="ra-pane-program">browser</span>
+          <span className="ra-pane-spacer" />
+          <div className="ra-pane-actions">
+            <button
+              type="button"
+              title="Split right"
+              aria-label="Split right"
+              onClick={() => commands.newBrowserTab('right')}
+            >
+              <SquareSplitVertical />
+            </button>
+            <button
+              type="button"
+              title="Split down"
+              aria-label="Split down"
+              onClick={() => commands.newBrowserTab('down')}
+            >
+              <SquareSplitHorizontal />
+            </button>
+            {hasSplitGroups ? (
+              <button
+                type="button"
+                title={browserZoomed ? 'Restore pane' : 'Zoom pane'}
+                aria-label={browserZoomed ? 'Restore pane' : 'Zoom pane'}
+                onClick={() => setZoomedBrowserId(browserZoomed ? undefined : browser.id)}
+              >
+                {browserZoomed ? <Minimize2 /> : <Maximize2 />}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              title="Close pane"
+              aria-label="Close pane"
+              onClick={() => commands.closeItem(browser.id)}
+            >
+              <X />
+            </button>
+          </div>
+        </div>
+      ) : null}
       <div
         ref={setBodyRef}
         data-tab-group-body-id={groupId}

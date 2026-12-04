@@ -42,3 +42,23 @@ export const withProgress = defineFixture({
   width: 420,
   render: () => <StateGrid size="md" progress={42} />
 })
+
+export const sidebarActions = defineFixture({
+  width: 264,
+  render: () => (
+    <div className="ra-sidebar grid grid-cols-4 gap-4 p-4" style={{ width: 264 }}>
+      {[undefined, 'Read', 'Edit', 'exec_command', 'Grep'].map((toolName) => (
+        <AgentStateDot
+          key={toolName ?? ''}
+          state="working"
+          toolName={toolName}
+          size="md"
+          title={null}
+        />
+      ))}
+      <AgentStateDot state="waiting" size="md" title={null} />
+      <AgentStateDot state="done" size="md" title={null} />
+      <AgentStateDot state="done" size="md" asleep title={null} />
+    </div>
+  )
+})

@@ -1,0 +1,174 @@
+import type { DashboardAgentRow } from '@/components/dashboard/useDashboardData'
+import { resolveAgentRowPaneLiveTitle } from '@/components/dashboard/agent-row-pane-live-title'
+import type { AppState } from '@/store/types'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  getConnectionExecutionHostId,
+  getRepoExecutionHostId
+} from '../../../../shared/execution-host'
+import { getFolderWorkspaceHostId } from '../../../../shared/folder-workspaces/folder-workspace-host-id'
+import { getPtyExecutionHost } from '../../../../shared/terminal/pty/lifecycle/terminal-execution-host'
+import { folderWorkspaceKey } from '../../../../shared/workspace-scope'
+import type { Worktree } from '../../../../shared/worktree/types'
+import { parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
+import type { TerminalTab } from '../../../../shared/workspace-layout/terminal-tab-types'
+import {
+  meaningfulAgentSessionTitle,
+  resolveAgentSessionTitle
+} from '../../../../shared/tab-title-resolution'
+import { agentStatusEvidenceObservedAt } from '../../../../shared/agent-status/contracts/agent-status-freshness'
+import { isPaneSleepRecord } from '../../../../shared/agent-session/lifecycle/agent-session-resume'
+import { parseAskFromStatus } from '../../../../shared/native-chat/input/native-chat-ask'
+import { parseNativeChatApprovalEnvelope } from '../../../../shared/native-chat/input/native-chat-approval-envelope'
+import type { readSidebarAgentRows } from './use-sidebar-agent-rows'
+import type { buildSidebarAgentTree } from './sidebar-agent-tree'
+import type { selectRaProjectState } from './ra-project-rows'
+import type { SidebarHostOption } from './worktree-list/controls/sidebar-host-options'
+import { getAgentDotState } from './workspace-card/activity/worktree-card-agent-summary'
+
+const SIDEBAR_STATES = ['Needs you', 'Working', 'Asleep', 'Done'] as const
+
+export type SidebarRow = {
+  id: string
+  tab: TerminalTab
+  agent?: DashboardAgentRow
+  agentType?: string
+  title: string
+  project: string
+  companyId: string
+  hostId: string | null
+  state: (typeof SIDEBAR_STATES)[number]
+  dotState?: ReturnType<typeof getAgentDotState>
+  timestamp: number
+  pinned: boolean
+  closed: boolean
+}
+
+export function buildSidebarAgentList(
+  tree: ReturnType<typeof buildSidebarAgentTree>,
+  inputs: ReturnType<typeof readSidebarAgentRows>['inputs'],
+  projectState: ReturnType<typeof selectRaProjectState>,
+  worktrees: ReadonlyMap<string, Worktree>,
+  hostOptions: SidebarHostOption[],
+  sleeping: AppState['sleepingAgentSessionsByPaneKey']
+): SidebarRow[] {
+  const repos = new Map(projectState.repos.map((repo) => [repo.id, repo]))
+  const folders = new Map<string, (typeof projectState.folders)[number]>(
+    projectState.folders.map((folder) => [folderWorkspaceKey(folder.id), folder])
+  )
+  const aliasHosts = new Map(
+    hostOptions.flatMap(
+      (host) => host.aliasHostIds?.map((alias) => [alias, host.id] as const) ?? []
+    )
+  )
+  const sleepByTabId = new Map(
+    Object.values(sleeping)
+      .filter(isPaneSleepRecord)
+      .map((record) => [record.tabId ?? parsePaneKey(record.paneKey)?.tabId, record])
+  )
+  const buildRow = (tab: TerminalTab, agent?: DashboardAgentRow): SidebarRow => {
+    const worktree = worktrees.get(tab.worktreeId)
+    const repo = worktree && repos.get(worktree.repoId)
+    const folder = folders.get(tab.worktreeId)
+    const leaf = agent && parsePaneKey(agent.activationPaneKey ?? agent.paneKey)?.leafId
+    const layout = inputs.terminalLayoutsByTabId[tab.id]
+    const sleep = agent ? sleeping[agent.paneKey] : sleepByTabId.get(tab.id)
+    const asleep = agent?.rowSource !== 'subagent' && !!sleep && isPaneSleepRecord(sleep)
+    const ptyHost = getPtyExecutionHost((leaf && layout?.ptyIdsByLeafId?.[leaf]) || tab.ptyId)
+    const connectionId = agent?.entry.connectionId ?? sleep?.connectionId
+    const host =
+      (ptyHost === 'foreign' ? null : ptyHost) ??
+      (connectionId ? getConnectionExecutionHostId(connectionId) : null) ??
+      worktree?.hostId ??
+      (folder ? getFolderWorkspaceHostId(folder, projectState.groups) : null) ??
+      (repo ? getRepoExecutionHostId(repo) : ptyHost === 'foreign' ? null : LOCAL_EXECUTION_HOST_ID)
+    const closed = !!agent && tree.closedParentPaneKeys.has(agent.paneKey)
+    const liveTitle =
+      agent &&
+      resolveAgentRowPaneLiveTitle(
+        layout,
+        inputs.runtimePaneTitlesByTabId[tab.id],
+        leaf,
+        agent.runtimePaneId
+      )
+    const title =
+      agent?.childRow?.name ||
+      agent?.entry.orchestration?.displayName ||
+      agent?.entry.orchestration?.taskTitle ||
+      (liveTitle !== undefined ? meaningfulAgentSessionTitle(liveTitle ?? '') : null) ||
+      resolveAgentSessionTitle(
+        tab,
+        agent?.entry.terminalTitle ?? sleep?.terminalTitle,
+        'Untitled session',
+        agent?.entry.providerSession?.id
+      )
+    const dotState = asleep ? 'idle' : agent && getAgentDotState(agent)
+    const needsYou = dotState === 'permission' || dotState === 'waiting' || dotState === 'blocked'
+    return {
+      id: agent?.paneKey ?? tab.id,
+      tab,
+      agent,
+      agentType: agent?.agentType ?? sleep?.agent ?? tab.launchAgent,
+      title,
+      project: repo?.displayName ?? folder?.name ?? worktree?.displayName ?? 'Terminals',
+      companyId: repo?.id ?? tab.worktreeId,
+      hostId: host && (aliasHosts.get(host) ?? host),
+      dotState,
+      state: needsYou
+        ? 'Needs you'
+        : asleep || closed
+          ? 'Asleep'
+          : dotState === 'done'
+            ? 'Done'
+            : 'Working',
+      timestamp: asleep
+        ? sleep.capturedAt
+        : agent
+          ? agentStatusEvidenceObservedAt(agent.entry)
+          : tab.createdAt,
+      pinned: !!(tab.isPinned || worktree?.isPinned || folder?.isPinned),
+      closed
+    }
+  }
+  const agents = [...tree.rootRows, ...[...tree.childrenByParentPaneKey.values()].flat()].filter(
+    (row) =>
+      !row.tab.botProfile &&
+      (row.rowSource !== 'subagent' || row.childRow?.kind === 'agent' || !row.childRow)
+  )
+  const agentTabs = new Set(agents.map((row) => row.tab.id))
+  return [
+    ...agents.map((row) => buildRow(row.tab, row)),
+    ...Object.values(inputs.tabsByWorktree)
+      .flat()
+      .filter((tab) => !tab.botProfile && !agentTabs.has(tab.id))
+      .map((tab) => buildRow(tab))
+  ].filter((row) => !folders.get(row.tab.worktreeId)?.isArchived)
+}
+
+export function sidebarQuestion(row: SidebarRow): string | undefined {
+  const entry = row.agent?.entry
+  if (row.state !== 'Needs you' || !entry?.interactivePrompt) {
+    return undefined
+  }
+  const asks = parseAskFromStatus(entry.interactivePrompt, entry.toolName)
+  const approval = parseNativeChatApprovalEnvelope(entry.interactivePrompt, row.agentType)
+  return (
+    asks?.questions[0]?.question ?? approval?.summary ?? (approval ? entry.toolInput : undefined)
+  )
+}
+
+export function groupSidebarRows(
+  rows: SidebarRow[],
+  group: 'State' | 'Time',
+  now: number
+): [string, SidebarRow[]][] {
+  if (group === 'State') {
+    return SIDEBAR_STATES.map((state) => [state, rows.filter((row) => row.state === state)])
+  }
+  const today = new Date(now).setHours(0, 0, 0, 0)
+  const yesterday = new Date(today).setDate(new Date(today).getDate() - 1)
+  return [
+    ['Today', rows.filter((row) => row.timestamp >= today)],
+    ['Yesterday', rows.filter((row) => row.timestamp >= yesterday && row.timestamp < today)]
+  ]
+}

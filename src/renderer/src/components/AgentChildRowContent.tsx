@@ -36,6 +36,7 @@ export const AgentChildRowContent = React.memo(function AgentChildRowContent({
     <>
       <AgentStateDot
         state={row.displayState}
+        toolName={row.detail?.kind === 'operation' ? row.detail.toolName : undefined}
         size="sm"
         title={dotTitle}
         tooltipSide={tooltipSide}

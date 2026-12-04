@@ -5,7 +5,7 @@ import { SidebarAgentUsageRows } from './SidebarAgentUsage'
 
 vi.mock('./use-sidebar-agent-usage', () => ({ useSidebarAgentUsage: () => null }))
 
-it('shows the reported weekly percentage without a blank Codex 5-hour row', () => {
+it('shows Codex’s reported weekly percentage when it has no session quota', () => {
   const markup = renderToStaticMarkup(
     <SidebarAgentUsageRows
       usage={createEmptyRateLimitState({
@@ -25,8 +25,5 @@ it('shows the reported weekly percentage without a blank Codex 5-hour row', () =
       })}
     />
   )
-  const codex = markup.match(/aria-label="codex usage">([\s\S]*?)<\/section>/)?.[1]
-  expect(codex).toContain('>7d<')
-  expect(codex).toContain('>0.8%<')
-  expect(codex).not.toContain('>5h<')
+  expect(markup).toContain('Codex<b>0.8%</b>')
 })

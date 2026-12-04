@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { Globe, Terminal as TerminalIcon } from 'lucide-react'
 import { FileTypeIcon } from '@/components/FileTypeIcon'
-import { AgentIcon } from '@/components/agent/icons/AgentIcon'
+import { RaAgentTile } from '../ra-board/RaAgentMark'
 import type { TabDragItemData } from '../tab-group/useTabDragSplit'
 
 // Match the resting tab’s agent identity in the drag overlay.
@@ -16,7 +16,7 @@ function LeadingIcon({ drag }: { drag: TabDragItemData }): React.JSX.Element {
     })
   }
   if (drag.agent) {
-    return <AgentIcon agent={drag.agent} size={14} />
+    return <RaAgentTile agent={drag.agent} />
   }
   return <TerminalIcon className="h-3.5 w-3.5 shrink-0" />
 }
@@ -29,9 +29,6 @@ export default function TabDragPreview({ drag }: { drag: TabDragItemData }): Rea
         <LeadingIcon drag={drag} />
       </span>
       <span className="truncate">{drag.label}</span>
-      {drag.color ? (
-        <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: drag.color }} />
-      ) : null}
     </div>
   )
 }

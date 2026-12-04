@@ -212,7 +212,7 @@ function SplitNode({
 
   return (
     <div
-      className="flex flex-1 min-w-0 min-h-0 overflow-hidden"
+      className="ra-tab-split flex flex-1 min-w-0 min-h-0 overflow-hidden"
       style={{ flexDirection: isHorizontal ? 'row' : 'column' }}
     >
       <div className="flex min-w-0 min-h-0 overflow-hidden" style={{ flex: `${ratio} 1 0%` }}>

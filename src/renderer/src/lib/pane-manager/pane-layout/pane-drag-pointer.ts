@@ -226,7 +226,7 @@ function findDropTargetPane(
   return null
 }
 
-function resolveDropZone(clientX: number, clientY: number, rect: DOMRect): DropZone {
+export function resolveDropZone(clientX: number, clientY: number, rect: DOMRect): DropZone {
   const relX = (clientX - rect.left) / rect.width
   const relY = (clientY - rect.top) / rect.height
   const distances = {

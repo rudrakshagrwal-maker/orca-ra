@@ -17,7 +17,9 @@ vi.mock('@/store/index', async () => {
   const { useSyncExternalStore } = await import('react')
   const subscribe = (listener: () => void) => {
     listeners.add(listener)
-    return () => { listeners.delete(listener) }
+    return () => {
+      listeners.delete(listener)
+    }
   }
   return {
     useAppStore: (select: (s: typeof state) => unknown) =>
@@ -31,7 +33,8 @@ vi.mock('@/hooks/useSidebarResize', () => ({
   useSidebarResize: () => ({ containerRef: { current: null } })
 }))
 vi.mock('@/lib/keyboard/app-keyboard-router', () => ({
-  addAppKeyListener: vi.fn(), removeAppKeyListener: vi.fn()
+  addAppKeyListener: vi.fn(),
+  removeAppKeyListener: vi.fn()
 }))
 vi.mock('@/lib/workspace/activation/worktree-activation', () => ({
   activateAndRevealWorkspace: vi.fn()
@@ -43,7 +46,7 @@ vi.mock('./project-admission/drop/useSidebarProjectDrop', () => ({
   useSidebarProjectDrop: () => ({ dropOwnerRef: vi.fn(), affordance: { visible: false } })
 }))
 vi.mock('./ra-project-rows', () => ({ resolveRaProjectWorkspace: vi.fn() }))
-vi.mock('./RaProjectCards', () => ({ RaProjectCards: () => <span>Project cards</span> }))
+vi.mock('./SidebarAgentSection', () => ({ default: () => <button type="button">Projects</button> }))
 vi.mock('./SidebarViews', () => ({
   SidebarViews: ({ children }: { children: React.ReactNode }) => children
 }))
@@ -60,13 +63,14 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('unmounts closed project cards when reduced motion prevents a transition event', () => {
+it('makes the collapsed sidebar inert when reduced motion prevents a transition event', () => {
   vi.stubGlobal('matchMedia', () => ({ matches: true }))
   render(<Sidebar />)
-  expect(screen.queryByText('Project cards')).not.toBeNull()
+  const sidebar = screen.getByText('Projects').closest('aside')
+  expect(sidebar?.inert).toBe(false)
   act(() => {
     state.sidebarOpen = false
     listeners.forEach((listener) => listener())
   })
-  expect(screen.queryByText('Project cards')).toBeNull()
+  expect(sidebar?.inert).toBe(true)
 })

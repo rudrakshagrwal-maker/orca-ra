@@ -1,9 +1,7 @@
 import type { TabDropZone } from './tab-drag-data'
 
-/** Matches TabGroupPanel tab row height (`h-[32px]`). */
-export const TAB_GROUP_TAB_STRIP_HEIGHT_PX = 32
-
-type PaneRect = { left: number; top: number; width: number; height: number }
+/** Includes the gap between the tab row and its pane. */
+export const TAB_GROUP_TAB_STRIP_HEIGHT_PX = 40
 
 export function resolveDropZone(
   rect: { left: number; top: number; width: number; height: number },
@@ -32,56 +30,6 @@ export function resolveDropZone(
     return 'right'
   }
   return localY < rect.height / 2 ? 'up' : 'down'
-}
-
-/** Outer band of a split pane panel where drags open another split. */
-export function resolvePaneColumnEdgeZone(
-  panelRect: PaneRect,
-  point: { x: number; y: number },
-  options?: {
-    bodyRect?: PaneRect | null
-    tabStripHeightPx?: number
-  }
-): Exclude<TabDropZone, 'center'> | null {
-  const tabStripHeight = options?.tabStripHeightPx ?? TAB_GROUP_TAB_STRIP_HEIGHT_PX
-  const tabStripBottom = panelRect.top + tabStripHeight
-  // RA: The entire tab strip, including its side edges, moves tabs instead of splitting.
-  if (point.y < tabStripBottom) {
-    return null
-  }
-  const localX = point.x - panelRect.left
-  const horizontalEdge = panelRect.width * 0.2
-
-  if (localX < horizontalEdge) {
-    return 'left'
-  }
-  if (localX > panelRect.width - horizontalEdge) {
-    return 'right'
-  }
-
-  const bodyRect =
-    options?.bodyRect ??
-    ({
-      left: panelRect.left,
-      top: tabStripBottom,
-      width: panelRect.width,
-      height: Math.max(0, panelRect.height - tabStripHeight)
-    } satisfies PaneRect)
-
-  if (bodyRect.height <= 0) {
-    return null
-  }
-
-  const bodyLocalY = point.y - bodyRect.top
-  const verticalEdge = bodyRect.height * 0.2
-
-  if (bodyLocalY < verticalEdge) {
-    return 'up'
-  }
-  if (bodyLocalY > bodyRect.height - verticalEdge) {
-    return 'down'
-  }
-  return null
 }
 
 export type PaneColumnSplitTarget = {

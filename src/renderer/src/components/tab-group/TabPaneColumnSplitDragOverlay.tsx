@@ -48,8 +48,12 @@ export default function TabPaneColumnSplitDragOverlay({
 }): React.JSX.Element | null {
   const bounds = getOverlayBounds(panelRect, zone)
   return createPortal(
-    <div aria-hidden="true" className="pointer-events-none fixed z-[10001]" style={bounds}>
-      <TabGroupDropOverlay zone={zone} showPaneColumnLabel fillContainer />
+    <div
+      aria-hidden="true"
+      className="ra-tab-split-preview pointer-events-none fixed z-[10001]"
+      style={bounds}
+    >
+      <TabGroupDropOverlay zone={zone} fillContainer />
     </div>,
     document.body
   )

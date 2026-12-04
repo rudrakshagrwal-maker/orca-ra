@@ -13,6 +13,8 @@ import {
 import TabGroupSplitLayout from './tab-group/TabGroupSplitLayout'
 import { WorkspacePaneOverlayLayers } from './WorkspacePaneOverlayLayers'
 import type { TerminalPrewarmStage } from './terminal/terminal-worktree-prewarm'
+import { useSidebarAgentSplitDrop } from './tab-group/use-sidebar-agent-split-drop'
+import TabPaneColumnSplitDragOverlay from './tab-group/TabPaneColumnSplitDragOverlay'
 
 export const WorktreeSplitSurface = React.memo(function WorktreeSplitSurface({
   worktreeId,
@@ -44,6 +46,7 @@ export const WorktreeSplitSurface = React.memo(function WorktreeSplitSurface({
 }): React.JSX.Element {
   const browserPageIds = useWorktreeBrowserPageIds(worktreeId)
   const needsBrowserGuestPaint = useBrowserGuestPaintRetention(browserPageIds)
+  const sidebarSplitPreview = useSidebarAgentSplitDrop(worktreeId, isVisible)
   const shouldKeepPaintable = shouldKeepHiddenWorktreeSurfacePaintable({
     // A mount-stage prewarm stays display:none so its style/layout cost lands in a later task.
     shouldMeasureHiddenWorktree: shouldMeasureHiddenWorktree && prewarmStage !== 'mount',
@@ -86,6 +89,12 @@ export const WorktreeSplitSurface = React.memo(function WorktreeSplitSurface({
           needsBrowserGuestPaint
         })}
       />
+      {sidebarSplitPreview?.panelRect ? (
+        <TabPaneColumnSplitDragOverlay
+          panelRect={sidebarSplitPreview.panelRect}
+          zone={sidebarSplitPreview.zone}
+        />
+      ) : null}
     </div>
   )
 })

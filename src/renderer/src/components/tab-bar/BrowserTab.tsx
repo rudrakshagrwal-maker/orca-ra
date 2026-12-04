@@ -199,7 +199,11 @@ export default function BrowserTab({
       {/* Keep browser identity distinct on inactive tabs too; muted icons look disabled. */}
       {agentDriving ? (
         // Why: the dimmed favicon keeps the site recognizable under the agent's arrow.
-        <span role="img" aria-label={agentDrivingLabel} className="relative mr-1 size-3 shrink-0">
+        <span
+          role="img"
+          aria-label={agentDrivingLabel}
+          className="relative size-3 shrink-0 grayscale"
+        >
           <BrowserFavicon
             faviconUrl={tab.faviconUrl}
             className="size-3 opacity-30"
@@ -211,8 +215,7 @@ export default function BrowserTab({
         <BrowserFavicon
           faviconUrl={tab.faviconUrl}
           loading={tab.loading && !tab.loadError && !isBlankBrowserTab(tab)}
-          className="size-3 mr-1"
-          fallbackClassName="text-blue-500"
+          className="size-3 grayscale"
         />
       )}
       {/* RA: Audio controls remain in the context menu when the tab is icon-only. */}
@@ -240,6 +243,8 @@ export default function BrowserTab({
               ? 'flex text-muted-foreground hover:text-foreground hover:bg-muted'
               : 'hidden group-hover:flex group-focus-within:flex text-muted-foreground hover:text-foreground hover:bg-muted'
           }`}
+          data-tab-close-button="true"
+          aria-label="Close tab"
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {
             e.stopPropagation()

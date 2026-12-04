@@ -2,7 +2,7 @@ import { resolveRuntimePaneTitleForLeaf } from '../../../../shared/runtime-pane-
 import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { useCallback, useEffect } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
-import { X, Minimize2 } from 'lucide-react'
+import { X } from 'lucide-react'
 import { agentTerminalTitle } from '../../../../shared/agent-status/title/agent-title-decoration'
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import { basename } from '@/lib/path'
@@ -94,7 +94,6 @@ export default function SortableTab({
   hasTabsToLeft,
   isActive,
   isPinned,
-  isExpanded,
   onActivate,
   onClose,
   onCloseOthers,
@@ -104,7 +103,6 @@ export default function SortableTab({
   onSetCustomTitle,
   onSetTabColor,
   onTogglePin,
-  onToggleExpand,
   dragData,
   dropIndicator,
   includeTopTabBorder = true,
@@ -127,10 +125,12 @@ export default function SortableTab({
       unreadAgentCompletionPanes: s.unreadAgentCompletionPanes
     })
   )
-  const { activityStatus, programProgress } = useTerminalTabActivity(tab)
-
-  // Why: shellOverride is stamped at create time, so changing the default shell later won't repaint existing tabs.
+  const { activityStatus } = useTerminalTabActivity(tab)
   const shellForIcon = tab.shellOverride
+  const toolName = useAppStore((s) => {
+    const leafId = s.terminalLayoutsByTabId[tab.id]?.activeLeafId
+    return leafId ? s.agentStatusByPaneKey[`${tab.id}:${leafId}`]?.toolName : undefined
+  })
 
   // Why: with a provider icon shown, strip the agent's own leading glyph so the tab doesn't show two icons for one agent.
   // RA: use the focused pane's OSC title before generated labels, including manually started agents.
@@ -274,17 +274,11 @@ export default function SortableTab({
       }}
     >
       {isActive && <span className={ACTIVE_TAB_INDICATOR_CLASSES} aria-hidden />}
-      {showUnreadActivity && (
-        // Why: a real DOM child keeps both drop-indicator pseudo-elements free and pointer events reaching the tab.
-        <span aria-hidden className="pointer-events-none absolute inset-0 bg-amber-500/10" />
-      )}
       <TerminalTabLeadingIcon
         agent={tabAgent}
         activityStatus={activityStatus}
-        shell={shellForIcon}
         showUnreadActivity={showUnreadActivity}
-        isActive={isActive}
-        progress={programProgress}
+        toolName={toolName}
       />
       {/* RA: Pinned tabs retain their identity icon and hover title only. */}
       {isEditing ? (
@@ -320,30 +314,6 @@ export default function SortableTab({
           {displayTitle}
         </span>
       ) : null}
-      {tab.color && !isEditing && !isPinned && (
-        <span
-          className="mr-1.5 size-2 rounded-full shrink-0"
-          style={{ backgroundColor: tab.color }}
-        />
-      )}
-      {isExpanded && !isEditing && !isPinned && (
-        <button
-          className={`mr-1 flex items-center justify-center w-4 h-4 rounded-sm shrink-0 ${
-            isActive
-              ? 'text-muted-foreground hover:text-foreground hover:bg-muted'
-              : 'text-transparent group-hover:text-muted-foreground hover:!text-foreground hover:!bg-muted'
-          }`}
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={(e) => {
-            e.stopPropagation()
-            onToggleExpand(tab.id)
-          }}
-          title={t('auto.components.tab.bar.SortableTab.fdb2691425', 'Collapse pane')}
-          aria-label={t('auto.components.tab.bar.SortableTab.fdb2691425', 'Collapse pane')}
-        >
-          <Minimize2 className="w-3 h-3" />
-        </button>
-      )}
       {!isEditing && !isPinned && (
         <button
           // RA: Inactive tabs give the close button's space back to their title until hover/focus.
@@ -410,10 +380,8 @@ export default function SortableTab({
                 <TerminalTabLeadingIcon
                   agent={tabAgent}
                   activityStatus={activityStatus}
-                  shell={shellForIcon}
                   showUnreadActivity={false}
-                  isActive
-                  progress={programProgress}
+                  toolName={toolName}
                 />
               }
               alert={

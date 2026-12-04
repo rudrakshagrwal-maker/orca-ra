@@ -26,15 +26,14 @@ export function useTerminalPaneMobileActions(controller: TerminalPaneContextCont
     handlePrimarySelectionMiddleMouseDown,
     handlePrimarySelectionAuxClick
   } = useTerminalPrimarySelectionActions({ managerRef, paneTransportsRef, setTerminalError, tabId })
-  const { activatePaneTitleInteraction, splitTerminalPaneFromHeader, beginPaneDragFromHeader } =
-    useTerminalPaneHeaderActions({
-      managerRef,
-      paneTransportsRef,
-      paneCwdRef,
-      cwd,
-      worktreeId,
-      tabId
-    })
+  const { splitTerminalPaneFromHeader } = useTerminalPaneHeaderActions({
+    managerRef,
+    paneTransportsRef,
+    paneCwdRef,
+    cwd,
+    worktreeId,
+    tabId
+  })
 
   return {
     getMobileOwnedTerminalPtyIds,
@@ -44,9 +43,7 @@ export function useTerminalPaneMobileActions(controller: TerminalPaneContextCont
     terminalShouldHandleMiddleClick,
     handlePrimarySelectionMiddleMouseDown,
     handlePrimarySelectionAuxClick,
-    activatePaneTitleInteraction,
-    splitTerminalPaneFromHeader,
-    beginPaneDragFromHeader
+    splitTerminalPaneFromHeader
   }
 }
 

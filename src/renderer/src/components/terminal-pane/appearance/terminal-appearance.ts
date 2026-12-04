@@ -35,9 +35,55 @@ import { normalizeTerminalLineHeight } from '../../../../../shared/terminal/appe
 import { maybePushMode2031Flip } from '../emulation/terminal-mode-2031-replies'
 import { resolveTerminalMinimumContrastRatio } from '../../../../../shared/terminal-themes/terminal-contrast-correction'
 import { resolveTerminalInlineImagesEnabled } from '../../../../../shared/terminal/images/terminal-inline-images-settings'
-import { windowBackdropActive } from '@/app-shell/appearance/window-backdrop'
 import { contrastRatio, hexToRgb, over, type Rgba } from '../../../../../shared/color/rgba-contrast'
 import { getTerminalFontSizeOverride } from './terminal-font-size-overrides'
+
+export function resolveRaTerminalMetrics(
+  settings: Pick<GlobalSettings, 'terminalFontFamily' | 'terminalLineHeight'> | null | undefined
+) {
+  const family = settings?.terminalFontFamily
+  const wasDefault = !family || ['Consolas', 'DejaVu Sans Mono', 'SF Mono'].includes(family)
+  return {
+    fontFamily: buildFontFamily(wasDefault ? 'JetBrains Mono' : family),
+    lineHeight: normalizeTerminalLineHeight(
+      settings?.terminalLineHeight && settings.terminalLineHeight !== 1
+        ? settings.terminalLineHeight
+        : 1.5
+    )
+  }
+}
+
+const RA_TERMINAL_PALETTE = {
+  background: '#080808',
+  foreground: '#d4d4d4',
+  cursor: '#e6e6e6',
+  black: '#1f1f1f',
+  red: '#c87878',
+  green: '#5fb878',
+  yellow: '#d7a87a',
+  blue: '#7fb4e0',
+  magenta: '#ba9bc7',
+  cyan: '#93bac4',
+  white: '#d4d4d4',
+  brightBlack: '#6b6b6b',
+  brightRed: '#df9393',
+  brightGreen: '#9fbf9f',
+  brightYellow: '#e7bc92',
+  brightBlue: '#a0c9e9',
+  brightMagenta: '#d0afd8',
+  brightCyan: '#afd3dc',
+  brightWhite: '#ededed'
+}
+
+function raTerminalTheme(settings: GlobalSettings, systemPrefersDark: boolean): ITheme | null {
+  return composeActiveTerminalTheme(
+    {
+      ...resolveEffectiveTerminalAppearance(settings, systemPrefersDark).theme,
+      ...RA_TERMINAL_PALETTE
+    },
+    { ...settings, terminalBackgroundOpacity: undefined }
+  )
+}
 
 export function hexToRgba(hex: string, alpha: number): string {
   const [r, g, b] = hexToRgb(hex)
@@ -119,11 +165,10 @@ export function publishTerminalViewAttributesAtAppStart(
   if (!settings) {
     return false
   }
-  const appearance = resolveEffectiveTerminalAppearance(settings, systemPrefersDark)
-  const theme = composeActiveTerminalTheme(appearance.theme, settings)
+  const theme = raTerminalTheme(settings, systemPrefersDark)
   return send !== undefined
-    ? publishTerminalViewAttributes(theme, appearance.mode, settings, send)
-    : publishTerminalViewAttributes(theme, appearance.mode, settings)
+    ? publishTerminalViewAttributes(theme, 'dark', settings, send)
+    : publishTerminalViewAttributes(theme, 'dark', settings)
 }
 
 // Value equality over composed ITheme objects (flat string slots plus the extendedAnsi array); gates the options.theme write.
@@ -160,17 +205,9 @@ export function applyTerminalAppearance(
   paneMode2031: Map<number, boolean>,
   paneLastThemeMode: Map<number, 'dark' | 'light'>
 ): void {
-  const appearance = resolveEffectiveTerminalAppearance(settings, systemPrefersDark)
   const paneStyles = resolvePaneStyleOptions(settings)
-  const theme = composeActiveTerminalTheme(appearance.theme, settings)
-  publishTerminalViewAttributes(theme, appearance.mode, settings)
-  const paneBackground = theme?.background ?? '#000000'
-  // Why: over a window backdrop the split root is the one translucent paint; xterm's viewport,
-  // scrollable element and canvas each repainting it compounded 0.82 to ~0.99 (#36196).
-  const backdropActive = windowBackdropActive()
-  const xtermTheme = backdropActive
-    ? composeActiveTerminalTheme(appearance.theme, { ...settings, terminalBackgroundOpacity: 0 })
-    : theme
+  const xtermTheme = raTerminalTheme(settings, systemPrefersDark)
+  publishTerminalViewAttributes(xtermTheme, 'dark', settings)
 
   const terminalFontWeights = resolveTerminalFontWeights(
     settings.terminalFontWeight,
@@ -188,17 +225,15 @@ export function applyTerminalAppearance(
     }
     // Use configured background: preserving live OSC-11 mutations above means a TUI background change does not re-gate contrast.
     const minimumContrastRatio = resolveTerminalMinimumContrastRatio(
-      theme?.background,
-      appearance.mode,
+      xtermTheme?.background,
+      'dark',
       settings.terminalMinimumContrastRatio
     )
     if (pane.terminal.options.minimumContrastRatio !== minimumContrastRatio) {
       pane.terminal.options.minimumContrastRatio = minimumContrastRatio
     }
     // Why clear explicitly: allowTransparency has rendering cost and a stale `true` could bleed in from a prior opacity.
-    pane.terminal.options.allowTransparency =
-      backdropActive ||
-      (settings.terminalBackgroundOpacity !== undefined && settings.terminalBackgroundOpacity < 1)
+    pane.terminal.options.allowTransparency = false
     const cursorStyle = settings.terminalCursorStyle ?? 'block'
     pane.terminal.options.cursorStyle = cursorStyle
     pane.terminal.options.cursorInactiveStyle = resolveTerminalCursorInactiveStyle(cursorStyle)
@@ -207,10 +242,9 @@ export function applyTerminalAppearance(
     const paneSize = getTerminalFontSizeOverride(pane.leafId)
     const metricOptions = {
       fontSize: paneSize ?? settings.terminalFontSize,
-      fontFamily: buildFontFamily(settings.terminalFontFamily),
+      ...resolveRaTerminalMetrics(settings),
       fontWeight: terminalFontWeights.fontWeight,
-      fontWeightBold: terminalFontWeights.fontWeightBold,
-      lineHeight: normalizeTerminalLineHeight(settings.terminalLineHeight)
+      fontWeightBold: terminalFontWeights.fontWeightBold
     }
     // Skip unchanged metrics: checking measurability forces layout and a no-op deferral needlessly schedules refit.
     // Defer metric-triggered clear/resize/refresh until the pane can measure and fit.
@@ -235,7 +269,7 @@ export function applyTerminalAppearance(
     )
     const transport = paneTransports.get(pane.id)
     if (transport) {
-      maybePushMode2031Flip(pane.id, appearance.mode, transport, paneMode2031, paneLastThemeMode)
+      maybePushMode2031Flip(pane.id, 'dark', transport, paneMode2031, paneLastThemeMode)
     }
     // Why: PTY is already at phone dimensions under a mobile-fit override — don't resize it back to desktop.
     const appearancePtyId = transport?.getPtyId()
@@ -257,9 +291,9 @@ export function applyTerminalAppearance(
   }
 
   manager.setPaneStyleOptions({
-    splitBackground: paneBackground,
-    inactivePaneOpacity: paneStyles.inactivePaneOpacity,
-    activePaneOpacity: paneStyles.activePaneOpacity,
+    splitBackground: '#141414',
+    inactivePaneOpacity: 1,
+    activePaneOpacity: 1,
     opacityTransitionMs: paneStyles.opacityTransitionMs,
     dividerThicknessPx: paneStyles.dividerThicknessPx,
     focusFollowsMouse: paneStyles.focusFollowsMouse,

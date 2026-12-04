@@ -67,7 +67,7 @@ $appPath = Join-Path $installDir 'Orca.exe'
 try {
     # RA: Download only this fork's versioned installer.
     $releaseTag = if ($Rollback) { 'ra-prev' } else { 'ra-latest' }
-    gh release download $releaseTag -R rudrakshagrwal-maker/orca -p 'Orca-RA-Setup-*.exe' -D $tempDir --clobber
+    gh release download $releaseTag -R rudrakshagrwal-maker/orca-ra -p 'Orca-RA-Setup-*.exe' -D $tempDir --clobber
     if ($LASTEXITCODE -ne 0) {
         throw "Installer download from '$releaseTag' failed with exit code $LASTEXITCODE."
     }

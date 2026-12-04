@@ -55,13 +55,9 @@ export function TerminalPaneSurface({
     activeAgentId,
     activePane,
     activePaneRuntimeEnvironmentId,
-    activePaneCanContinueInNewSession,
-    activePaneCanResumeInChat,
     activePaneIsChatLeaf,
-    activatePaneTitleInteraction,
     agentSessionContinuation,
     agentSessionFork,
-    beginPaneDragFromHeader,
     chatPane,
     closeTerminalLinkActions,
     contextMenu,
@@ -79,7 +75,6 @@ export function TerminalPaneSurface({
     handleContextMenuToggleNativeChat,
     handlePrimarySelectionAuxClick,
     handlePrimarySelectionMiddleMouseDown,
-    handleRemoveTitle,
     handleRenameBlur,
     handleRenameCancel,
     handleRenameSubmit,
@@ -96,7 +91,7 @@ export function TerminalPaneSurface({
     menuPaneHasCustomTitle,
     openQuickCommandEditor,
     paneCount,
-    paneTitleBackground,
+    paneCwdRef,
     paneTitleOverlayRects,
     paneTitles,
     paneTransportsRef,
@@ -130,6 +125,7 @@ export function TerminalPaneSurface({
     terminalContainerStyle,
     terminalContentVisible,
     terminalLinkActionRequest,
+    toggleExpandPane,
     titleUsesLightSurface,
     visibleQuickCommandHosts,
     visibleLaunchRefusal,
@@ -150,7 +146,7 @@ export function TerminalPaneSurface({
       <div
         ref={setContainerRef}
         // RA: Keep pane cards and xterm clipping attached to the actual manager root.
-        className="pane-manager-root absolute inset-0 min-h-0 min-w-0"
+        className="pane-manager-root ra-pane-manager absolute inset-0 min-h-0 min-w-0"
         data-terminal-tab-id={tabId}
         data-terminal-chat-view={effectiveChatViewMode && activePaneIsChatLeaf ? 'true' : undefined}
         data-terminal-chat-pane={effectiveChatViewMode && chatPane ? '' : undefined}
@@ -369,36 +365,28 @@ export function TerminalPaneSurface({
         tabId={tabId}
         worktreeId={worktreeId}
         cwd={cwd ?? ''}
-        showAlwaysOnHeaders={isActive && terminalContentVisible}
+        paneCwdRef={paneCwdRef}
         showSplitButton={showSplitButton}
         isTabPinned={isTabPinned}
         paneCount={paneCount}
         activePaneId={activePane?.id}
+        expandedPaneId={expandedPaneId}
         panes={managedPanes}
         paneTitles={paneTitles}
         paneTitleOverlayRects={paneTitleOverlayRects}
         renamingPaneId={renamingPaneId}
         renameValue={renameValue}
         renameInputRef={renameInputRef}
-        titleUsesLightSurface={titleUsesLightSurface}
-        paneTitleBackground={paneTitleBackground}
         terminalContentVisible={terminalContentVisible}
         hiddenStartupStyle={hiddenStartupStyle}
         managerRef={managerRef}
         paneTransportsRef={paneTransportsRef}
         canShowTerminal={activePaneIsChatLeaf}
         onShowTerminal={handleToggleNativeChat}
-        canResumeInNewNativeChat={activePaneCanResumeInChat}
-        canContinueAgentSessionInNewSession={activePaneCanContinueInNewSession}
-        onContinueAgentSessionInNewSession={(pane) =>
-          contextMenu.runForPane(pane.id, contextMenu.onContinueAgentSessionInNewSession)
-        }
         onSplitPane={splitTerminalPaneFromHeader}
-        onBeginPaneDrag={beginPaneDragFromHeader}
-        onActivatePaneTitleInteraction={activatePaneTitleInteraction}
+        onZoomPane={toggleExpandPane}
         onPaneTitleContextMenu={contextMenu.onPaneTitleContextMenu}
         onStartRename={handleStartRename}
-        onRemoveTitle={handleRemoveTitle}
         onClosePane={handleRequestClosePane}
         onRenameValueChange={setRenameValue}
         onRenameSubmit={handleRenameSubmit}

@@ -1,29 +1,130 @@
+import { Suspense } from 'react'
+import { Monitor, Plus } from 'lucide-react'
+import { toast } from 'sonner'
 import { SHOW_KEEP_AWAKE } from '@/app-shell/fork-surface-visibility'
-import React from 'react'
-import { useTranslation } from 'react-i18next'
-import { ScrollToCurrentWorkspaceToolbarButton } from './worktree-list/navigation/ScrollToCurrentWorkspaceToolbarButton'
-import { SidebarSettingsHelpMenu } from './SidebarSettingsHelpMenu'
+import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
+import { useAppStore } from '@/store'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger
+} from '@/components/ui/dropdown-menu'
+import { parseExecutionHostId } from '../../../../shared/execution-host'
+import { unwrapRuntimeRpcResult } from '@/runtime/rpc/calls/runtime-rpc-result'
+import { SidebarAgentUsage } from './SidebarAgentUsage'
 import { SidebarComputerAwakeMenu } from './SidebarComputerAwakeMenu'
+import type { AddRemoteHostMode } from './host-admission/ssh/AddRemoteHostDialog'
+import {
+  getSidebarHostHealthLabel,
+  sidebarHostDisplayLabel,
+  type SidebarHostOption
+} from './worktree-list/controls/sidebar-host-options'
 
-// RA: no Workspace board button; the fork keeps the sidebar to projects and terminals.
-const SidebarToolbar = React.memo(function SidebarToolbar() {
-  // Subscribe across this memo boundary so asynchronously applied locale changes relabel the toolbar and its children.
-  useTranslation()
+const AddRemoteHostDialog = lazyWithRetry(() =>
+  import('./host-admission/ssh/AddRemoteHostDialog').then(({ AddRemoteHostDialog: Component }) => ({
+    default: Component
+  }))
+)
+
+export function sidebarMachineName(host: SidebarHostOption): string {
+  return host.kind === 'local' ? 'This laptop' : sidebarHostDisplayLabel(host)
+}
+
+export async function pairSidebarMachine(
+  host: SidebarHostOption,
+  add: (mode: AddRemoteHostMode) => void
+): Promise<void> {
+  const parsed = parseExecutionHostId(host.id)
+  try {
+    if (parsed?.kind === 'ssh' && host.presence === 'configured') {
+      await window.api.ssh.connect({ targetId: parsed.targetId })
+    } else if (parsed?.kind === 'runtime') {
+      unwrapRuntimeRpcResult(
+        await window.api.runtimeEnvironments.connect({
+          selector: parsed.environmentId,
+          timeoutMs: 45_000
+        })
+      )
+      await useAppStore.getState().readRuntimeHostStatusSnapshots()
+    } else {
+      add(parsed?.kind === 'ssh' ? 'ssh' : 'server')
+    }
+  } catch (error) {
+    toast.error(error instanceof Error ? error.message : 'Could not connect to machine')
+  }
+}
+
+export default function SidebarToolbar({
+  hosts,
+  hostDialog,
+  onHostDialogChange
+}: {
+  hosts: SidebarHostOption[]
+  hostDialog: AddRemoteHostMode | null
+  onHostDialogChange: (mode: AddRemoteHostMode | null) => void
+}): React.JSX.Element {
   return (
-    <div className="mt-auto shrink-0">
-      <div className="ra-footer">
-        <div className="flex min-w-0 items-center gap-1">
-          <SidebarSettingsHelpMenu />
-          {SHOW_KEEP_AWAKE ? (
-            <SidebarComputerAwakeMenu />
-          ) : null}
-        </div>
-        <div className="flex items-center gap-1">
-          <ScrollToCurrentWorkspaceToolbarButton />
-        </div>
-      </div>
+    <div className="ra-side-foot">
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            className="ra-machine-button"
+            aria-label="Machines"
+            title="Machines"
+          >
+            <Monitor size={13} />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent side="top" align="start" sideOffset={8} className="ra-machine-menu">
+          <DropdownMenuLabel>Machines</DropdownMenuLabel>
+          {hosts.map((host) => (
+            <div className="ra-machine-menu-row" key={host.id}>
+              <i
+                data-online={host.health === 'available' || host.health === 'local' || undefined}
+              />
+              <span>{sidebarMachineName(host)}</span>
+              <span>
+                {host.health === 'available' || host.health === 'local'
+                  ? 'Online'
+                  : getSidebarHostHealthLabel(
+                      host.health,
+                      host.blockedReason,
+                      undefined,
+                      host.vmState
+                    )}
+              </span>
+            </div>
+          ))}
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger>
+              <Plus size={13} />
+              Add a machine
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent className="ra-machine-menu">
+              <DropdownMenuItem onSelect={() => onHostDialogChange('ssh')}>
+                SSH or Tailscale
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => onHostDialogChange('server')}>
+                Pairing URL
+              </DropdownMenuItem>
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <SidebarAgentUsage />
+      <span className="flex-1" />
+      {SHOW_KEEP_AWAKE ? <SidebarComputerAwakeMenu /> : null}
+      {hostDialog ? (
+        <Suspense fallback={null}>
+          <AddRemoteHostDialog mode={hostDialog} onOpenChange={onHostDialogChange} />
+        </Suspense>
+      ) : null}
     </div>
   )
-})
-
-export default SidebarToolbar
+}

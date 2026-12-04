@@ -15,6 +15,7 @@ import { browserWorkspaceHasRemoteOwner } from '@/runtime/browser/ownership/remo
 import { getClientCreationActionPolicy } from '@/lib/workspace/creation/surface-policy/client-creation-action-policy'
 import { translate } from '@/i18n/i18n'
 import type { TabGroupWorktreeSnapshot } from './useTabGroupItemProjections'
+import type { TabSplitDirection } from '@/store/slices/tabs/tabs-slice-contract'
 
 export function useTabGroupCreationCommands({
   groupId,
@@ -39,8 +40,8 @@ export function useTabGroupCreationCommands({
   )
 
   return {
-    newBrowserTab: () => {
-      void openNewBrowserTabInActiveWorkspace(groupId).catch((error) => {
+    newBrowserTab: (direction?: TabSplitDirection) => {
+      void openNewBrowserTabInActiveWorkspace(groupId, direction).catch((error) => {
         toast.error(error instanceof Error ? error.message : String(error))
       })
     },

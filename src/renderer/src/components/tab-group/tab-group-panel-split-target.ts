@@ -1,11 +1,7 @@
 import type { DragEndEvent, DragMoveEvent, DragOverEvent } from '@dnd-kit/core'
 import type { TabGroup, TabGroupLayoutNode } from '../../../../shared/tab-types'
 import { isPaneColumnSplitDropNoOp } from '../../../../shared/workspace-layout/pane-column-split-drop-no-op'
-import {
-  resolvePaneColumnEdgeZone,
-  TAB_GROUP_TAB_STRIP_HEIGHT_PX,
-  type PaneColumnSplitTarget
-} from './tab-drop-zone'
+import { TAB_GROUP_TAB_STRIP_HEIGHT_PX, type PaneColumnSplitTarget } from './tab-drop-zone'
 import {
   canDropTabIntoPaneBody,
   isPaneDropData,
@@ -16,6 +12,7 @@ import {
   isDesktopCreatedTabInFrameDrawnServerWorkspace,
   serverTabCount
 } from '@/store/workspace-layout/frames/frame-drawn-desktop-created-tabs'
+import { resolveDropZone } from '@/lib/pane-manager/pane-layout/pane-drag-pointer'
 
 export type TabGroupPanelGeometryEntry = {
   groupId: string
@@ -149,7 +146,7 @@ export function resolvePanelEdgePaneColumnSplit({
   layoutByWorktree: Record<string, TabGroupLayoutNode>
   panelRect?: DOMRect | null
   bodyRect?: DOMRect | null
-}): PaneColumnSplitTarget | null {
+}): ActivePaneColumnSplitTarget | null {
   // A tab this desktop created has no place of its own in the server's groups: no split.
   if (isDesktopCreatedTabInFrameDrawnServerWorkspace(worktreeId, activeDrag.unifiedTabId)) {
     return null
@@ -168,15 +165,30 @@ export function resolvePanelEdgePaneColumnSplit({
     return null
   }
 
-  const bodyRect = providedBodyRect ?? getTabGroupBodyRect(targetGroupId, worktreeId)
-
-  const zone = resolvePaneColumnEdgeZone(panelRect, pointer, {
-    bodyRect: bodyRect ?? null,
-    tabStripHeightPx: TAB_GROUP_TAB_STRIP_HEIGHT_PX
-  })
-  if (!zone) {
+  const bodyRect =
+    providedBodyRect ??
+    getTabGroupBodyRect(targetGroupId, worktreeId) ??
+    new DOMRect(
+      panelRect.left,
+      panelRect.top + TAB_GROUP_TAB_STRIP_HEIGHT_PX,
+      panelRect.width,
+      Math.max(0, panelRect.height - TAB_GROUP_TAB_STRIP_HEIGHT_PX)
+    )
+  if (bodyRect.height <= 0 || pointer.y < bodyRect.top) {
     return null
   }
+  const pane = document
+    .elementsFromPoint?.(pointer.x, pointer.y)
+    .map((element) => element.closest('.ra-terminal-card, [data-browser-overlay-tab-id]'))
+    .find(
+      (element) =>
+        element
+          ?.closest('[data-workspace-surface-id]')
+          ?.getAttribute('data-workspace-surface-id') === worktreeId
+    )
+  const rect = pane?.getBoundingClientRect() ?? bodyRect
+  const side = resolveDropZone(pointer.x, pointer.y, rect)
+  const zone = side === 'top' ? 'up' : side === 'bottom' ? 'down' : side
 
   const sourceGroup = (groupsByWorktree[worktreeId] ?? []).find(
     (group) => group.id === activeDrag.groupId
@@ -206,7 +218,7 @@ export function resolvePanelEdgePaneColumnSplit({
     }
   }
 
-  return { groupId: targetGroupId, zone }
+  return { groupId: targetGroupId, zone, panelRect: bodyRect }
 }
 
 export function resolveActivePaneColumnSplitTarget({
@@ -237,7 +249,7 @@ export function resolveActivePaneColumnSplitTarget({
   const panelHit = findTabGroupPanelUnderPointer(worktreeId, pointer, { geometry })
 
   if (isTabDragData(overData)) {
-    // Reserve tab-strip hovers for insertion/reordering; create splits only on pane-body edges.
+    // Reserve tab-strip hovers for insertion/reordering.
     if (!panelHit || pointer.y < panelHit.panelRect.top + TAB_GROUP_TAB_STRIP_HEIGHT_PX) {
       return null
     }
@@ -265,5 +277,5 @@ export function resolveActivePaneColumnSplitTarget({
     panelRect,
     bodyRect: targetGeometry?.bodyRect
   })
-  return splitTarget ? { ...splitTarget, panelRect } : null
+  return splitTarget
 }

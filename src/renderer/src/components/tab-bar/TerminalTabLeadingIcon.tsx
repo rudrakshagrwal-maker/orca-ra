@@ -1,117 +1,43 @@
 import { AgentStateDot } from '@/components/AgentStateDot'
-import { AgentIcon } from '@/components/agent/icons/AgentIcon'
-import { cn } from '@/lib/class-names'
-import type { TerminalTab } from '../../../../shared/workspace-layout/terminal-tab-types'
+import { SquareTerminal } from 'lucide-react'
 import type { TerminalAgent } from '../../../../shared/agent-status/identity/terminal-agent'
-import '../sidebar/workspace-card/activity/worktree-card-empty-inputs'
-import { FilledBellIcon } from '../sidebar/workspace-card/identity/worktree-card-glyphs'
-import { ShellIcon } from './shell-icons'
 import {
   terminalTabActivityToAgentDotState,
   type TerminalTabActivityStatus
 } from './terminal-tab-activity-status'
-import { useTranslate } from '@/i18n/use-translate'
-
-type TerminalTabLeadingIconProps = {
-  agent: TerminalAgent | null
-  activityStatus: TerminalTabActivityStatus
-  shell: TerminalTab['shellOverride']
-  showUnreadActivity: boolean
-  isActive: boolean
-  /** Program-reported 0–100 for the tab's live work; fills the state ring. */
-  progress?: number
-}
-
-type TerminalTabAgentIdentityIconProps = {
-  agent: TerminalAgent
-  isActive: boolean
-  className?: string
-}
-
-function TerminalTabAgentIdentityIcon({
-  agent,
-  isActive,
-  className
-}: TerminalTabAgentIdentityIconProps): React.JSX.Element {
-  return (
-    <span
-      className={cn('inline-flex', !isActive && 'opacity-70', className)}
-      data-agent-icon={agent}
-      aria-hidden
-    >
-      <AgentIcon agent={agent} size={12} />
-    </span>
-  )
-}
 
 export function TerminalTabLeadingIcon({
   agent,
   activityStatus,
-  shell,
   showUnreadActivity,
-  isActive,
-  progress
-}: TerminalTabLeadingIconProps): React.JSX.Element {
-  const t = useTranslate()
-  if (showUnreadActivity) {
-    return (
-      <span
-        data-testid="tab-activity-bell"
-        aria-label={t(
-          'auto.components.tab.bar.TerminalTabLeadingIcon.7ab2964bea',
-          'Unread agent completion'
-        )}
-        className="mr-1 inline-flex shrink-0 items-center gap-1"
-      >
-        <FilledBellIcon className="size-3 text-amber-500 drop-shadow-sm" />
-        {/* RA: unread attention never replaces the agent's current state glyph. */}
-        {agent ? (
-          <AgentStateDot
-            state={terminalTabActivityToAgentDotState(activityStatus) ?? 'idle'}
-            size="md"
-            title={null}
-            progress={progress}
-          />
-        ) : null}
-        {agent ? <TerminalTabAgentIdentityIcon agent={agent} isActive={isActive} /> : null}
-      </span>
-    )
-  }
-
-  // Share activity mapping with recent-tab badges; idle states retain agent/shell identity.
-  const dotState = terminalTabActivityToAgentDotState(activityStatus)
-  if (dotState) {
-    return (
-      <span
-        data-testid="tab-agent-activity-indicator"
-        data-agent-activity-status={activityStatus}
-        className="mr-1 inline-flex shrink-0 items-center gap-1"
-      >
-        {/* Why: the state glyph is self-describing and the tab title already has a tooltip; hover here stays quiet. */}
-        <AgentStateDot state={dotState} size="md" title={null} progress={progress} />
-        {/* Keep agent identity beside activity so parallel tabs remain distinguishable. */}
-        {agent ? <TerminalTabAgentIdentityIcon agent={agent} isActive={isActive} /> : null}
-      </span>
-    )
-  }
-
-  if (agent) {
-    return (
-      // RA: every live agent tab retains a state glyph, including idle sessions.
-      <span className="mr-1 inline-flex shrink-0 items-center gap-1">
-        <AgentStateDot state="idle" size="md" title={null} />
-        <TerminalTabAgentIdentityIcon agent={agent} isActive={isActive} />
-      </span>
-    )
-  }
-
+  toolName
+}: {
+  agent: TerminalAgent | null
+  activityStatus: TerminalTabActivityStatus
+  showUnreadActivity: boolean
+  toolName?: string
+}): React.JSX.Element {
+  const state = terminalTabActivityToAgentDotState(activityStatus) ?? (agent ? 'idle' : null)
   return (
     <span
-      className={`mr-1 inline-flex shrink-0 ${isActive ? '' : 'opacity-70'}`}
-      data-shell-icon={shell ?? 'generic'}
-      aria-hidden
+      className="ra-tab-glyph"
+      data-testid={state ? 'tab-agent-activity-indicator' : undefined}
+      data-agent-activity-status={activityStatus}
     >
-      <ShellIcon shell={shell} size={12} />
+      {state ? (
+        <AgentStateDot
+          state={state}
+          size="sm"
+          title={null}
+          className="ra-agent-glyph"
+          toolName={toolName}
+        />
+      ) : (
+        <SquareTerminal size={12} aria-hidden="true" />
+      )}
+      {showUnreadActivity ? (
+        <span className="ra-tab-unread" data-testid="tab-activity-bell" aria-label="Unread" />
+      ) : null}
     </span>
   )
 }

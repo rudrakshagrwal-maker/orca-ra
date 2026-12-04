@@ -5,7 +5,6 @@ import type { PaneManagerOptions } from '@/lib/pane-manager/pane-manager-types'
 import { useAppStore } from '@/store/index'
 import { resolveTerminalLigaturesEnabled } from '../../../../../shared/terminal/appearance/terminal-ligatures'
 import { resolveTerminalFontWeights } from '../../../../../shared/terminal/appearance/terminal-fonts'
-import { normalizeTerminalLineHeight } from '../../../../../shared/terminal/appearance/terminal-line-height-settings'
 import { normalizeDesktopTerminalScrollbackRows } from '../../../../../shared/terminal/replay/terminal-scrollback-policy'
 import { normalizeTerminalTuiMouseWheelMultiplier } from '@/lib/pane-manager/terminal-input/pane-terminal-tui-wheel-reports'
 import {
@@ -14,7 +13,7 @@ import {
   resolveTerminalCursorInactiveStyle,
   resolveTerminalScrollOnUserInput
 } from '@/lib/pane-manager/pane-terminal-options'
-import { buildFontFamily } from '../../../../../shared/monospace-font-family'
+import { resolveRaTerminalMetrics } from '../appearance/terminal-appearance'
 
 import { buildWindowsPtyCompatibilityOptions } from '@/lib/pane-manager/terminal-protocol/windows-pty-compatibility'
 import { buildTerminalKeyboardProtocolOptions } from '@/lib/pane-manager/terminal-protocol/terminal-keyboard-protocol'
@@ -155,7 +154,7 @@ export function createTerminalPaneManagerOptions(
         ...buildWindowsPtyCompatibilityOptions(ptyBackendContext),
         ...buildTerminalKeyboardProtocolOptions(ptyBackendContext),
         fontSize: currentSettings?.terminalFontSize ?? 14,
-        fontFamily: buildFontFamily(currentSettings?.terminalFontFamily ?? ''),
+        ...resolveRaTerminalMetrics(currentSettings),
         fontWeight: terminalFontWeights.fontWeight,
         fontWeightBold: terminalFontWeights.fontWeightBold,
         scrollback: normalizeDesktopTerminalScrollbackRows(currentSettings?.terminalScrollbackRows),
@@ -172,7 +171,6 @@ export function createTerminalPaneManagerOptions(
           currentSettings?.terminalScrollOnUserInput
         ),
         macOptionIsMeta: context.deps.effectiveMacOptionAsAltRef.current === 'true',
-        lineHeight: normalizeTerminalLineHeight(currentSettings?.terminalLineHeight),
         wordSeparator: currentSettings?.terminalWordSeparator
       }
     },

@@ -7,6 +7,7 @@ import { resolveSourceGroupRestoreOnDrop } from './tab-drag-preview-target'
 import { getDragPointer } from './tab-drag-pointer'
 import {
   resolveActivePaneColumnSplitTarget,
+  type ActivePaneColumnSplitTarget,
   type TabGroupPanelGeometrySnapshot
 } from './tab-group-panel-split-target'
 import { isPaneDropData, isTabDragData, type TabDragItemData } from './tab-drag-data'
@@ -48,6 +49,67 @@ function followParentSplit(
     })
   })
   return () => stop()
+}
+
+export function commitPaneColumnSplit(
+  activeData: TabDragItemData,
+  target: ActivePaneColumnSplitTarget,
+  drop: AppState['dropUnifiedTab']
+): 'host' | 'moved' | 'refused' {
+  const state = useAppStore.getState()
+  const { worktreeId, unifiedTabId, groupId } = activeData
+  const unified = state.unifiedTabsByWorktree[worktreeId] ?? []
+  const unifiedId = (id: string) => unified.find((tab) => tab.entityId === id)?.id ?? id
+  const parents = new Map(
+    [...selectTabAgentParents(state, worktreeId)].map(([child, parent]) => [
+      unifiedId(child),
+      unifiedId(parent)
+    ])
+  )
+  if (parents.has(unifiedTabId)) {
+    return 'refused'
+  }
+  const moving = agentLineageGroup(unifiedTabId, parents)
+  const sourceOrder =
+    state.groupsByWorktree[worktreeId]?.find((group) => group.id === groupId)?.tabOrder ?? []
+  const children = sourceOrder.filter((id) => moving.has(id) && id !== unifiedTabId)
+  const stopFollowing = children.length
+    ? followParentSplit(worktreeId, unifiedTabId, groupId, children)
+    : () => {}
+  if (
+    ORCA_LAYOUT_OWNER_IS_MAIN &&
+    dropTabThroughLayoutOwner(
+      worktreeId,
+      {
+        kind: 'split',
+        tabId: unifiedTabId,
+        groupId: target.groupId,
+        direction: target.zone
+      },
+      {
+        refused: stopFollowing,
+        moveHere: (move) => {
+          move()
+          stopFollowing()
+        }
+      }
+    )
+  ) {
+    return 'host'
+  }
+
+  if (!drop(unifiedTabId, { groupId: target.groupId, splitDirection: target.zone })) {
+    stopFollowing()
+    return 'refused'
+  }
+  mirrorWebRuntimeTabMove({
+    kind: 'split',
+    worktreeId,
+    tabId: unifiedTabId,
+    targetGroupId: target.groupId,
+    splitDirection: target.zone
+  })
+  return 'moved'
 }
 
 /** Commit splits/reorders/moves through the layout owner or window path, then finish or restore the drag snapshot. */
@@ -92,73 +154,12 @@ export function commitTabDragDrop({
     geometry: dragGeometryRef.current
   })
   if (paneColumnSplit) {
-    // RA: a lineage child cannot be split away from its parent.
-    if (parents.has(activeData.unifiedTabId)) {
+    const outcome = commitPaneColumnSplit(activeData, paneColumnSplit, dropUnifiedTab)
+    if (outcome !== 'moved') {
       finishDrag(true)
       return
     }
-    const sourceOrder =
-      state.groupsByWorktree[worktreeId]?.find((group) => group.id === activeData.groupId)
-        ?.tabOrder ?? []
-    const children = sourceOrder.filter(
-      (id) => movingGroup.has(id) && id !== activeData.unifiedTabId
-    )
-    const stopFollowing = children.length
-      ? followParentSplit(worktreeId, activeData.unifiedTabId, activeData.groupId, children)
-      : () => {}
-    // End the drag now; main’s answer draws the requested pane placement.
-    if (
-      ORCA_LAYOUT_OWNER_IS_MAIN &&
-      dropTabThroughLayoutOwner(
-        worktreeId,
-        {
-          kind: 'split',
-          tabId: activeData.unifiedTabId,
-          groupId: paneColumnSplit.groupId,
-          direction: paneColumnSplit.zone
-        },
-        {
-          refused: stopFollowing,
-          moveHere: (move) => {
-            move()
-            stopFollowing()
-          }
-        }
-      )
-    ) {
-      finishDrag(true)
-      return
-    }
-    const moved = dropUnifiedTab(activeData.unifiedTabId, {
-      groupId: paneColumnSplit.groupId,
-      splitDirection: paneColumnSplit.zone
-    })
-    if (!moved) {
-      stopFollowing()
-    }
-    if (moved) {
-      shouldRestorePreDragActivation = false
-      mirrorWebRuntimeTabMove({
-        kind: 'split',
-        worktreeId,
-        tabId: activeData.unifiedTabId,
-        targetGroupId: paneColumnSplit.groupId,
-        splitDirection: paneColumnSplit.zone
-      })
-    }
-    finishDrag(
-      shouldRestorePreDragActivation,
-      resolveSourceGroupRestoreOnDrop(
-        activeData,
-        paneColumnSplit.groupId,
-        shouldRestorePreDragActivation
-      )
-    )
-    return
-  }
-
-  if (!event.over) {
-    finishDrag(true)
+    finishDrag(false, resolveSourceGroupRestoreOnDrop(activeData, paneColumnSplit.groupId, false))
     return
   }
 

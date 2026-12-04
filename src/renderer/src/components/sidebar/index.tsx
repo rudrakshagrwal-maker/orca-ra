@@ -1,8 +1,7 @@
-import React, { useEffect, useMemo } from 'react'
+import React, { useEffect } from 'react'
 import { useAppStore } from '@/store/index'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useSidebarResize } from '@/hooks/useSidebarResize'
-import { RaProjectCards } from './RaProjectCards'
 import { resolveRaProjectWorkspace } from './ra-project-rows'
 import { keybindingMatchesAction } from '../../../../shared/keybindings'
 import { getShortcutPlatform } from '@/lib/keyboard/shortcut-platform'
@@ -14,14 +13,12 @@ import './ra-sidebar.css'
 
 import { setSidebarLiveWidth } from './sidebar-live-width'
 import WslMovedProjectsSection from './WslMovedProjectsSection'
-import SidebarToolbar from './SidebarToolbar'
-import { SidebarAgentUsage } from './SidebarAgentUsage'
+import SidebarAgentSection from './SidebarAgentSection'
 import { SidebarViews } from './SidebarViews'
 import { cn } from '@/lib/class-names'
 import { FolderPlus, Loader2 } from 'lucide-react'
 import { useSidebarProjectDrop } from './project-admission/drop/useSidebarProjectDrop'
 
-import { resolveLeftSidebarStyleVariables } from '@/app-shell/appearance/left-sidebar-appearance'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import { LocalGitToolchainScanBanner } from './LocalGitToolchainScanBanner'
 import { SeveredTerminalDaemonBanner } from './SeveredTerminalDaemonBanner'
@@ -47,6 +44,7 @@ const ForgetSshWorkspaceDialog = lazyWithRetry(
 
 const MIN_WIDTH = 220
 const MAX_WIDTH = 500
+const SIDEBAR_WIDTH_OFFSET = 16
 // Why: start on the divider pixel so pointing at the visible seam resizes instead of scrolling the list.
 export const WORKTREE_SIDEBAR_RESIZE_HANDLE_CLASS_NAME =
   'peer absolute -right-[9px] top-0 z-20 h-full w-[9px] cursor-col-resize'
@@ -61,32 +59,51 @@ function Sidebar(): React.JSX.Element {
   const setSidebarWidth = useAppStore((s) => s.setSidebarWidth)
   const repos = useAppStore((s) => s.repos)
   const startupWorktreeRefreshCompleted = useAppStore((s) => s.startupWorktreeRefreshCompleted)
-  const settings = useAppStore((s) => s.settings)
 
   const fetchAllWorktrees = useAppStore((s) => s.fetchAllWorktrees)
   const activeModal = useAppStore((s) => s.activeModal)
 
-  const leftSidebarStyle = useMemo(() => resolveLeftSidebarStyleVariables(settings), [settings])
   const { dropOwnerRef, dropHandlers, affordance } = useSidebarProjectDrop()
 
   useEffect(() => {
     const navigate = (event: KeyboardEvent): void => {
       const state = useAppStore.getState()
-      if (event.defaultPrevented || event.isComposing || state.activeView !== 'terminal' ||
-        state.activeModal !== 'none' || hasVisibleOverlay()) return
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        state.activeView !== 'terminal' ||
+        state.activeModal !== 'none' ||
+        hasVisibleOverlay()
+      ) {
+        return
+      }
       const platform = getShortcutPlatform()
-      const direction = keybindingMatchesAction('worktree.navigateUp', event, platform, state.keybindings)
+      const direction = keybindingMatchesAction(
+        'worktree.navigateUp',
+        event,
+        platform,
+        state.keybindings
+      )
         ? 'up'
         : keybindingMatchesAction('worktree.navigateDown', event, platform, state.keybindings)
-          ? 'down' : null
-      if (!direction) return
+          ? 'down'
+          : null
+      if (!direction) {
+        return
+      }
       const action = direction === 'up' ? 'worktree.navigateUp' : 'worktree.navigateDown'
-      if (textFieldClaimsActionKey(event, action)) return
+      if (textFieldClaimsActionKey(event, action)) {
+        return
+      }
       const target = resolveRaProjectWorkspace(state, direction)
-      if (!target) return
+      if (!target) {
+        return
+      }
       event.preventDefault()
       event.stopPropagation()
-      if (!event.repeat) activateAndRevealWorkspace(target, { navigationIntent: 'user-open' })
+      if (!event.repeat) {
+        activateAndRevealWorkspace(target, { navigationIntent: 'user-open' })
+      }
     }
     addAppKeyListener('keydown', navigate)
     return () => removeAppKeyListener('keydown', navigate)
@@ -104,20 +121,20 @@ function Sidebar(): React.JSX.Element {
   }, [repoCount, startupWorktreeRefreshCompleted, fetchAllWorktrees])
 
   // RA: content stays mounted while closed (inert, width 0) so folded projects, usage and scroll survive a toggle.
-  const { containerRef, onResizeStart, isResizing } = useSidebarResize<HTMLDivElement>({
+  const { containerRef, onResizeStart, isResizing } = useSidebarResize<HTMLElement>({
     isOpen: sidebarOpen,
     width: sidebarWidth,
-    renderedExtraWidth: -2,
+    renderedExtraWidth: SIDEBAR_WIDTH_OFFSET,
     minWidth: MIN_WIDTH,
     maxWidth: MAX_WIDTH,
     deltaSign: 1,
     setWidth: setSidebarWidth,
-    onDraftWidthChange: setSidebarLiveWidth
+    onDraftWidthChange: setRenderedSidebarLiveWidth
   })
 
   // A collapsed sidebar takes no drops.
   const sidebarRef = React.useCallback(
-    (node: HTMLDivElement | null) => {
+    (node: HTMLElement | null) => {
       containerRef.current = node
       dropOwnerRef(sidebarOpen ? node : null)
     },
@@ -128,35 +145,23 @@ function Sidebar(): React.JSX.Element {
     <TooltipProvider>
       {/* Why: the handle lives outside the clipped sidebar so its outer half isn't cut off. */}
       <div className="relative flex min-h-0 flex-shrink-0 scrollbar-sleek-parent">
-        <div
+        <aside
           ref={sidebarRef}
-          className="ra-chrome ra-sidebar relative min-h-0 flex-shrink-0 flex flex-col overflow-hidden"
-          style={{ ...leftSidebarStyle, '--ra-sidebar-w': `${sidebarWidth}px` } as React.CSSProperties}
+          className="ra-sidebar relative min-h-0 flex-shrink-0 flex flex-col overflow-hidden"
           data-open={sidebarOpen}
           inert={!sidebarOpen || undefined}
           data-resizing={isResizing || undefined}
           {...dropHandlers}
         >
-          {(
-            <>
-              <SidebarViews>
-                <SeveredTerminalDaemonBanner />
-                <StalledTerminalDaemonBanner />
-                {/* RA: Projects owns the agent trees and sidebar height. */}
-                <LocalGitToolchainScanBanner />
-                <StartupWorktreeRefreshStatus />
-                <RaProjectCards />
-                <WslMovedProjectsSection />
-              </SidebarViews>
-
-              <SidebarAgentUsage />
-              <div className="relative shrink-0">
-                {/* RA: no automatic setup prompt. */}
-
-                <SidebarToolbar />
-              </div>
-            </>
-          )}
+          <SidebarViews>
+            <SidebarAgentSection>
+              <SeveredTerminalDaemonBanner />
+              <StalledTerminalDaemonBanner />
+              <LocalGitToolchainScanBanner />
+              <StartupWorktreeRefreshStatus />
+              <WslMovedProjectsSection />
+            </SidebarAgentSection>
+          </SidebarViews>
 
           {sidebarOpen && affordance.visible ? (
             <div
@@ -176,7 +181,7 @@ function Sidebar(): React.JSX.Element {
               <div className="text-xs text-muted-foreground">{affordance.description}</div>
             </div>
           ) : null}
-        </div>
+        </aside>
 
         {sidebarOpen && (
           <>
@@ -209,3 +214,7 @@ function Sidebar(): React.JSX.Element {
 }
 
 export default React.memo(Sidebar)
+
+function setRenderedSidebarLiveWidth(width: number): void {
+  setSidebarLiveWidth(width + SIDEBAR_WIDTH_OFFSET)
+}
