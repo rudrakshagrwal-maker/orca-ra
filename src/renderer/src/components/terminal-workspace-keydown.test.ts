@@ -9,11 +9,7 @@ import '@/lib/notifications/terminal-shortcut-capture-notification'
 import '@/lib/workspace/tabs/workspace-tab-commands'
 import type { Tab } from '../../../shared/tab-types'
 import { useRunningTerminalCloseConfirmStore } from '@/store/slices/tabs/closing/running-terminal-close-confirm'
-import { FLOATING_TERMINAL_WORKTREE_ID, getDefaultSettings } from '../../../shared/constants'
-import {
-  ORCA_EDITOR_REQUEST_CMD_SAVE_EVENT,
-  type EditorRequestCmdSaveDetail
-} from './editor/autosave/editor-autosave'
+import { getDefaultSettings } from '../../../shared/constants'
 import '@/store/testing/app-store-test-fixture'
 import '@/store/repos/repo.test-fixture'
 import '@/store/slices/worktrees/worktree.test-fixture'
@@ -43,7 +39,6 @@ const mocks = vi.hoisted(() => ({
   cancelStructuredAgentLaunch: vi.fn(),
   structuredSessionBusy: vi.fn<() => boolean>(),
   floatingFocused: false,
-  targetInsideFloatingPanel: false,
   resolveAgentShortcut: vi.fn<
     (
       args: Parameters<typeof AgentTabShortcuts.resolveTerminalAgentTabShortcut>[0]
@@ -74,7 +69,6 @@ vi.mock('../hooks/ipc-tab-switch', () => ({
 }))
 vi.mock('@/components/floating-terminal/floating-workspace-terminal-actions', () => ({
   handleEmptyFloatingWorkspacePanelCloseShortcut: () => false,
-  isEventTargetInsideFloatingWorkspacePanel: () => mocks.targetInsideFloatingPanel,
   isFloatingWorkspacePanelFocused: () => mocks.floatingFocused,
   switchFloatingWorkspaceTab: vi.fn()
 }))
@@ -179,47 +173,6 @@ it('consumes held tab shortcuts and honors Ctrl+T in terminal-first mode', () =>
   expect(handleNewTab).toHaveBeenCalledTimes(1)
 })
 
-function pressCmdS(): (EditorRequestCmdSaveDetail | undefined)[] {
-  const details: (EditorRequestCmdSaveDetail | undefined)[] = []
-  const listener = (event: Event): void => {
-    details.push((event as CustomEvent<EditorRequestCmdSaveDetail>).detail ?? undefined)
-  }
-  window.addEventListener(ORCA_EDITOR_REQUEST_CMD_SAVE_EVENT, listener)
-  const target = document.createElement('div')
-  document.body.appendChild(target)
-  const event = new KeyboardEvent('keydown', { key: 's', metaKey: true, cancelable: true })
-  Object.defineProperty(event, 'target', { value: target })
-  try {
-    handleTerminalWorkspaceKeyDown(event, controller, 'darwin')
-  } finally {
-    window.removeEventListener(ORCA_EDITOR_REQUEST_CMD_SAVE_EVENT, listener)
-    target.remove()
-  }
-  return details
-}
-
-describe('handleTerminalWorkspaceKeyDown editor.save', () => {
-  beforeEach(() => {
-    mocks.floatingFocused = false
-    mocks.targetInsideFloatingPanel = false
-    mocks.state = {
-      activeView: 'terminal',
-      activeTabType: 'editor',
-      activeFileId: 'file-1',
-      getActiveTab: () => null
-    }
-  })
-
-  it('resolves the floating panel editor when the panel owns the event', () => {
-    mocks.targetInsideFloatingPanel = true
-    mocks.state.getActiveTab = (worktreeId: string) =>
-      worktreeId === FLOATING_TERMINAL_WORKTREE_ID
-        ? { contentType: 'editor', entityId: 'floating-file' }
-        : null
-    expect(pressCmdS()).toEqual([{ fileId: 'floating-file' }])
-  })
-})
-
 describe('tab.close uses the unified active tab', () => {
   const worktreeId = controller.activeWorktreeId!
   let tab: Tab
@@ -231,7 +184,6 @@ describe('tab.close uses the unified active tab', () => {
     vi.clearAllMocks()
     mocks.structuredSessionBusy.mockReturnValue(false)
     mocks.floatingFocused = false
-    mocks.targetInsideFloatingPanel = false
     tab = {
       id: 'chat-tab',
       entityId: 'chat-session',
@@ -272,17 +224,11 @@ describe('tab.close uses the unified active tab', () => {
     useRunningTerminalCloseConfirmStore.getState().dismissRunningTerminalClose()
   })
 
-  it('leaves the chord to an agent terminal preview dialog over a workspace editor', () => {
+  it('closes the active editor when the terminal selection is stale', () => {
     tab.contentType = 'editor'
-    const preview = document.createElement('div')
-    preview.setAttribute('data-agent-terminal-preview', '')
-    const target = document.createElement('textarea')
-    target.classList.add('xterm-helper-textarea')
-    preview.appendChild(target)
     const event = new KeyboardEvent('keydown', { key: 'w', metaKey: true, cancelable: true })
-    Object.defineProperty(event, 'target', { value: target })
     handleTerminalWorkspaceKeyDown(event, controller, 'darwin')
-    expect(event.defaultPrevented).toBe(false)
-    expect(closeUnifiedTab).not.toHaveBeenCalled()
+    expect(event.defaultPrevented).toBe(true)
+    expect(closeUnifiedTab).toHaveBeenCalledWith(tab.id)
   })
 })

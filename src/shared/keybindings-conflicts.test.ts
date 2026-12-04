@@ -8,8 +8,7 @@ import {
 } from './keybindings'
 
 describe('keybindings', () => {
-  // RA: the fork reserves the inherited Windows search chord for worktree navigation.
-  it('keeps the inherited search chord out of the retired Windows chat toggle', () => {
+  it('keeps retired search and chat actions off the inherited Windows chord', () => {
     const overrides = resolveKeybindingOverrides('win32', {}, getLegacySearchBindings('win32'))
     const ctrlShiftJ = { key: 'j', control: true, shift: true }
     const terminalFirst = { context: 'terminal', terminalShortcutPolicy: 'terminal-first' } as const
@@ -24,25 +23,22 @@ describe('keybindings', () => {
     ).toBe(false)
     expect(
       keybindingMatchesAction('worktree.palette', ctrlShiftJ, 'win32', overrides)
-    ).toBe(true)
-    expect(
-      keybindingMatchesAction('worktree.palette', ctrlShiftJ, 'win32', overrides, terminalFirst)
     ).toBe(false)
     expect(
       findKeybindingConflicts('win32', overrides, { includeMainProcessInterception: true })
     ).toEqual([])
+  })
+
+  it('matches the fork shortcuts for the new agent bar and All agents', () => {
     expect(
-      keybindingMatchesAction(
-        'terminal.toggleNativeChat',
-        ctrlShiftJ,
-        'win32',
-        {
-          ...overrides,
-          'worktree.navigateDown': ['Ctrl+Shift+J']
-        },
-        terminalFirst
-      )
+      keybindingMatchesAction('app.newAgentBar', { key: 'k', control: true, shift: true }, 'win32')
+    ).toBe(true)
+    expect(
+      keybindingMatchesAction('app.newAgentBar', { key: 'k', control: true }, 'win32')
     ).toBe(false)
+    expect(
+      keybindingMatchesAction('app.openAgentsBoard', { key: '2', control: true }, 'win32')
+    ).toBe(true)
   })
 
   it('uses overrides as the complete effective binding list for an action', () => {
@@ -153,12 +149,12 @@ describe('keybindings', () => {
     expect(findKeybindingConflicts('darwin')).toEqual([])
 
     const conflicts = findKeybindingConflicts('darwin', {
-      'worktree.palette': ['Mod+Shift+E']
+      'app.newAgentBar': ['Mod+Shift+R']
     })
 
     expect(conflicts).toContainEqual({
-      binding: 'Mod+Shift+E',
-      actionIds: expect.arrayContaining(['sidebar.explorer.toggle', 'worktree.palette'])
+      binding: 'Mod+Shift+R',
+      actionIds: expect.arrayContaining(['app.forceReload', 'app.newAgentBar'])
     })
   })
 
@@ -209,12 +205,11 @@ describe('keybindings', () => {
   it('reports main-process shortcuts against renderer actions in other scopes', () => {
     expect(
       findInterceptionConflicts('linux', {
-        'workspace.create': ['Mod+Shift+N'],
-        'tab.newTerminal': ['Mod+Shift+N']
+        'tab.newTerminal': ['Mod+B']
       })
     ).toContainEqual({
-      binding: 'Mod+Shift+N',
-      actionIds: expect.arrayContaining(['workspace.create', 'tab.newTerminal'])
+      binding: 'Mod+B',
+      actionIds: expect.arrayContaining(['sidebar.left.toggle', 'tab.newTerminal'])
     })
   })
 

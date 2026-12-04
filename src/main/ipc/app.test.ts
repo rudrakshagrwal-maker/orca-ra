@@ -38,7 +38,9 @@ const {
   prepareWindowsAdministratorRestartMock: vi.fn()
 }))
 
-vi.mock('node:child_process', () => ({
+// Keep the real module so transitive imports (execFile in the filesystem helpers) still resolve.
+vi.mock('node:child_process', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('node:child_process')>()),
   spawn: spawnMock
 }))
 

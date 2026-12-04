@@ -125,7 +125,7 @@ it.each([undefined, ''])(
   'keeps a terminal-only choice from args %s and projects its flag once for a legacy launch',
   (agentArgs) => {
     const inputs = resolveAgentStartupPlanInputs({
-      agent: 'gemini',
+      agent: 'hermes',
       settings: {},
       agentArgs,
       platform: 'win32',

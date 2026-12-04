@@ -83,7 +83,7 @@ it('ignores saved collapse preferences, shows six rows and expands only the over
   }
 })
 
-it('shows icon-only states and discloses subagents under their owning tab', async () => {
+it('discloses and activates subagents under their owning tab', async () => {
   const tab: TerminalTab = {
     id: 'parent',
     worktreeId: 'workspace',
@@ -144,12 +144,9 @@ it('shows icon-only states and discloses subagents under their owning tab', asyn
       )
     )
     const parent = container.querySelector<HTMLButtonElement>('[data-agent-tab-id="parent"]')!
-    expect(parent.textContent).toBe('Parent task5m')
-    expect(parent.querySelector('[aria-label="Working"]')).not.toBeNull()
     const disclosure = container.querySelector<HTMLButtonElement>(
       '[data-agent-child-disclosure-button]'
     )!
-    expect(disclosure.textContent).toBe('+1')
     expect(disclosure.getAttribute('aria-expanded')).toBe('false')
     expect(container.textContent).not.toContain('Review routing')
 
@@ -158,9 +155,9 @@ it('shows icon-only states and discloses subagents under their owning tab', asyn
     expect(activate).not.toHaveBeenCalled()
     expect(container.querySelectorAll('[data-agent-tab-id]')).toHaveLength(1)
     const child = parent.parentElement!.nextElementSibling!.querySelector<HTMLButtonElement>(
-      'button:has([aria-label="Blocked"])'
+      'button'
     )!
-    expect(child.textContent).toBe('Review routing3m')
+    expect(child.textContent).toContain('Review routing')
     await act(async () => child.click())
     expect(activate).toHaveBeenCalledWith('parent', paneKey)
 

@@ -9,7 +9,7 @@ import { handleFocusTerminalPaneDetail } from './input/focus/focus-terminal-pane
 import { dispatchTerminalShortcutAction } from './input/keyboard/terminal-keyboard-action-dispatch'
 
 const setActiveTab = vi.hoisted(() => vi.fn())
-const closeTabs = vi.hoisted(() => ({ ids: ['tab-0', 'tab-1', 'tab-2'] }))
+const closeTabs = vi.hoisted(() => ({ ids: ['tab-0', 'tab-1', 'tab-2'], isPinned: false }))
 vi.mock('sonner', () => ({ toast: { info: vi.fn() } }))
 vi.mock('@/store', () => ({
   useAppStore: {
@@ -18,7 +18,9 @@ vi.mock('@/store', () => ({
       setActiveTabType: vi.fn(),
       activeWorktreeId: 'wt-1',
       tabsByWorktree: { 'wt-1': closeTabs.ids.map((id) => ({ id })) },
-      unifiedTabsByWorktree: { 'wt-1': closeTabs.ids.map((id) => ({ id, entityId: id })) }
+      unifiedTabsByWorktree: {
+        'wt-1': closeTabs.ids.map((id) => ({ id, entityId: id, isPinned: closeTabs.isPinned }))
+      }
     })
   }
 }))
@@ -39,6 +41,7 @@ let frames: Map<number, FrameRequestCallback>
 
 beforeEach(() => {
   closeTabs.ids = ['tab-0', 'tab-1', 'tab-2']
+  closeTabs.isPinned = false
   frames = new Map()
   let frameId = 0
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
@@ -144,16 +147,16 @@ function prepare(rectanglesByTab: PaneRectangle[][]) {
 
 describe('directional terminal pane focus', () => {
   it.each([
-    { tabs: 1, panes: 1, closes: false },
-    { tabs: 1, panes: 2, closes: true },
-    { tabs: 2, panes: 1, closes: true }
+    { tabs: 1, panes: 1, isPinned: false, closes: true },
+    { tabs: 2, panes: 2, isPinned: true, closes: false }
   ])(
-    'protects only the last keyboard-closed tab ($tabs tabs, $panes panes)',
-    ({ tabs, panes, closes }) => {
+    'uses pin protection for keyboard closes ($tabs tabs, $panes panes, pinned: $isPinned)',
+    ({ tabs, panes, isPinned, closes }) => {
       const p = prepare([
         Array.from({ length: panes }, (_, i): PaneRectangle => [i + 1, i * 100, 0, 100, 100])
       ])
       closeTabs.ids = Array.from({ length: tabs }, (_, i) => `tab-${i}`)
+      closeTabs.isPinned = isPinned
       const onRequestClosePane = vi.fn()
       const event = new KeyboardEvent('keydown', { cancelable: true })
       const context = { tabId: 'tab-0', worktreeId: 'wt-1', onRequestClosePane }
