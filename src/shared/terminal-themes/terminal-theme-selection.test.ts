@@ -62,7 +62,7 @@ describe('plugin terminal palettes', () => {
   })
 
   it('falls back to the default theme for a missing or malformed snapshot', () => {
-    const fallback = { foreground: '#d4d4d4', background: '#080808' }
+    const fallback = { foreground: '#e2e2e4', background: '#141417' }
     for (const terminalPluginPalettes of [[], [{ id, colors: { background: 'red;' } }]]) {
       expect(
         resolveConfiguredTerminalColors(
@@ -75,7 +75,7 @@ describe('plugin terminal palettes', () => {
 
   it('stops painting while its plugin is off and paints again once it is back on', () => {
     const selected = { ...base, terminalThemeDark: id, terminalPluginPalettes: [{ id, colors }] }
-    const fallback = { foreground: '#d4d4d4', background: '#080808' }
+    const fallback = { foreground: '#e2e2e4', background: '#141417' }
     expect(
       resolveConfiguredTerminalColors({ ...selected, disabledPlugins: ['samples.dusk'] }, true)
     ).toEqual(fallback)

@@ -55,6 +55,7 @@ export function TerminalPaneSurface({
     activeAgentId,
     activePane,
     activePaneRuntimeEnvironmentId,
+    activePaneCanContinueInNewSession,
     activePaneIsChatLeaf,
     agentSessionContinuation,
     agentSessionFork,
@@ -75,6 +76,7 @@ export function TerminalPaneSurface({
     handleContextMenuToggleNativeChat,
     handlePrimarySelectionAuxClick,
     handlePrimarySelectionMiddleMouseDown,
+    handleRemoveTitle,
     handleRenameBlur,
     handleRenameCancel,
     handleRenameSubmit,
@@ -383,6 +385,11 @@ export function TerminalPaneSurface({
         paneTransportsRef={paneTransportsRef}
         canShowTerminal={activePaneIsChatLeaf}
         onShowTerminal={handleToggleNativeChat}
+        canContinueAgentSessionInNewSession={activePaneCanContinueInNewSession}
+        onContinueAgentSessionInNewSession={(pane) =>
+          contextMenu.runForPane(pane.id, contextMenu.onContinueAgentSessionInNewSession)
+        }
+        onRemoveTitle={handleRemoveTitle}
         onSplitPane={splitTerminalPaneFromHeader}
         onZoomPane={toggleExpandPane}
         onPaneTitleContextMenu={contextMenu.onPaneTitleContextMenu}

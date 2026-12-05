@@ -35,6 +35,7 @@ export type SidebarRow = {
   agentType?: string
   title: string
   project: string
+  path?: string
   companyId: string
   hostId: string | null
   state: (typeof SIDEBAR_STATES)[number]
@@ -142,6 +143,7 @@ export function buildSidebarAgentList(
       agent,
       agentType: agent?.agentType ?? sleep?.agent ?? tab.launchAgent,
       title,
+      path: tab.startupCwd ?? worktree?.path ?? folder?.folderPath ?? repo?.path,
       project: repo?.displayName ?? folder?.name ?? worktree?.displayName ?? 'Terminals',
       companyId: repo?.id ?? tab.worktreeId,
       hostId: host && (aliasHosts.get(host) ?? host),

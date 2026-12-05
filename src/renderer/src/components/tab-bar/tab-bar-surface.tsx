@@ -203,107 +203,95 @@ export function renderTabBarSurface(
           </TooltipContent>
         </Tooltip>
       ) : null}
-      {tabStripChrome === 'default' && !terminalOnly ? (
-        <button
-          type="button"
-          className="ra-tab-add"
-          aria-label="New agent"
-          title="New agent"
-          onClick={() =>
-            window.dispatchEvent(
-              new CustomEvent('ra:open-new-agent', { detail: { groupId: resolvedGroupId } })
-            )
-          }
-        >
-          <Plus className="size-[13px]" />
-        </button>
-      ) : (
-        <DropdownMenu
-          open={newTabMenuOpen}
-          onOpenChange={setNewTabMenuOpen}
-          // Why: modal would disable body pointer events, making the Mobile Emulator "Hide" re-enable toast unclickable.
-          modal={false}
-        >
-          <DropdownMenuTrigger asChild>
-            <button
-              // RA: The target supplies its own spacing on narrow split strips.
-              className="my-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent/50 hover:text-foreground"
-              style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
-              title={t('auto.components.tab.bar.TabBar.b1a132357f', 'New tab')}
-              aria-label={t('auto.components.tab.bar.TabBar.b1a132357f', 'New tab')}
-              data-contextual-tour-target="tab-create-menu"
-            >
-              <Plus className="w-3.5 h-3.5" />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            align="start"
-            sideOffset={6}
-            className="w-72 max-w-[calc(100vw-1rem)] rounded-[11px] border-border/80 p-1 shadow-[0_16px_36px_rgba(0,0,0,0.24)]"
-            onCloseAutoFocus={(event) => {
-              // Why: Radix restores focus to the "+" trigger on close, stealing it from the freshly-mounted terminal.
-              event.preventDefault()
-              runPendingNewTabMenuFocusAfterClose()
-              advanceAgentSessionsTourPastNewTab()
-            }}
+      <DropdownMenu
+        open={newTabMenuOpen}
+        onOpenChange={setNewTabMenuOpen}
+        // Why: modal would disable body pointer events, making the Mobile Emulator "Hide" re-enable toast unclickable.
+        modal={false}
+      >
+        <DropdownMenuTrigger asChild>
+          <button
+            // RA: The target supplies its own spacing on narrow split strips.
+            className={
+              tabStripChrome === 'default' && !terminalOnly
+                ? 'ra-tab-add'
+                : 'my-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent/50 hover:text-foreground'
+            }
+            style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
+            title={t('auto.components.tab.bar.TabBar.b1a132357f', 'New tab')}
+            aria-label={t('auto.components.tab.bar.TabBar.b1a132357f', 'New tab')}
+            data-contextual-tour-target="tab-create-menu"
           >
-            {!terminalOnly && onOpenEntry ? (
-              <>
-                <TabBarAgentPickerEntry
-                  inventory={agentPickerInventory}
-                  terminalPending={agentMenu.state === 'settled' && agentMenu.terminalPending}
-                  worktreeId={worktreeId}
-                  groupId={resolvedGroupId}
-                  menuOpen={newTabMenuOpen}
-                  menuOptions={createMenuOptions}
-                  onLaunchAgentOption={launchAgentFromNewTabEntry}
-                  onOpenDefaultTerminal={() => {
-                    queueNewActiveTerminalFocusAfterNewTabMenuClose()
-                    onNewTerminalTab()
-                  }}
-                  onOpenEntry={onOpenEntry}
-                  onQueryChange={setCreateMenuQuery}
-                  onQueueSwitchFocus={queueFocusAfterNewTabMenuClose}
-                  onSelectMenuOption={handleSelectCreateMenuOption}
-                  onDidOpenEntry={() => setNewTabMenuOpen(false)}
-                />
-                {showStaticCreateMenuItems ? <DropdownMenuSeparator /> : null}
-              </>
-            ) : null}
-            {showStaticCreateMenuItems ? (
-              <TabBarStaticCreateMenu
-                props={props}
+            <Plus className="w-3.5 h-3.5" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="start"
+          sideOffset={6}
+          className="w-72 max-w-[calc(100vw-1rem)] rounded-[11px] border-border/80 p-1 shadow-[0_16px_36px_rgba(0,0,0,0.24)]"
+          onCloseAutoFocus={(event) => {
+            // Why: Radix restores focus to the "+" trigger on close, stealing it from the freshly-mounted terminal.
+            event.preventDefault()
+            runPendingNewTabMenuFocusAfterClose()
+            advanceAgentSessionsTourPastNewTab()
+          }}
+        >
+          {!terminalOnly && onOpenEntry ? (
+            <>
+              <TabBarAgentPickerEntry
+                inventory={agentPickerInventory}
+                terminalPending={agentMenu.state === 'settled' && agentMenu.terminalPending}
+                worktreeId={worktreeId}
                 groupId={resolvedGroupId}
-                terminalOnly={terminalOnly}
-                managedBrowserCreationEnabled={managedBrowserCreationEnabled}
-                windowsShellEntries={windowsShellEntries}
-                defaultWindowsPowerShellImplementation={defaultWindowsPowerShellImplementation}
-                pwshAvailable={windowsTerminalCapabilities.pwshAvailable}
-                newTerminalShortcut={newTerminalShortcut}
-                newBrowserShortcut={newBrowserShortcut}
-                newSimulatorShortcut={newSimulatorShortcut}
-                newFileShortcut={newFileShortcut}
-                openMarkdownShortcut={openMarkdownShortcut}
-                queueNewActiveTerminalFocusAfterNewTabMenuClose={
-                  queueNewActiveTerminalFocusAfterNewTabMenuClose
-                }
+                menuOpen={newTabMenuOpen}
+                menuOptions={createMenuOptions}
+                onLaunchAgentOption={launchAgentFromNewTabEntry}
+                onOpenDefaultTerminal={() => {
+                  queueNewActiveTerminalFocusAfterNewTabMenuClose()
+                  onNewTerminalTab()
+                }}
+                onOpenEntry={onOpenEntry}
+                onQueryChange={setCreateMenuQuery}
+                onQueueSwitchFocus={queueFocusAfterNewTabMenuClose}
+                onSelectMenuOption={handleSelectCreateMenuOption}
+                onDidOpenEntry={() => setNewTabMenuOpen(false)}
               />
-            ) : null}
-            {showStaticCreateMenuItems && showAgentLaunchItems ? (
-              <>
-                <DropdownMenuSeparator />
-                <ProjectedAgentMenuItems
-                  model={agentMenu}
-                  pickerInventory={agentPickerInventory}
-                  onSelectPickerAgent={selectPickerAgent}
-                  hidePickerSearch={!terminalOnly && Boolean(onOpenEntry)}
-                  runLaunch={launchAgentRow}
-                />
-              </>
-            ) : null}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      )}
+              {showStaticCreateMenuItems ? <DropdownMenuSeparator /> : null}
+            </>
+          ) : null}
+          {showStaticCreateMenuItems ? (
+            <TabBarStaticCreateMenu
+              props={props}
+              groupId={resolvedGroupId}
+              terminalOnly={terminalOnly}
+              managedBrowserCreationEnabled={managedBrowserCreationEnabled}
+              windowsShellEntries={windowsShellEntries}
+              defaultWindowsPowerShellImplementation={defaultWindowsPowerShellImplementation}
+              pwshAvailable={windowsTerminalCapabilities.pwshAvailable}
+              newTerminalShortcut={newTerminalShortcut}
+              newBrowserShortcut={newBrowserShortcut}
+              newSimulatorShortcut={newSimulatorShortcut}
+              newFileShortcut={newFileShortcut}
+              openMarkdownShortcut={openMarkdownShortcut}
+              queueNewActiveTerminalFocusAfterNewTabMenuClose={
+                queueNewActiveTerminalFocusAfterNewTabMenuClose
+              }
+            />
+          ) : null}
+          {showStaticCreateMenuItems && showAgentLaunchItems ? (
+            <>
+              <DropdownMenuSeparator />
+              <ProjectedAgentMenuItems
+                model={agentMenu}
+                pickerInventory={agentPickerInventory}
+                onSelectPickerAgent={selectPickerAgent}
+                hidePickerSearch={!terminalOnly && Boolean(onOpenEntry)}
+                runLaunch={launchAgentRow}
+              />
+            </>
+          ) : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   )
 }

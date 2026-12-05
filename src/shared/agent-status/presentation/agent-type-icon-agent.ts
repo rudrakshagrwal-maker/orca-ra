@@ -51,6 +51,12 @@ const ICONABLE_AGENT_TYPES: Record<TerminalAgent, true> = {
   jcode: true
 }
 
+export function isIconAgentType(
+  agentType: AgentType | null | undefined
+): agentType is TerminalAgent {
+  return typeof agentType === 'string' && Object.hasOwn(ICONABLE_AGENT_TYPES, agentType)
+}
+
 // Why: return null (not a 'claude' fallback) for unknown so Codex panes don't flash the Claude icon before the hook fires.
 export function agentTypeToIconAgent(
   agentType: AgentType | null | undefined
@@ -61,5 +67,5 @@ export function agentTypeToIconAgent(
   if (agentType === 'dsb') {
     return 'dsb'
   }
-  return isTuiAgent(agentType) && Object.hasOwn(ICONABLE_AGENT_TYPES, agentType) ? agentType : null
+  return isTuiAgent(agentType) && isIconAgentType(agentType) ? agentType : null
 }

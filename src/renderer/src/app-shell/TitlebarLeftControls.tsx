@@ -1,3 +1,4 @@
+import type { RefCallback } from 'react'
 import { MoreHorizontal, PanelLeft, RefreshCw } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -13,8 +14,15 @@ import { hasCustomTitleBar, hasMacTrafficLights } from './app-window-chrome'
 import type { AppChromeLayout } from './use-app-chrome-layout'
 
 /** Reuse left chrome across full-width and sidebar-width headers so controls/popovers stay consistent. */
-export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): React.JSX.Element {
+export function TitlebarLeftControls({
+  layout,
+  sidebarActionsRef
+}: {
+  layout: AppChromeLayout
+  sidebarActionsRef: RefCallback<HTMLDivElement>
+}): React.JSX.Element {
   const t = useTranslate()
+  const sidebarOwnsChrome = layout.sidebarOpen && layout.leftTitlebarChromeLayout.shouldMount
   const toggleSidebar = useAppStore((s) => s.toggleSidebar)
   const updateSettings = useAppStore((s) => s.updateSettings)
   const leftSidebarShortcutLabel = useShortcutLabel('sidebar.left.toggle')
@@ -30,10 +38,9 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
       <div className="flex h-full items-center">
         {hasMacTrafficLights && !layout.isFullScreen ? (
           <div className="titlebar-traffic-light-pad" />
-        ) : hasCustomTitleBar ? (
+        ) : hasCustomTitleBar && !sidebarOwnsChrome ? (
           /* RA 2 Dec: no logo in the titlebar; application-menu access only. */
-          <>
-            <Tooltip>
+          <Tooltip>
               <TooltipTrigger asChild>
                 <button
                   // RA 3 Dec: clear of the glass panel's 16px corner.
@@ -47,8 +54,7 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
               <TooltipContent side="bottom" sideOffset={6}>
                 {t('auto.App.8b0b8eb54f', 'Application menu')}
               </TooltipContent>
-            </Tooltip>
-          </>
+          </Tooltip>
         ) : (
           <div className="pl-2" />
         )}
@@ -70,21 +76,22 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
             </ContextMenuContent>
           </ContextMenu>
         )}
-        {/* RA: explicit refresh is available without a source-control sidebar. */}
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button
-              className="titlebar-icon-button"
-              aria-label="Refresh git status"
-              onClick={() => window.dispatchEvent(new Event('orca:refresh-git-summary'))}
-            >
-              <RefreshCw size={14} />
-            </button>
-          </TooltipTrigger>
-          <TooltipContent side="bottom" sideOffset={6}>
-            Refresh git status
-          </TooltipContent>
-        </Tooltip>
+        {!sidebarOwnsChrome && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                className="titlebar-icon-button"
+                aria-label="Refresh git status"
+                onClick={() => window.dispatchEvent(new Event('orca:refresh-git-summary'))}
+              >
+                <RefreshCw size={14} />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" sideOffset={6}>
+              Refresh git status
+            </TooltipContent>
+          </Tooltip>
+        )}
         {layout.showSidebar && (
           <Tooltip>
             <TooltipTrigger asChild>
@@ -104,7 +111,7 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
           </Tooltip>
         )}
       </div>
-      {/* RA: workspace history buttons are intentionally absent. */}
+      {sidebarOwnsChrome && <div ref={sidebarActionsRef} className="ml-auto min-w-0" />}
     </div>
   )
 }

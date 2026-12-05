@@ -6,12 +6,19 @@ import {
   CommandList
 } from '@/components/ui/command'
 import { useTranslate } from '@/i18n/use-translate'
+import { SHOW_SESSION_SEARCH } from '@/app-shell/fork-surface-visibility'
+import type { KeybindingActionId } from '../../../shared/keybindings/types'
 import { dispatchAppCommand } from '@/lib/app-commands/app-command-dispatch'
 import { useAppStore } from '@/store'
 
 export default function CommandPalette(): React.JSX.Element {
   const t = useTranslate()
   const close = useAppStore((s) => s.closeModal)
+  const inWorkspace = useAppStore((s) => s.activeView === 'terminal' && Boolean(s.activeWorktreeId))
+  const run = (action: KeybindingActionId): void => {
+    close()
+    dispatchAppCommand(action, 'palette')
+  }
   return (
     <CommandDialog
       open
@@ -24,12 +31,28 @@ export default function CommandPalette(): React.JSX.Element {
       <CommandInput placeholder={t('ra.palette.search', 'Search commands…')} />
       <CommandList className="p-2">
         <CommandEmpty>{t('ra.palette.empty', 'No matching commands.')}</CommandEmpty>
+        <CommandItem onSelect={() => run('app.newAgentBar')}>New agent</CommandItem>
+        <CommandItem onSelect={() => run('app.openAgentsBoard')}>All agents</CommandItem>
+        <CommandItem onSelect={() => run('app.settings')}>Settings</CommandItem>
         <CommandItem
-          keywords={['search', 'sessions', 'history', 'claude', 'codex']}
-          onSelect={() => dispatchAppCommand('sidebar.sessionSearch', 'palette')}
+          onSelect={() => {
+            close()
+            useAppStore.getState().openModal('add-repo')
+          }}
         >
-          {t('keybindings.title.sessionSearch', 'Search agent chats')}
+          Add project
         </CommandItem>
+        {inWorkspace ? (
+          <CommandItem onSelect={() => run('worktree.quickOpen')}>Go to File</CommandItem>
+        ) : null}
+        {SHOW_SESSION_SEARCH ? (
+          <CommandItem
+            keywords={['search', 'sessions', 'history', 'claude', 'codex']}
+            onSelect={() => run('sidebar.sessionSearch')}
+          >
+            {t('keybindings.title.sessionSearch', 'Search agent chats')}
+          </CommandItem>
+        ) : null}
       </CommandList>
     </CommandDialog>
   )

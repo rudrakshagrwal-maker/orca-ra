@@ -46,7 +46,6 @@ export function SidebarAgentGroups({
   const section = (
     id: string,
     label: string,
-    count: number,
     content: ReactNode,
     machine?: (typeof hosts)[number],
     idleProject?: { target?: string }
@@ -71,10 +70,8 @@ export function SidebarAgentGroups({
                 : () => toggleCollapsed(key)
           }
         >
-          {machine ? <ChevronDown className="ra-fold" size={9} aria-hidden="true" /> : null}
           {idleProject ? null : <Icon size={machine ? 14 : 9} aria-hidden="true" />}
           <span className="ra-agent-title">{label}</span>
-          {count ? <span className="ra-group-count">{count}</span> : null}
         </button>
         {open ? content : null}
       </section>
@@ -114,6 +111,7 @@ export function SidebarAgentGroups({
           <button
             type="button"
             className="ra-company-label"
+            data-ra-project-id={id}
             aria-expanded={items.length ? open : undefined}
             disabled={!items.length && !idleTarget}
             onClick={
@@ -152,7 +150,6 @@ export function SidebarAgentGroups({
           return section(
             `machine:${host.id}`,
             sidebarMachineName(host),
-            items.filter((row) => row.state === 'Working' || row.state === 'Needs you').length,
             <>
               {offline ? (
                 <button
@@ -172,7 +169,6 @@ export function SidebarAgentGroups({
           ? section(
               'unknown-host',
               'Unknown machine',
-              unlisted.length,
               companiesForMachine(unlisted, 'unknown-host')
             )
           : null}
@@ -180,7 +176,7 @@ export function SidebarAgentGroups({
     ) : group === 'Company' ? (
       <>
         {matches.some((row) => row.pinned)
-          ? section('pinned', 'Pinned', 0, renderRows(matches.filter((row) => row.pinned)))
+          ? section('pinned', 'Pinned', renderRows(matches.filter((row) => row.pinned)))
           : null}
         {[...catalogFor(matches.filter((row) => !row.pinned))].map(
           ([id, { label, items, target }]) => {
@@ -190,7 +186,6 @@ export function SidebarAgentGroups({
             return section(
               `company:${id}`,
               label,
-              live.filter((row) => row.state !== 'Asleep').length,
               <>
                 {items.length ? renderRows([...live, ...shown]) : null}
                 {done.length > shown.length ? (
@@ -210,9 +205,7 @@ export function SidebarAgentGroups({
         )}
       </>
     ) : (
-      flatGroups?.map(([label, items]) =>
-        section(`${group}:${label}`, label, items.length, renderRows(items))
-      )
+      flatGroups?.map(([label, items]) => section(`${group}:${label}`, label, renderRows(items)))
     )
 
   return (

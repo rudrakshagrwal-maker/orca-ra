@@ -1,4 +1,3 @@
-// RA: installed fonts do not need plugin font loading.
 import type { ITheme } from '@xterm/xterm'
 import type { PaneManager } from '@/lib/pane-manager/pane-manager'
 import type { GlobalSettings } from '../../../../../shared/global-settings-types'
@@ -36,29 +35,9 @@ import { maybePushMode2031Flip } from '../emulation/terminal-mode-2031-replies'
 import { resolveTerminalMinimumContrastRatio } from '../../../../../shared/terminal-themes/terminal-contrast-correction'
 import { resolveTerminalInlineImagesEnabled } from '../../../../../shared/terminal/images/terminal-inline-images-settings'
 import { contrastRatio, hexToRgb, over, type Rgba } from '../../../../../shared/color/rgba-contrast'
+import { windowBackdropActive } from '@/app-shell/appearance/window-backdrop'
+import { defaultTerminalFontFamily } from '../../../../../shared/terminal/appearance/terminal-platform-defaults'
 import { getTerminalFontSizeOverride } from './terminal-font-size-overrides'
-
-export function resolveRaTerminalMetrics(
-  settings: Pick<GlobalSettings, 'terminalFontFamily' | 'terminalLineHeight'> | null | undefined
-) {
-  const family = settings?.terminalFontFamily
-  const wasDefault = !family || ['Consolas', 'DejaVu Sans Mono', 'SF Mono'].includes(family)
-  return {
-    fontFamily: buildFontFamily(wasDefault ? 'JetBrains Mono' : family),
-    lineHeight: normalizeTerminalLineHeight(
-      settings?.terminalLineHeight && settings.terminalLineHeight !== 1
-        ? settings.terminalLineHeight
-        : 1.5
-    )
-  }
-}
-
-function raTerminalTheme(settings: GlobalSettings, systemPrefersDark: boolean): ITheme | null {
-  return composeActiveTerminalTheme(
-    resolveEffectiveTerminalAppearance(settings, systemPrefersDark).theme,
-    { ...settings, terminalBackgroundOpacity: undefined }
-  )
-}
 
 export function hexToRgba(hex: string, alpha: number): string {
   const [r, g, b] = hexToRgb(hex)
@@ -140,10 +119,11 @@ export function publishTerminalViewAttributesAtAppStart(
   if (!settings) {
     return false
   }
-  const theme = raTerminalTheme(settings, systemPrefersDark)
+  const appearance = resolveEffectiveTerminalAppearance(settings, systemPrefersDark)
+  const theme = composeActiveTerminalTheme(appearance.theme, settings)
   return send !== undefined
-    ? publishTerminalViewAttributes(theme, 'dark', settings, send)
-    : publishTerminalViewAttributes(theme, 'dark', settings)
+    ? publishTerminalViewAttributes(theme, appearance.mode, settings, send)
+    : publishTerminalViewAttributes(theme, appearance.mode, settings)
 }
 
 // Value equality over composed ITheme objects (flat string slots plus the extendedAnsi array); gates the options.theme write.
@@ -180,14 +160,21 @@ export function applyTerminalAppearance(
   paneMode2031: Map<number, boolean>,
   paneLastThemeMode: Map<number, 'dark' | 'light'>
 ): void {
+  const appearance = resolveEffectiveTerminalAppearance(settings, systemPrefersDark)
   const paneStyles = resolvePaneStyleOptions(settings)
-  const theme = raTerminalTheme(settings, systemPrefersDark)
+  const theme = composeActiveTerminalTheme(appearance.theme, settings)
   const painted = settings.paintedBackground === true && Boolean(window.api?.ui?.nextWindowPainting)
-  // Paint the theme's tint once behind the transparent WebGL canvas.
-  const xtermTheme = painted && theme ? { ...theme, background: '#08080800' } : theme
+  const backdropActive = windowBackdropActive()
+  // The surrounding pane supplies the tint when the terminal draws over a backdrop.
+  const xtermTheme =
+    painted || backdropActive
+      ? composeActiveTerminalTheme(appearance.theme, { ...settings, terminalBackgroundOpacity: 0 })
+      : theme
   const paintedTint =
-    painted && theme?.background ? `color-mix(in srgb, ${theme.background} 86%, transparent)` : null
-  publishTerminalViewAttributes(theme, 'dark', settings)
+    painted && appearance.theme?.background
+      ? `color-mix(in srgb, ${appearance.theme.background} ${(settings.terminalBackgroundOpacity ?? 0.86) * 100}%, transparent)`
+      : null
+  publishTerminalViewAttributes(theme, appearance.mode, settings)
 
   const terminalFontWeights = resolveTerminalFontWeights(
     settings.terminalFontWeight,
@@ -204,7 +191,10 @@ export function applyTerminalAppearance(
     } else {
       pane.container.style.removeProperty('--ra-painted-pane')
     }
-    pane.terminal.options.allowTransparency = painted
+    pane.terminal.options.allowTransparency =
+      painted ||
+      backdropActive ||
+      (settings.terminalBackgroundOpacity !== undefined && settings.terminalBackgroundOpacity < 1)
     // Why value-gated: writing options.theme rebuilds the palette, discarding TUI OSC 4/10/11/12 mutations; skip on no-op change.
     if (xtermTheme && !composedTerminalThemesEqual(pane.terminal.options.theme, xtermTheme)) {
       pane.terminal.options.theme = xtermTheme
@@ -212,7 +202,7 @@ export function applyTerminalAppearance(
     // Use configured background: preserving live OSC-11 mutations above means a TUI background change does not re-gate contrast.
     const minimumContrastRatio = resolveTerminalMinimumContrastRatio(
       theme?.background,
-      'dark',
+      appearance.mode,
       settings.terminalMinimumContrastRatio
     )
     if (pane.terminal.options.minimumContrastRatio !== minimumContrastRatio) {
@@ -226,9 +216,10 @@ export function applyTerminalAppearance(
     const paneSize = getTerminalFontSizeOverride(pane.leafId)
     const metricOptions = {
       fontSize: paneSize ?? settings.terminalFontSize,
-      ...resolveRaTerminalMetrics(settings),
+      fontFamily: buildFontFamily(settings.terminalFontFamily || defaultTerminalFontFamily()),
       fontWeight: terminalFontWeights.fontWeight,
-      fontWeightBold: terminalFontWeights.fontWeightBold
+      fontWeightBold: terminalFontWeights.fontWeightBold,
+      lineHeight: normalizeTerminalLineHeight(settings.terminalLineHeight)
     }
     // Skip unchanged metrics: checking measurability forces layout and a no-op deferral needlessly schedules refit.
     // Defer metric-triggered clear/resize/refresh until the pane can measure and fit.
@@ -253,7 +244,7 @@ export function applyTerminalAppearance(
     )
     const transport = paneTransports.get(pane.id)
     if (transport) {
-      maybePushMode2031Flip(pane.id, 'dark', transport, paneMode2031, paneLastThemeMode)
+      maybePushMode2031Flip(pane.id, appearance.mode, transport, paneMode2031, paneLastThemeMode)
     }
     // Why: PTY is already at phone dimensions under a mobile-fit override — don't resize it back to desktop.
     const appearancePtyId = transport?.getPtyId()
@@ -275,9 +266,9 @@ export function applyTerminalAppearance(
   }
 
   manager.setPaneStyleOptions({
-    splitBackground: '#141414',
-    inactivePaneOpacity: 1,
-    activePaneOpacity: 1,
+    splitBackground: theme?.background ?? '#141417',
+    inactivePaneOpacity: paneStyles.inactivePaneOpacity,
+    activePaneOpacity: paneStyles.activePaneOpacity,
     opacityTransitionMs: paneStyles.opacityTransitionMs,
     dividerThicknessPx: paneStyles.dividerThicknessPx,
     focusFollowsMouse: paneStyles.focusFollowsMouse,

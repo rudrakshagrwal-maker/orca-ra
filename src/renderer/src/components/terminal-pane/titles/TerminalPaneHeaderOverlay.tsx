@@ -2,7 +2,10 @@ import type { PaneTitleOverlayRect } from './pane-title-overlay-rects'
 import { ImeInput } from '@/lib/text-input/ime/ime-text-field'
 import { useLayoutEffect, type CSSProperties, type RefObject } from 'react'
 import {
+  Copy,
   Maximize2,
+  MessageSquarePlus,
+  RotateCcw,
   Minimize2,
   SquareSplitHorizontal,
   SquareSplitVertical,
@@ -25,19 +28,18 @@ import { makePaneKey } from '../../../../../shared/workspace-layout/stable-pane-
 import { useAppStore } from '@/store'
 import { useWorktreeMap } from '@/store/slices/worktrees/listing/use-worktree-catalog'
 import { agentRowDisplayDotState } from '@/lib/agent-status/presentation/agent-row-dot-state'
-import { RaAgentGlyph, RaAgentTile, raAgentAction, raNeedsYou } from '../../ra-board/RaAgentMark'
+import { RaAgentTile, raNeedsYou, raProgramName, raShortPath } from '../../ra-board/RaAgentMark'
+import { NativeChatSettingsButton } from '../../native-chat/appearance/NativeChatSettingsButton'
+import { copyTerminalPaneMenuSelection } from '../clipboard/terminal-pane-menu-copy-actions'
 import { resolveAgentRowState } from '../../../../../shared/agent-status/presentation/agent-row-decay-state'
 import { useNow } from '@/hooks/use-now'
 import type { PaneCwdMap } from '../layout/split/resolve-split-cwd'
-import { basename } from '@/lib/path'
-import { shortcutPlatform } from '@/app-shell/app-window-chrome'
-import { getKnownExecutionHostIdForWorktree } from '@/lib/workspace/ownership/worktree-runtime-owner'
-import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host'
 
 type TerminalPaneHeaderOverlayProps = {
   tabId: string
   worktreeId: string
   cwd: string
+  homePath?: string | null
   paneCwdRef: RefObject<PaneCwdMap>
   /** Used by ephemeral one-off command terminals that omit the header affordance. */
   showSplitButton?: boolean
@@ -59,6 +61,9 @@ type TerminalPaneHeaderOverlayProps = {
   canShowTerminal?: boolean
   /** Flip the active pane from the native chat view back to the terminal. */
   onShowTerminal?: () => void
+  canContinueAgentSessionInNewSession?: boolean
+  onContinueAgentSessionInNewSession?: (pane: ManagedPane) => void
+  onRemoveTitle: (paneId: number) => void
   onSplitPane: (pane: ManagedPane, direction: 'vertical' | 'horizontal') => void
   onZoomPane: (paneId: number) => void
   onPaneTitleContextMenu: (event: React.MouseEvent<HTMLElement>, paneId: number) => void
@@ -74,6 +79,7 @@ export default function TerminalPaneHeaderOverlay({
   tabId,
   worktreeId,
   cwd,
+  homePath,
   paneCwdRef,
   showSplitButton = true,
   isTabPinned,
@@ -92,6 +98,9 @@ export default function TerminalPaneHeaderOverlay({
   paneTransportsRef,
   canShowTerminal,
   onShowTerminal,
+  canContinueAgentSessionInNewSession,
+  onContinueAgentSessionInNewSession,
+  onRemoveTitle,
   onSplitPane,
   onZoomPane,
   onPaneTitleContextMenu,
@@ -138,10 +147,8 @@ export default function TerminalPaneHeaderOverlay({
             data-pane-prevent-terminal-focus=""
             {...(isActivePane ? { 'data-active-pane': '' } : {})}
             {...(isEditing ? { 'data-editing': '' } : {})}
-            onPointerDownCapture={
-              title || isEditing
-                ? () => managerRef.current?.setActivePane(pane.id, { focus: false })
-                : undefined
+            onPointerDownCapture={() =>
+              managerRef.current?.setActivePane(pane.id, { focus: false })
             }
             onContextMenuCapture={(event) => onPaneTitleContextMenu(event, pane.id)}
             style={{
@@ -201,6 +208,7 @@ export default function TerminalPaneHeaderOverlay({
                   worktreeId={worktreeId}
                   cwd={cwd}
                   paneCwdRef={paneCwdRef}
+                  homePath={homePath}
                   branch={branch}
                   diff={diff}
                   title={title}
@@ -251,6 +259,41 @@ export default function TerminalPaneHeaderOverlay({
                       </button>
                     </>
                   ) : null}
+                  <button
+                    type="button"
+                    title="Copy selection"
+                    aria-label="Copy selection"
+                    onClick={() => void copyTerminalPaneMenuSelection(pane)}
+                  >
+                    <Copy />
+                  </button>
+                  {canContinueAgentSessionInNewSession && isActivePane ? (
+                    <button
+                      type="button"
+                      title={t(
+                        'components.agentSessionContinuation.handOffToAnotherAgent',
+                        'Hand Off to Another Agent'
+                      )}
+                      aria-label={t(
+                        'components.agentSessionContinuation.handOffToAnotherAgent',
+                        'Hand Off to Another Agent'
+                      )}
+                      onClick={() => onContinueAgentSessionInNewSession?.(pane)}
+                    >
+                      <MessageSquarePlus />
+                    </button>
+                  ) : null}
+                  {canShowTerminal && isActivePane ? <NativeChatSettingsButton /> : null}
+                  {title ? (
+                    <button
+                      type="button"
+                      title="Remove pane title"
+                      aria-label="Remove pane title"
+                      onClick={() => onRemoveTitle(pane.id)}
+                    >
+                      <RotateCcw />
+                    </button>
+                  ) : null}
                   {paneCount > 1 ? (
                     <button
                       type="button"
@@ -286,6 +329,7 @@ function PaneIdentity({
   tabId,
   worktreeId,
   cwd,
+  homePath,
   paneCwdRef,
   branch,
   diff,
@@ -296,6 +340,7 @@ function PaneIdentity({
   tabId: string
   worktreeId: string
   cwd: string
+  homePath?: string | null
   paneCwdRef: RefObject<PaneCwdMap>
   branch?: string
   diff?: { added: number; removed: number } | null
@@ -308,16 +353,8 @@ function PaneIdentity({
   const tab = useAppStore((s) =>
     s.tabsByWorktree[worktreeId]?.find((candidate) => candidate.id === tabId)
   )
-  const configuredShell = useAppStore((s) =>
-    getKnownExecutionHostIdForWorktree(s, worktreeId) === LOCAL_EXECUTION_HOST_ID
-      ? shortcutPlatform === 'win32'
-        ? s.settings?.terminalWindowsShell
-        : s.settings?.terminalDefaultShell
-      : undefined
-  )
   const now = useNow(15_000)
   const path = paneCwdRef.current.get(pane.id)?.cwd ?? cwd
-  const shell = tab?.shellOverride ?? configuredShell
   const agent = foreground?.shellForeground
     ? null
     : (foreground?.agent ??
@@ -329,14 +366,15 @@ function PaneIdentity({
     entry && agent
       ? agentRowDisplayDotState({ entry, state: resolveAgentRowState(entry, now, true) })
       : 'idle'
-  const shellName = shell && basename(shell).replace(/\.exe$/i, '')
-  const name = agent === 'antigravity' ? 'agy' : (agent ?? (shellName || 'terminal'))
-  const action = agent ? raAgentAction(entry, state) : ''
+  const name = raProgramName(agent)
   const needs = raNeedsYou(state)
-  useLayoutEffect(() => {
-    pane.container.toggleAttribute('data-ra-needs', needs)
-    return () => pane.container.removeAttribute('data-ra-needs')
-  }, [needs, pane.container])
+  const pathTooltip = [
+    path,
+    branch,
+    diff && (diff.added || diff.removed) ? '+' + diff.added + ' / -' + diff.removed : null
+  ]
+    .filter(Boolean)
+    .join('\n')
   useLayoutEffect(() => {
     const setHovered = (hovered: boolean): void => {
       pane.container
@@ -356,40 +394,27 @@ function PaneIdentity({
   }, [pane.container, pane.id])
   return (
     <>
-      <RaAgentTile agent={agent} />
+      <RaAgentTile agent={agent} size={16} />
       {title ? (
-        <button className="ra-pane-program" type="button" title={title} onClick={onRename}>
+        <button
+          className="ra-pane-program"
+          type="button"
+          title={title}
+          aria-label={'Edit pane title: ' + title}
+          onClick={onRename}
+        >
           {name}
         </button>
       ) : (
         <span className="ra-pane-program">{name}</span>
       )}
       {path ? (
-        <span className="ra-pane-path" title={path}>
-          {path}
+        <span className="ra-pane-path" title={pathTooltip}>
+          {raShortPath(path, homePath)}
         </span>
       ) : null}
-      {branch ? (
-        <span className="ra-pane-branch" title={branch}>
-          {branch}
-        </span>
-      ) : null}
-      {diff && (diff.added || diff.removed) ? (
-        <span className="ra-pane-diff">
-          <span>+{diff.added}</span> <span>-{diff.removed}</span>
-        </span>
-      ) : null}
+      {needs ? <span className="ra-needs-dot" role="img" aria-label="Needs you" /> : null}
       <span className="ra-pane-spacer" />
-      {action ? (
-        <span className="ra-pane-action" data-needs={needs} title={action}>
-          {action}
-        </span>
-      ) : null}
-      {agent ? (
-        <span data-ra-pane-state={needs ? 'needs' : undefined}>
-          <RaAgentGlyph state={state} entry={entry} />
-        </span>
-      ) : null}
     </>
   )
 }

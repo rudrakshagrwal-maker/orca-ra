@@ -59,6 +59,11 @@
 
 @theme inline {
   --color-background: var(--background);
+  --color-workbench: var(--workbench);
+  --color-workbench-pane: var(--workbench-pane);
+  --color-workbench-line: var(--workbench-line);
+  --color-workbench-muted: var(--workbench-muted);
+  --color-agent-attention: var(--agent-attention);
   --color-foreground: var(--foreground);
   --color-tab-drop-border: var(--tab-drop-border);
   --color-tab-drop-fill: var(--tab-drop-fill);
@@ -220,6 +225,11 @@
   --orca-security-floating-surface: rgba(255, 255, 255, 0.82);
   --orca-security-dialog-surface: rgba(255, 255, 255, 0.96);
   --background: #fff;
+  --workbench: #f0f0f2;
+  --workbench-pane: #fafafa;
+  --workbench-line: #dddddf;
+  --workbench-muted: #5c5c62;
+  --agent-attention: #b55116;
   --editor-surface: #ffffff;
   --foreground: #0a0a0a;
   --chat-canvas-mix: 0%;
@@ -346,6 +356,11 @@
   --orca-security-dialog-surface: rgba(23, 23, 23, 0.96);
   /* RA: Tango Black chrome uses the existing surface tokens throughout the app. */
   --background: #000000;
+  --workbench: #1d1d20;
+  --workbench-pane: #141417;
+  --workbench-line: #323237;
+  --workbench-muted: #9a9aa0;
+  --agent-attention: #f0883e;
   --editor-surface: #000000;
   --foreground: #f0f0f0;
   --chat-canvas-mix: 5%;
@@ -986,18 +1001,23 @@ body[data-modal-overlay-open]
 
 /* RA: Inset outlined panels share the canvas; existing titlebars stay outside the inset row. */
 .workspace-shell {
-  --workspace-panel-gap: 5px;
+  --workspace-panel-gap: 4px;
   position: relative;
   background: var(--background);
 }
 
-/* RA: Preserve the edge-to-edge window drag strip above workspace tabs. */
-.workspace-shell:has(.workspace-main-panel[data-workspace-chrome='true'])::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  height: var(--workspace-panel-gap);
-  -webkit-app-region: drag;
+.workspace-shell:has(.workspace-main-panel[data-workspace-chrome='true']),
+.workspace-shell[data-settings-open='true'] {
+  background: var(--workbench);
+}
+
+.workspace-shell:has(.workspace-main-panel[data-workspace-chrome='true']) > div > .workspace-panels,
+.workspace-shell[data-settings-open='true'] > div > .workspace-panels {
+  padding-top: 0;
+}
+
+.workspace-shell[data-settings-open='true'] .settings-view-shell {
+  background: var(--workbench-pane);
 }
 
 .workspace-panels {

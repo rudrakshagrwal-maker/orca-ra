@@ -94,6 +94,7 @@ export default function SortableTab({
   hasTabsToLeft,
   isActive,
   isPinned,
+  isExpanded,
   onActivate,
   onClose,
   onCloseOthers,
@@ -103,6 +104,7 @@ export default function SortableTab({
   onSetCustomTitle,
   onSetTabColor,
   onTogglePin,
+  onToggleExpand,
   dragData,
   dropIndicator,
   includeTopTabBorder = true,
@@ -125,7 +127,7 @@ export default function SortableTab({
       unreadAgentCompletionPanes: s.unreadAgentCompletionPanes
     })
   )
-  const { activityStatus } = useTerminalTabActivity(tab)
+  const { activityStatus, programProgress } = useTerminalTabActivity(tab)
   const shellForIcon = tab.shellOverride
   const toolName = useAppStore((s) => {
     const leafId = s.terminalLayoutsByTabId[tab.id]?.activeLeafId
@@ -278,6 +280,8 @@ export default function SortableTab({
         agent={tabAgent}
         activityStatus={activityStatus}
         showUnreadActivity={showUnreadActivity}
+        shell={shellForIcon}
+        progress={programProgress}
         toolName={toolName}
       />
       {/* RA: Pinned tabs retain their identity icon and hover title only. */}
@@ -309,11 +313,17 @@ export default function SortableTab({
       ) : !isPinned ? (
         // RA: Child labels use the next smaller token without changing the agent glyph.
         <span
-          className={`${TAB_LABEL_WIDTH_CLASSES} mr-1${isSubagent ? ' border-l border-border pl-1 text-2xs' : ''}`}
+          className={`${TAB_LABEL_WIDTH_CLASSES} mr-1${isSubagent ? ' border-l border-border pl-1' : ''}`}
         >
           {displayTitle}
         </span>
       ) : null}
+      {tab.color && !isEditing && !isPinned && (
+        <span
+          className="mr-1.5 size-2 rounded-full shrink-0"
+          style={{ backgroundColor: tab.color }}
+        />
+      )}
       {!isEditing && !isPinned && (
         <button
           // RA: Inactive tabs give the close button's space back to their title until hover/focus.
@@ -381,6 +391,8 @@ export default function SortableTab({
                   agent={tabAgent}
                   activityStatus={activityStatus}
                   showUnreadActivity={false}
+                  shell={shellForIcon}
+                  progress={programProgress}
                   toolName={toolName}
                 />
               }
@@ -416,6 +428,7 @@ export default function SortableTab({
         onCloseSplitPane={onCloseSplitPane}
         onRenameOpen={handleRenameOpen}
         onSetTabColor={onSetTabColor}
+        onCollapsePane={isExpanded ? () => onToggleExpand(tab.id) : undefined}
         onTogglePin={onTogglePin}
         canToggleViewMode={canToggleViewMode}
         isChatView={isChatView}

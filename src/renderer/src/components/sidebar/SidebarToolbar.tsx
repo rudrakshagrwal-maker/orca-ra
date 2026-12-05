@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useState } from 'react'
-import { Monitor } from 'lucide-react'
+import { Server } from 'lucide-react'
 import { toast } from 'sonner'
 import { SHOW_KEEP_AWAKE } from '@/app-shell/fork-surface-visibility'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
@@ -7,6 +7,7 @@ import { useAppStore } from '@/store'
 import { LOCAL_EXECUTION_HOST_ID, parseExecutionHostId } from '../../../../shared/execution-host'
 import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
 import { unwrapRuntimeRpcResult } from '@/runtime/rpc/calls/runtime-rpc-result'
+import { SidebarSettingsHelpMenu } from './SidebarSettingsHelpMenu'
 import { SidebarAgentUsage } from './SidebarAgentUsage'
 import { SidebarComputerAwakeMenu } from './SidebarComputerAwakeMenu'
 import type { AddRemoteHostMode } from './host-admission/ssh/AddRemoteHostDialog'
@@ -100,24 +101,21 @@ export default function SidebarToolbar({
 
   return (
     <div className="ra-side-foot">
-      {/* RA 4 Dec: machines are set up in Settings > Machines; the foot only shows this laptop's free RAM. */}
+      <SidebarSettingsHelpMenu memoryLabel={memoryLabel} usage={<SidebarAgentUsage />} />
+      {SHOW_KEEP_AWAKE ? <SidebarComputerAwakeMenu /> : null}
       <button
         type="button"
         className="ra-machine-button"
-        aria-label={memoryLabel ? `Machines, ${memoryLabel} free on this laptop` : 'Machines'}
-        title={memoryLabel ? `${memoryLabel} free on this laptop. Click for Machines` : 'Machines'}
+        aria-label="Machines"
+        title={memoryLabel ? `Machines ? ${memoryLabel} free on this laptop` : 'Machines'}
         onClick={() => {
           const state = useAppStore.getState()
           state.openSettingsTarget({ pane: 'servers', repoId: null })
           state.openSettingsPage()
         }}
       >
-        <Monitor size={13} />
-        {memoryLabel ? <span className="text-[var(--ra-muted)]">{memoryLabel}</span> : null}
+        <Server size={15} />
       </button>
-      <SidebarAgentUsage />
-      <span className="flex-1" />
-      {SHOW_KEEP_AWAKE ? <SidebarComputerAwakeMenu /> : null}
       {hostDialog ? (
         <Suspense fallback={null}>
           <AddRemoteHostDialog mode={hostDialog} onOpenChange={onHostDialogChange} />

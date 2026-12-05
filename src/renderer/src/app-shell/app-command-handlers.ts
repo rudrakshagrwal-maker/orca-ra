@@ -133,7 +133,6 @@ export function createAppCommandHandlers(
       () => {
         const store = useAppStore.getState()
         return (
-          SHOW_SESSION_SEARCH &&
           (store.activeModal === 'none' || store.activeModal === 'command-palette') &&
           claim('app.commandPalette', () => {
             if (store.activeModal === 'command-palette') {
@@ -183,7 +182,8 @@ export function createAppCommandHandlers(
       () => {
         const store = useAppStore.getState()
         if (
-          !SHOW_SESSION_SEARCH || creationLayoutActive ||
+          !SHOW_SESSION_SEARCH ||
+          creationLayoutActive ||
           (store.activeModal !== 'none' && store.activeModal !== 'command-palette')
         ) {
           return false

@@ -2,10 +2,10 @@ import type { TerminalThemeMap } from './types'
 
 export const DEFAULT_TERMINAL_THEMES: TerminalThemeMap = {
   'Orca Black': {
-    background: '#080808',
-    foreground: '#d4d4d4',
+    background: '#141417',
+    foreground: '#e2e2e4',
     cursor: '#e6e6e6',
-    cursorAccent: '#080808',
+    cursorAccent: '#141417',
     selectionBackground: '#2e3436',
     selectionForeground: '#d4d4d4',
     black: '#1f1f1f',
@@ -16,7 +16,7 @@ export const DEFAULT_TERMINAL_THEMES: TerminalThemeMap = {
     magenta: '#ba9bc7',
     cyan: '#93bac4',
     white: '#d4d4d4',
-    brightBlack: '#6b6b6b',
+    brightBlack: '#85858a',
     brightRed: '#df9393',
     brightGreen: '#9fbf9f',
     brightYellow: '#e7bc92',

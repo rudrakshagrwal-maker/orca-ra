@@ -5,6 +5,7 @@ import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { useDroppable } from '@dnd-kit/core'
 import { useAppStore } from '../../store/index'
 import TabBar from '../tab-bar/TabBar'
+import { TabGroupPaneActionsMenu } from './TabGroupPaneActionsMenu'
 
 import { useTabGroupWorkspaceModel } from './useTabGroupWorkspaceModel'
 import { closeTerminalTab } from '../terminal/terminal-tab-actions'
@@ -305,6 +306,11 @@ export default function TabGroupPanel({
               />
             ) : null}
             <div className="min-w-0 flex-1 h-full">{tabBar}</div>
+            {hasSplitGroups ? (
+              <div className="ra-group-actions">
+                <TabGroupPaneActionsMenu isFocused={isFocused} onCloseGroup={commands.closeGroup} />
+              </div>
+            ) : null}
           </div>
         </div>
       )}
@@ -312,7 +318,7 @@ export default function TabGroupPanel({
       {browser ? (
         <div className="ra-pane-header ra-browser-header">
           <RaAgentTile agent="browser" />
-          <span className="ra-pane-program">browser</span>
+          <span className="ra-pane-program">Browser</span>
           <span className="ra-pane-spacer" />
           <div className="ra-pane-actions">
             <button

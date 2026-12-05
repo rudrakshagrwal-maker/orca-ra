@@ -1,4 +1,4 @@
-import type { RefObject } from 'react'
+import type { CSSProperties, RefObject } from 'react'
 import { useMemo } from 'react'
 import { ArrowLeft, Search, Server } from 'lucide-react'
 import type { RepoIcon } from '../../../../../shared/repo-icon'
@@ -17,6 +17,7 @@ import { Button } from '../../ui/button'
 import { Input } from '../../ui/input'
 import { useTranslate } from '@/i18n/use-translate'
 import { resolveLeftSidebarStyleVariables } from '@/app-shell/appearance/left-sidebar-appearance'
+import { hasMacTrafficLights } from '@/app-shell/app-window-chrome'
 import { useAppStore } from '@/store/index'
 
 type NavSection = {
@@ -123,6 +124,7 @@ export function SettingsSidebar({
         ? 'bg-worktree-sidebar-accent font-medium text-worktree-sidebar-accent-foreground ring-1 ring-worktree-sidebar-ring/25'
         : 'text-worktree-sidebar-foreground/60 hover:bg-worktree-sidebar-accent/60 hover:text-worktree-sidebar-foreground'
     )
+  const isFullScreen = useAppStore((state) => state.isFullScreen)
   const installStatusLabel = (status: VisibleInstallStatus): string => {
     switch (status) {
       case 'update-available':
@@ -142,12 +144,19 @@ export function SettingsSidebar({
       className="flex w-[280px] shrink-0 flex-col border-r border-worktree-sidebar-border bg-worktree-sidebar"
       style={leftSidebarStyle}
     >
-      <div className="border-b border-worktree-sidebar-border px-3 py-3">
+      <div
+        className="flex h-11 shrink-0 items-center border-b border-worktree-sidebar-border px-3"
+        style={{ WebkitAppRegion: 'drag' } as CSSProperties}
+      >
+        {hasMacTrafficLights && !isFullScreen ? (
+          <div className="titlebar-traffic-light-pad" />
+        ) : null}
         <Button
           variant="ghost"
           size="sm"
           onClick={onBack}
-          className="w-full justify-start gap-2 text-[13px] text-muted-foreground"
+          style={{ WebkitAppRegion: 'no-drag' } as CSSProperties}
+          className="justify-start gap-2 text-[13px] text-muted-foreground"
         >
           <ArrowLeft className="size-4" />
           {t('auto.components.settings.SettingsSidebar.60f8a673a7', 'Back to app')}
@@ -164,34 +173,33 @@ export function SettingsSidebar({
                 {group.title}
               </p>
               <div className="space-y-1">
-                {group.sections
-                  .map((section) => {
-                    const Icon = section.icon
-                    const isActive = activeSectionId === section.id
+                {group.sections.map((section) => {
+                  const Icon = section.icon
+                  const isActive = activeSectionId === section.id
 
-                    return (
-                      <button
-                        key={section.id}
-                        aria-current={isActive ? 'page' : undefined}
-                        data-current={isActive ? 'true' : undefined}
-                        onClick={() => onSelectSection(section.id)}
-                        className={navItemClassName(isActive)}
-                      >
-                        <Icon className="size-4 shrink-0" />
-                        <span className="truncate">{section.title}</span>
-                        {/* RA: no skill-out-of-date notices in the Settings navigation. */}
-                        {isVisibleInstallStatus(section.installStatus) ? (
-                          <span className={installStatusClassName}>
-                            {installStatusLabel(section.installStatus)}
-                          </span>
-                        ) : section.badge ? (
-                          <span className="ml-auto rounded-full bg-muted px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wider text-muted-foreground">
-                            {section.badge}
-                          </span>
-                        ) : null}
-                      </button>
-                    )
-                  })}
+                  return (
+                    <button
+                      key={section.id}
+                      aria-current={isActive ? 'page' : undefined}
+                      data-current={isActive ? 'true' : undefined}
+                      onClick={() => onSelectSection(section.id)}
+                      className={navItemClassName(isActive)}
+                    >
+                      <Icon className="size-4 shrink-0" />
+                      <span className="truncate">{section.title}</span>
+                      {/* RA: no skill-out-of-date notices in the Settings navigation. */}
+                      {isVisibleInstallStatus(section.installStatus) ? (
+                        <span className={installStatusClassName}>
+                          {installStatusLabel(section.installStatus)}
+                        </span>
+                      ) : section.badge ? (
+                        <span className="ml-auto rounded-full bg-muted px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wider text-muted-foreground">
+                          {section.badge}
+                        </span>
+                      ) : null}
+                    </button>
+                  )
+                })}
               </div>
             </div>
           ))}

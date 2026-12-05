@@ -14,9 +14,11 @@ import { RaNewAgentBar } from './ra-new-agent/RaNewAgentBar'
 // Keep hidden browser guests compositing while an agent drives them; display:none stops guest attach and screencasts.
 export function TerminalWorkbenchContainer({
   isVisible,
+  canOpenTools,
   children
 }: {
   isVisible: boolean
+  canOpenTools: boolean
   children: React.ReactNode
 }): React.JSX.Element {
   const retainBrowserGuestPaint = useAnyBrowserGuestNeedsPaint(!isVisible)
@@ -29,8 +31,8 @@ export function TerminalWorkbenchContainer({
     }
     let mounted = true
     void Promise.all([
-      document.fonts.load('400 14px "JetBrains Mono"'),
-      document.fonts.load('700 14px "JetBrains Mono"')
+      document.fonts.load('400 13px "JetBrains Mono"'),
+      document.fonts.load('700 13px "JetBrains Mono"')
     ])
       .then(() => {
         if (!mounted) {
@@ -48,7 +50,7 @@ export function TerminalWorkbenchContainer({
   useEffect(() => {
     const canOpen = (): boolean => {
       const state = useAppStore.getState()
-      return isVisible && state.activeView === 'terminal' && state.activeModal === 'none'
+      return canOpenTools && state.activeView === 'terminal' && state.activeModal === 'none'
     }
     const openBoard = (): void => {
       if (canOpen()) {
@@ -94,33 +96,35 @@ export function TerminalWorkbenchContainer({
       removeAppKeyListener('keydown', onKey)
       stop()
     }
-  }, [boardOpen, isVisible, launch])
+  }, [boardOpen, canOpenTools, launch])
 
   return (
-    <div
-      className={
-        isVisible
-          ? 'ra-main relative flex flex-1 min-w-0 min-h-0'
-          : retainBrowserGuestPaint
-            ? 'ra-main absolute inset-0 flex opacity-0 pointer-events-none'
-            : 'hidden flex-1 min-w-0 min-h-0'
-      }
-      // Keep hidden paintable panes outside keyboard/accessibility navigation.
-      inert={!isVisible}
-      aria-hidden={!isVisible}
-      data-terminal-workbench-container=""
-    >
+    <>
       <div
-        className="relative flex min-h-0 min-w-0 flex-1"
-        inert={boardOpen}
-        aria-hidden={boardOpen}
+        className={
+          isVisible
+            ? 'ra-main relative flex flex-1 min-w-0 min-h-0'
+            : retainBrowserGuestPaint
+              ? 'ra-main absolute inset-0 flex opacity-0 pointer-events-none'
+              : 'hidden flex-1 min-w-0 min-h-0'
+        }
+        // Keep hidden paintable panes outside keyboard/accessibility navigation.
+        inert={!isVisible}
+        aria-hidden={!isVisible}
+        data-terminal-workbench-container=""
       >
-        {children}
+        <div
+          className="relative flex min-h-0 min-w-0 flex-1"
+          inert={boardOpen}
+          aria-hidden={boardOpen}
+        >
+          {children}
+        </div>
       </div>
-      {boardOpen && isVisible ? (
+      {boardOpen && canOpenTools ? (
         <RaAgentsBoard onClose={() => window.dispatchEvent(new Event('ra:close-all-agents'))} />
       ) : null}
-      {launch && isVisible ? (
+      {launch && canOpenTools ? (
         <RaNewAgentBar
           targetGroupId={launch.groupId}
           onClose={(launched) => {
@@ -131,6 +135,6 @@ export function TerminalWorkbenchContainer({
           }}
         />
       ) : null}
-    </div>
+    </>
   )
 }

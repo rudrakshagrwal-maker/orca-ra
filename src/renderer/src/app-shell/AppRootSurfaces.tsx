@@ -1,4 +1,3 @@
-import { SHOW_SESSION_SEARCH } from '@/app-shell/fork-surface-visibility'
 import { useTranslation } from 'react-i18next'
 import { ModalBoundary, OverlayBoundary } from './app-root-surface-boundaries'
 import { memo, Suspense } from 'react'
@@ -110,7 +109,7 @@ export const AppRootSurfaces = memo(function AppRootSurfaces(): React.JSX.Elemen
       {/* Keep lazy root surfaces under the shared Radix Tooltip provider. */}
       <Suspense fallback={null} />
       <Suspense fallback={null}>
-        {SHOW_SESSION_SEARCH && activeModal === 'command-palette' ? (
+        {activeModal === 'command-palette' ? (
           <ModalBoundary boundaryId="modal.command-palette" resetKey>
             <CommandPalette />
           </ModalBoundary>

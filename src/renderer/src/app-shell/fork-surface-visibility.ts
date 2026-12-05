@@ -7,4 +7,4 @@ export const SHOW_SIDEBAR_FILES = false
 export const SHOW_KEEP_AWAKE = true
 export const SHOW_ORCHESTRATION_WALKTHROUGH = false
 export const SHOW_HELP_LINKS = false
-export const SHOW_APP_THEME_SETTINGS = false
+export const SHOW_APP_THEME_SETTINGS = true

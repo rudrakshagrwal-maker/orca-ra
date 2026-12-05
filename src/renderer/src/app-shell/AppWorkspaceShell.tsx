@@ -1,4 +1,4 @@
-import { Suspense } from 'react'
+import { Suspense, useState } from 'react'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { useTranslate } from '@/i18n/use-translate'
 
@@ -20,8 +20,13 @@ const Settings = lazy(() => import('../components/settings/Settings'))
 
 const Terminal = lazy(() => import('../components/Terminal'))
 
-
-function WorktreeSidebar({ layout }: { layout: AppChromeLayout }): React.JSX.Element {
+function WorktreeSidebar({
+  layout,
+  actionsTarget
+}: {
+  layout: AppChromeLayout
+  actionsTarget: HTMLDivElement | null
+}): React.JSX.Element {
   const t = useTranslate()
   return (
     <RecoverableRenderErrorBoundary
@@ -41,7 +46,7 @@ function WorktreeSidebar({ layout }: { layout: AppChromeLayout }): React.JSX.Ele
             )
       }
     >
-      <Sidebar />
+      <Sidebar actionsTarget={actionsTarget} />
     </RecoverableRenderErrorBoundary>
   )
 }
@@ -64,7 +69,10 @@ function ActivePage({ layout }: { layout: AppChromeLayout }): React.JSX.Element 
 export function AppWorkspaceShell(props: { layout: AppChromeLayout }): React.JSX.Element {
   const t = useTranslate()
   const { layout } = props
-  const titlebarLeftControls = <TitlebarLeftControls layout={layout} />
+  const [sidebarActionsTarget, setSidebarActionsTarget] = useState<HTMLDivElement | null>(null)
+  const titlebarLeftControls = (
+    <TitlebarLeftControls layout={layout} sidebarActionsRef={setSidebarActionsTarget} />
+  )
   const titlebarMainStrip = <TitlebarMainStrip layout={layout} />
   // `orca plugin shot` captures the right sidebar, which the parked launcher floats over.
 
@@ -81,19 +89,17 @@ export function AppWorkspaceShell(props: { layout: AppChromeLayout }): React.JSX
       )}
     >
       {/* RA: Keep titlebar chrome outside the inset panel row. */}
-      <div className="workspace-shell flex flex-row flex-1 min-w-0 max-w-full min-h-0 overflow-hidden">
+      <div
+        className="workspace-shell flex flex-row flex-1 min-w-0 max-w-full min-h-0 overflow-hidden"
+        data-settings-open={layout.activeView === 'settings' || undefined}
+      >
         {/* Keep the non-workspace titlebar from spanning the right sidebar. */}
         <div className="flex flex-col flex-1 min-w-0 min-h-0">
           {/* Workspace tab groups reach the top; other pages retain the titlebar. */}
-          {!layout.leftTitlebarChromeLayout.shouldMount ? (
+          {!layout.leftTitlebarChromeLayout.shouldMount && layout.activeView !== 'settings' ? (
             <div className="titlebar">
-              {/* RA 2 Dec: Settings has its own Back and close; keep only the window drag strip so nothing floats outside the panels. */}
-              {layout.activeView === 'settings' ? null : (
-                <>
-                  <div className="flex items-center shrink-0 mr-2">{titlebarLeftControls}</div>
-                  {titlebarMainStrip}
-                </>
-              )}
+              <div className="flex items-center shrink-0 mr-2">{titlebarLeftControls}</div>
+              {titlebarMainStrip}
             </div>
           ) : null}
           <div className="workspace-panels flex flex-row flex-1 min-w-0 min-h-0 overflow-hidden">
@@ -122,7 +128,7 @@ export function AppWorkspaceShell(props: { layout: AppChromeLayout }): React.JSX
                   </div>
                   {/* Keep a shrinkable flex viewport below the fixed header so the sidebar can scroll. */}
                   <div className="flex min-h-0 flex-1">
-                    <WorktreeSidebar layout={layout} />
+                    <WorktreeSidebar layout={layout} actionsTarget={sidebarActionsTarget} />
                   </div>
                 </div>
               ) : (
@@ -130,7 +136,7 @@ export function AppWorkspaceShell(props: { layout: AppChromeLayout }): React.JSX
                   className="workspace-sidebar-column flex min-h-0 shrink-0"
                   data-open={layout.sidebarOpen}
                 >
-                  <WorktreeSidebar layout={layout} />
+                  <WorktreeSidebar layout={layout} actionsTarget={sidebarActionsTarget} />
                 </div>
               )
             ) : null}
@@ -148,22 +154,32 @@ export function AppWorkspaceShell(props: { layout: AppChromeLayout }): React.JSX
                 {/* Match the open sidebar header’s alignment to prevent toggle jitter. */}
 
                 <div className="flex flex-1 min-w-0 min-h-0 flex-col">
-                  {layout.shouldMountTerminalWorkbench ? (
-                    <TerminalWorkbenchContainer isVisible={layout.terminalWorkbenchVisible}>
-                      <Suspense fallback={null}>
-                        <RecoverableRenderErrorBoundary
-                          boundaryId="terminal.workbench"
-                          surface="terminal-workbench"
-                          resetKey="terminal"
-                          title={t('auto.App.5a9519aef0', 'The workspace workbench hit an error.')}
-                          description={t(
-                            'auto.App.98d4ea2823',
-                            'Terminal, browser, or editor rendering failed in this workspace. Retry to remount it.'
-                          )}
-                        >
-                          <Terminal />
-                        </RecoverableRenderErrorBoundary>
-                      </Suspense>
+                  {layout.shouldMountTerminalWorkbench || layout.activeView === 'terminal' ? (
+                    <TerminalWorkbenchContainer
+                      isVisible={layout.terminalWorkbenchVisible}
+                      canOpenTools={
+                        layout.activeView === 'terminal' && !layout.creationLayoutActive
+                      }
+                    >
+                      {layout.shouldMountTerminalWorkbench ? (
+                        <Suspense fallback={null}>
+                          <RecoverableRenderErrorBoundary
+                            boundaryId="terminal.workbench"
+                            surface="terminal-workbench"
+                            resetKey="terminal"
+                            title={t(
+                              'auto.App.5a9519aef0',
+                              'The workspace workbench hit an error.'
+                            )}
+                            description={t(
+                              'auto.App.98d4ea2823',
+                              'Terminal, browser, or editor rendering failed in this workspace. Retry to remount it.'
+                            )}
+                          >
+                            <Terminal />
+                          </RecoverableRenderErrorBoundary>
+                        </Suspense>
+                      ) : null}
                     </TerminalWorkbenchContainer>
                   ) : null}
                   <Suspense fallback={null}>

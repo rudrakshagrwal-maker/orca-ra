@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '../../ui/button'
@@ -20,7 +20,10 @@ export function SettingsHeader({
 }: SettingsHeaderProps): React.JSX.Element {
   const t = useTranslate()
   return (
-    <header className="flex h-12 shrink-0 items-center gap-3 border-b border-border px-5 text-sm">
+    <header
+      className="settings-window-header flex h-11 shrink-0 items-center gap-3 border-b border-border px-5 text-sm"
+      style={{ WebkitAppRegion: 'drag' } as CSSProperties}
+    >
       <nav
         aria-label={t('settings.breadcrumb.label', 'Settings breadcrumb')}
         className="flex min-w-0 items-center gap-2"
@@ -36,6 +39,7 @@ export function SettingsHeader({
             <button
               type="button"
               onClick={onGeneral}
+              style={{ WebkitAppRegion: 'no-drag' } as CSSProperties}
               className="rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {title}
@@ -53,11 +57,14 @@ export function SettingsHeader({
           </span>
         )}
       </nav>
-      <div className="ml-auto min-w-0">{hostPicker}</div>
+      <div className="ml-auto min-w-0" style={{ WebkitAppRegion: 'no-drag' } as CSSProperties}>
+        {hostPicker}
+      </div>
       <Button
         variant="ghost"
         size="icon-sm"
         onClick={onClose}
+        style={{ WebkitAppRegion: 'no-drag' } as CSSProperties}
         aria-label={t('settings.breadcrumb.close', 'Close settings')}
       >
         <X className="size-4" />

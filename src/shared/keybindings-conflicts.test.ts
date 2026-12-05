@@ -21,9 +21,7 @@ describe('keybindings', () => {
         terminalFirst
       )
     ).toBe(false)
-    expect(
-      keybindingMatchesAction('worktree.palette', ctrlShiftJ, 'win32', overrides)
-    ).toBe(false)
+    expect(keybindingMatchesAction('worktree.palette', ctrlShiftJ, 'win32', overrides)).toBe(false)
     expect(
       findKeybindingConflicts('win32', overrides, { includeMainProcessInterception: true })
     ).toEqual([])
@@ -33,12 +31,19 @@ describe('keybindings', () => {
     expect(
       keybindingMatchesAction('app.newAgentBar', { key: 'k', control: true, shift: true }, 'win32')
     ).toBe(true)
+    expect(keybindingMatchesAction('app.newAgentBar', { key: 'k', control: true }, 'win32')).toBe(
+      false
+    )
     expect(
-      keybindingMatchesAction('app.newAgentBar', { key: 'k', control: true }, 'win32')
-    ).toBe(false)
+      keybindingMatchesAction(
+        'app.openAgentsBoard',
+        { key: '@', code: 'Digit2', control: true, shift: true },
+        'win32'
+      )
+    ).toBe(true)
     expect(
       keybindingMatchesAction('app.openAgentsBoard', { key: '2', control: true }, 'win32')
-    ).toBe(true)
+    ).toBe(false)
   })
 
   it('uses overrides as the complete effective binding list for an action', () => {
@@ -66,7 +71,6 @@ describe('keybindings', () => {
       )
     ).toBe(false)
   })
-
 
   it('reports quick-command menu conflicts with global shortcuts and digit ranges', () => {
     expect(

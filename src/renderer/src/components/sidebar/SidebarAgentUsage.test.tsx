@@ -25,5 +25,7 @@ it('shows Codex’s reported weekly percentage when it has no session quota', ()
       })}
     />
   )
-  expect(markup).toContain('Codex<b>0.8%</b>')
+  const codex = markup.match(/aria-label="codex usage">([\s\S]*?)<\/section>/)?.[1]
+  expect(codex).toContain('0.8%')
+  expect(codex).not.toContain('5h')
 })

@@ -2,16 +2,11 @@ import { DEFAULT_TERMINAL_FONT_WEIGHT } from './terminal-fonts'
 
 // Settings displays this family; buildFontFamily adds the cross-platform fallback chain.
 export function defaultTerminalFontFamily(): string {
-  const platform = typeof process !== 'undefined' ? process.platform : ''
-  if (platform === 'win32') {
-    // RA: match VS Code's Windows terminal default.
-    return 'Consolas'
-  }
-  if (platform === 'linux') {
-    return 'DejaVu Sans Mono'
-  }
-  return 'SF Mono' // macOS default
+  return 'JetBrains Mono'
 }
+
+export const DEFAULT_TERMINAL_FONT_SIZE = 13
+export const DEFAULT_TERMINAL_LINE_HEIGHT = 1.2
 
 // Cascadia Mono has no Medium face, so Windows draws 500 as SemiBold; 400 is its real Regular.
 export const WINDOWS_TERMINAL_FONT_WEIGHT = 400

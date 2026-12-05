@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react'
+import React, { useEffect, useMemo } from 'react'
 import { useAppStore } from '@/store/index'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useSidebarResize } from '@/hooks/useSidebarResize'
@@ -19,6 +19,7 @@ import { cn } from '@/lib/class-names'
 import { FolderPlus, Loader2 } from 'lucide-react'
 import { useSidebarProjectDrop } from './project-admission/drop/useSidebarProjectDrop'
 
+import { resolveLeftSidebarStyleVariables } from '@/app-shell/appearance/left-sidebar-appearance'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import { LocalGitToolchainScanBanner } from './LocalGitToolchainScanBanner'
 import { SeveredTerminalDaemonBanner } from './SeveredTerminalDaemonBanner'
@@ -44,7 +45,7 @@ const ForgetSshWorkspaceDialog = lazyWithRetry(
 
 const MIN_WIDTH = 220
 const MAX_WIDTH = 500
-const SIDEBAR_WIDTH_OFFSET = 16
+const SIDEBAR_WIDTH_OFFSET = 0
 // Why: start on the divider pixel so pointing at the visible seam resizes instead of scrolling the list.
 export const WORKTREE_SIDEBAR_RESIZE_HANDLE_CLASS_NAME =
   'peer absolute -right-[9px] top-0 z-20 h-full w-[9px] cursor-col-resize'
@@ -53,11 +54,13 @@ export const WORKTREE_SIDEBAR_RESIZE_HANDLE_CLASS_NAME =
 export const WORKTREE_SIDEBAR_RESIZE_HANDLE_LINE_CLASS_NAME =
   'pointer-events-none absolute -right-px top-0 z-20 h-full w-px bg-transparent transition-colors peer-hover:bg-ring/50 peer-active:bg-ring'
 
-function Sidebar(): React.JSX.Element {
+function Sidebar({ actionsTarget }: { actionsTarget?: HTMLDivElement | null }): React.JSX.Element {
   const sidebarOpen = useAppStore((s) => s.sidebarOpen)
   const sidebarWidth = useAppStore((s) => s.sidebarWidth)
   const setSidebarWidth = useAppStore((s) => s.setSidebarWidth)
   const repos = useAppStore((s) => s.repos)
+  const settings = useAppStore((s) => s.settings)
+  const appearance = useMemo(() => resolveLeftSidebarStyleVariables(settings), [settings])
   const startupWorktreeRefreshCompleted = useAppStore((s) => s.startupWorktreeRefreshCompleted)
 
   const fetchAllWorktrees = useAppStore((s) => s.fetchAllWorktrees)
@@ -148,13 +151,14 @@ function Sidebar(): React.JSX.Element {
         <aside
           ref={sidebarRef}
           className="ra-sidebar relative min-h-0 flex-shrink-0 flex flex-col overflow-hidden"
+          style={appearance}
           data-open={sidebarOpen}
           inert={!sidebarOpen || undefined}
           data-resizing={isResizing || undefined}
           {...dropHandlers}
         >
           <SidebarViews>
-            <SidebarAgentSection>
+            <SidebarAgentSection actionsTarget={actionsTarget}>
               <SeveredTerminalDaemonBanner />
               <StalledTerminalDaemonBanner />
               <LocalGitToolchainScanBanner />

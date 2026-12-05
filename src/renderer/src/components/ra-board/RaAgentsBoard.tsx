@@ -284,7 +284,7 @@ export function RaAgentsBoard({ onClose }: { onClose: () => void }): React.JSX.E
                           onClick={() => open(agent)}
                         >
                           <span className="ra-board-card-head">
-                            <RaAgentTile agent={row.agentType} />
+                            <RaAgentTile agent={row.agentType} size={16} />
                             <span className="ra-board-agent-title">{title}</span>
                             <RaAgentGlyph
                               state={status}
@@ -315,7 +315,7 @@ export function RaAgentsBoard({ onClose }: { onClose: () => void }): React.JSX.E
                                 key={child.row.paneKey}
                                 onClick={() => open(child)}
                               >
-                                <RaAgentTile agent={child.row.agentType} />
+                                <RaAgentTile agent={child.row.agentType} size={13} />
                                 <span className="ra-board-agent-title">{child.title}</span>
                                 <RaAgentGlyph
                                   state={child.status}
