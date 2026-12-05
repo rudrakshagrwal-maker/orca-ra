@@ -107,7 +107,7 @@ export default function SidebarToolbar({
         type="button"
         className="ra-machine-button"
         aria-label="Machines"
-        title={memoryLabel ? `Machines ? ${memoryLabel} free on this laptop` : 'Machines'}
+        title="Machines"
         onClick={() => {
           const state = useAppStore.getState()
           state.openSettingsTarget({ pane: 'servers', repoId: null })

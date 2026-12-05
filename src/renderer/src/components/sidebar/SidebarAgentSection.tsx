@@ -9,15 +9,13 @@ import {
   useState,
   type ReactNode
 } from 'react'
-import { Search } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { closeTerminalTab } from '../terminal/terminal-tab-actions'
 import { getVisibleSidebarHostIdSet } from '../../../../shared/sidebar-list/host-filtering'
-import {
-  SCROLL_TO_CURRENT_WORKSPACE_REVEAL_REQUEST_EVENT
-} from '@/lib/workspace/navigation/scroll-to-current-workspace-status'
+import { SCROLL_TO_CURRENT_WORKSPACE_REVEAL_REQUEST_EVENT } from '@/lib/workspace/navigation/scroll-to-current-workspace-status'
 import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
+import { useNow } from '@/hooks/use-now'
 import { useAppStore } from '@/store'
 import { useWorktreeMap } from '@/store/slices/worktrees/listing/use-worktree-catalog'
 import { INLINE_ACTION_CLASS_NAMES } from '@/components/ui/sonner'
@@ -25,11 +23,8 @@ import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-
 import { activateTabAndFocusPane } from '@/lib/workspace/tabs/activate-tab-and-focus-pane'
 import { pickerExecutionHosts } from '../../../../shared/execution-host/managed-orcad-execution-host'
 import { useSidebarAgentRows } from './use-sidebar-agent-rows'
-import {
-  showSidebarProjects,
-  useSidebarBoardOpen
-} from './use-sidebar-agent-shortcuts'
-import { buildSidebarAgentTree } from './sidebar-agent-tree'
+import { showSidebarProjects, useSidebarBoardOpen } from './use-sidebar-agent-shortcuts'
+import { buildSidebarAgentTree, projectSidebarAgentTree } from './sidebar-agent-tree'
 import {
   buildSidebarAgentList,
   buildSidebarProjects,
@@ -41,7 +36,9 @@ import { useSidebarHostScopeOptions } from './worktree-list/controls/use-sidebar
 import { SidebarAgentTreeRow } from './SidebarAgentTreeRow'
 import SidebarToolbar from './SidebarToolbar'
 import { SidebarAgentToolbar } from './SidebarAgentToolbar'
-import { SidebarAgentGroups, SIDEBAR_AGENT_GROUPS as GROUPS } from './SidebarAgentGroups'
+import { SidebarAgentGroups, type SIDEBAR_AGENT_GROUPS as GROUPS } from './SidebarAgentGroups'
+import { SidebarStatusGroups, sidebarStatusCard } from './SidebarStatusGroups'
+import { SidebarAgentSearch } from './SidebarAgentSearch'
 import type { AddRemoteHostMode } from './host-admission/ssh/AddRemoteHostDialog'
 import { activateWorktreeAgentPane } from './workspace-card/activity/use-worktree-agent-activation'
 import { activateRetainedAgentRow } from './workspace-card/activity/activate-retained-agent-row'
@@ -96,6 +93,9 @@ const SidebarAgentList = memo(function SidebarAgentList({
   const collapsed = useAppStore((s) => s.collapsedGroups)
   const toggleCollapsed = useAppStore((s) => s.toggleCollapsedGroup)
   const [group, setGroup] = useState<(typeof GROUPS)[number]>('Machine')
+  const [statusOpen, setStatusOpen] = useState(false)
+  const sidebarOpen = useAppStore((s) => s.sidebarOpen)
+  const now = useNow(30_000, sidebarOpen && statusOpen)
   const [query, setQuery] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
   const searchInput = useRef<HTMLInputElement>(null)
@@ -162,15 +162,14 @@ const SidebarAgentList = memo(function SidebarAgentList({
     (project) =>
       !occupiedProjects.has(project.id) && (!search || project.label.toLowerCase().includes(search))
   )
+  const matchesQuery = (row: SidebarRow): boolean =>
+    !search ||
+    row.title.toLowerCase().includes(search) ||
+    row.project.toLowerCase().includes(search) ||
+    !!row.path?.toLowerCase().includes(search) ||
+    !!sidebarQuestion(row)?.toLowerCase().includes(search)
   const matches = available.filter(
-    (row) =>
-      includesHost(row.hostId) &&
-      !excludedProjects.has(row.companyId) &&
-      (!search ||
-        row.title.toLowerCase().includes(search) ||
-        row.project.toLowerCase().includes(search) ||
-        row.path?.toLowerCase().includes(search) ||
-        sidebarQuestion(row)?.toLowerCase().includes(search))
+    (row) => includesHost(row.hostId) && !excludedProjects.has(row.companyId) && matchesQuery(row)
   )
   if (projectState.sortBy === 'name') {
     matches.sort((a, b) => a.title.localeCompare(b.title))
@@ -245,6 +244,8 @@ const SidebarAgentList = memo(function SidebarAgentList({
       return
     }
     showSidebarProjects()
+    state.setSidebarOpen(true)
+    setStatusOpen(false)
     setQuery('')
     setGroup('Machine')
     const target = allProjects.find(({ id }) => id === project)
@@ -281,45 +282,9 @@ const SidebarAgentList = memo(function SidebarAgentList({
     }
   }, [searchOpen])
 
-  const renderRows = (items: SidebarRow[]) => {
-    const included = new Set<string>()
-    for (const item of items) {
-      for (let id: string | undefined = item.id; id && !included.has(id); id = parents.get(id)) {
-        included.add(id)
-      }
-    }
+  const renderRows = (items: SidebarRow[], cards = false) => {
+    const { roots, workersByParent } = projectSidebarAgentTree(items, byId, parents)
     const matchesHere = new Set(items.map((row) => row.id))
-    const workersByParent = new Map<string, SidebarRow[]>()
-    const roots: SidebarRow[] = []
-    for (const id of included) {
-      const row = byId.get(id)
-      if (!row) {
-        continue
-      }
-      const seen = new Set<string>([id])
-      let parent = parents.get(id)
-      while (parent && !byId.has(parent) && !seen.has(parent)) {
-        seen.add(parent)
-        parent = parents.get(parent)
-      }
-      // A cycle back to this row (or through hidden rows) makes it a root instead of vanishing.
-      for (let up = parent, steps = 0; up && steps < 64; up = parents.get(up), steps++) {
-        if (up === id) {
-          parent = undefined
-          break
-        }
-      }
-      if (parent && seen.has(parent)) {
-        parent = undefined
-      }
-      if (!parent) {
-        roots.push(row)
-      } else {
-        const workers = workersByParent.get(parent) ?? []
-        workers.push(row)
-        workersByParent.set(parent, workers)
-      }
-    }
     const renderRow = (row: SidebarRow): ReactNode => {
       const workers = workersByParent.get(row.id) ?? []
       const foldKey = `ra:sidebar-agent:${row.id}`
@@ -337,6 +302,7 @@ const SidebarAgentList = memo(function SidebarAgentList({
             }
             workspaceName={row.project}
             path={row.path}
+            statusCard={cards ? sidebarStatusCard(row, now) : undefined}
             activationDisabled={row.closed}
             asleep={row.state === 'Asleep' && !row.closed}
             question={sidebarQuestion(row)}
@@ -362,55 +328,75 @@ const SidebarAgentList = memo(function SidebarAgentList({
         </li>
       )
     }
-    return <ul>{roots.map(renderRow)}</ul>
+    return cards ? (
+      <SidebarStatusGroups
+        roots={roots}
+        workersByParent={workersByParent}
+        renderRow={renderRow}
+        searching={!!search}
+      />
+    ) : (
+      <ul>{roots.map(renderRow)}</ul>
+    )
   }
 
-  const toolbar = <SidebarAgentToolbar
-    allOpen={allOpen}
-    attentionCount={needsYou.length}
-    group={group}
-    onGroupChange={setGroup}
-    onOldestRequest={() => activate(needsYou[0])}
-    onSearch={() => setSearchOpen(true)}
-    onFocusSearch={() => searchInput.current?.focus()}
-  />
+  const toolbar = (
+    <SidebarAgentToolbar
+      statusOpen={statusOpen && sidebarOpen}
+      attentionCount={needsYou.length}
+      group={group}
+      onGroupChange={(next) => {
+        useAppStore.getState().setSidebarOpen(true)
+        setStatusOpen(false)
+        setGroup(next)
+      }}
+      onToggleStatus={() => {
+        showSidebarProjects()
+        useAppStore.getState().setSidebarOpen(true)
+        setStatusOpen(!sidebarOpen || !statusOpen)
+      }}
+      onOldestRequest={() => activate(needsYou[0])}
+      onSearch={() => {
+        useAppStore.getState().setSidebarOpen(true)
+        setSearchOpen(true)
+      }}
+      onFocusSearch={() => searchInput.current?.focus()}
+    />
+  )
 
   return (
     <>
       {actionsTarget ? createPortal(toolbar, actionsTarget) : toolbar}
       {searchOpen ? (
-        <label className="ra-side-search">
-          <Search size={13} aria-hidden="true" />
-          <input
-            ref={searchInput}
-            type="search"
-            autoComplete="off"
-            aria-label="Search agents"
-            placeholder="Search agents"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') {
-                event.stopPropagation()
-                setQuery('')
-                setSearchOpen(false)
-              }
-            }}
-          />
-        </label>
+        <SidebarAgentSearch
+          inputRef={searchInput}
+          query={query}
+          onChange={setQuery}
+          onClose={() => {
+            setQuery('')
+            setSearchOpen(false)
+          }}
+        />
       ) : null}
       <div ref={listNode} className="ra-side-list worktree-sidebar-scrollbar">
         {children}
-        <SidebarAgentGroups
-          group={group}
-          search={search}
-          matches={matches}
-          projects={projects}
-          idleProjects={idleProjects}
-          hosts={hosts}
-          renderRows={renderRows}
-          onHostDialogChange={setHostDialog}
-        />
+        {statusOpen ? (
+          renderRows(
+            available.filter((row) => (row.agent || row.agentType) && matchesQuery(row)),
+            true
+          )
+        ) : (
+          <SidebarAgentGroups
+            group={group}
+            search={search}
+            matches={matches}
+            projects={projects}
+            idleProjects={idleProjects}
+            hosts={hosts}
+            renderRows={renderRows}
+            onHostDialogChange={setHostDialog}
+          />
+        )}
       </div>
       <SidebarToolbar hosts={hosts} hostDialog={hostDialog} onHostDialogChange={setHostDialog} />
     </>

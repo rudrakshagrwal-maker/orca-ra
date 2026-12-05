@@ -7,9 +7,54 @@ import {
 import type { DashboardAgentRow } from '@/components/dashboard/useDashboardData'
 import type { AgentStatusOrchestrationContext } from '../../../../shared/agent-status/contracts/agent-status-types'
 import { buildCollapsedChildAgentSignalStates } from './workspace-card/activity/worktree-card-idle-child-agents'
-import { getAgentDotState, SUMMARY_STATE_ORDER } from './workspace-card/activity/worktree-card-agent-summary'
+import {
+  getAgentDotState,
+  SUMMARY_STATE_ORDER
+} from './workspace-card/activity/worktree-card-agent-summary'
 import type { TerminalTab } from '../../../../shared/workspace-layout/terminal-tab-types'
 import { parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
+import type { SidebarRow } from './sidebar-agent-list'
+
+export function projectSidebarAgentTree(
+  items: SidebarRow[],
+  byId: ReadonlyMap<string, SidebarRow>,
+  parents: ReadonlyMap<string, string>
+) {
+  const included = new Set<string>()
+  for (const item of items) {
+    for (let id: string | undefined = item.id; id && !included.has(id); id = parents.get(id)) {
+      included.add(id)
+    }
+  }
+  const workersByParent = new Map<string, SidebarRow[]>()
+  const roots: SidebarRow[] = []
+  for (const id of included) {
+    const row = byId.get(id)
+    if (!row) {
+      continue
+    }
+    const seen = new Set([id])
+    let parent: string | undefined
+    for (let up = parents.get(id); up; up = parents.get(up)) {
+      if (seen.has(up)) {
+        parent = undefined
+        break
+      }
+      seen.add(up)
+      if (!parent && byId.has(up)) {
+        parent = up
+      }
+    }
+    if (!parent) {
+      roots.push(row)
+    } else {
+      const workers = workersByParent.get(parent) ?? []
+      workers.push(row)
+      workersByParent.set(parent, workers)
+    }
+  }
+  return { roots, workersByParent }
+}
 
 // RA: start order is independent of status, turn timestamps and acknowledgements.
 export function buildSidebarAgentTree(
@@ -24,7 +69,11 @@ export function buildSidebarAgentTree(
     rows.filter((row) => row.entry.terminalHandle).map((row) => [row.entry.terminalHandle!, row])
   )
   const closedParentPaneKeys = new Set<string>()
-  const tabsById = new Map(Object.values(state.tabsByWorktree ?? {}).flat().map((tab) => [tab.id, tab]))
+  const tabsById = new Map(
+    Object.values(state.tabsByWorktree ?? {})
+      .flat()
+      .map((tab) => [tab.id, tab])
+  )
   for (const row of allRows) {
     const context = row.entry.orchestration
     const handle = context?.parentTerminalHandle || context?.coordinatorHandle
@@ -36,7 +85,11 @@ export function buildSidebarAgentTree(
     }
     const tab = tabsById.get(parsePaneKey(parentKey)?.tabId ?? '')
     const title =
-      tab?.customTitle?.trim() || tab?.title.trim() || context?.parentTitle?.trim() || handle || 'Agent'
+      tab?.customTitle?.trim() ||
+      tab?.title.trim() ||
+      context?.parentTitle?.trim() ||
+      handle ||
+      'Agent'
     const parent: DashboardAgentRow = {
       ...row,
       paneKey: parentKey,
@@ -98,18 +151,21 @@ export function buildSidebarAgentTree(
   const descendantCounts = new Map<string, number>()
   const countDescendants = (paneKey: string): number => {
     const cached = descendantCounts.get(paneKey)
-    if (cached !== undefined) return cached
+    if (cached !== undefined) {
+      return cached
+    }
     descendantCounts.set(paneKey, 0)
-    const count = (tree.childrenByParentPaneKey.get(paneKey) ?? [])
-      .reduce(
-        (total, child) =>
-          total + (closedParentPaneKeys.has(child.paneKey) ? 0 : 1) + countDescendants(child.paneKey),
-        0
-      )
+    const count = (tree.childrenByParentPaneKey.get(paneKey) ?? []).reduce(
+      (total, child) =>
+        total + (closedParentPaneKeys.has(child.paneKey) ? 0 : 1) + countDescendants(child.paneKey),
+      0
+    )
     descendantCounts.set(paneKey, count)
     return count
   }
-  for (const paneKey of tree.childrenByParentPaneKey.keys()) countDescendants(paneKey)
+  for (const paneKey of tree.childrenByParentPaneKey.keys()) {
+    countDescendants(paneKey)
+  }
   return {
     ...tree,
     agentRows,

@@ -37,12 +37,16 @@ describe('keybindings', () => {
     expect(
       keybindingMatchesAction(
         'app.openAgentsBoard',
-        { key: '@', code: 'Digit2', control: true, shift: true },
+        { key: '2', code: 'Digit2', control: true },
         'win32'
       )
     ).toBe(true)
     expect(
-      keybindingMatchesAction('app.openAgentsBoard', { key: '2', control: true }, 'win32')
+      keybindingMatchesAction(
+        'app.openAgentsBoard',
+        { key: '@', code: 'Digit2', control: true, shift: true },
+        'win32'
+      )
     ).toBe(false)
   })
 

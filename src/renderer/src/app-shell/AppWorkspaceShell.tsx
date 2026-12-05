@@ -70,9 +70,7 @@ export function AppWorkspaceShell(props: { layout: AppChromeLayout }): React.JSX
   const t = useTranslate()
   const { layout } = props
   const [sidebarActionsTarget, setSidebarActionsTarget] = useState<HTMLDivElement | null>(null)
-  const titlebarLeftControls = (
-    <TitlebarLeftControls layout={layout} sidebarActionsRef={setSidebarActionsTarget} />
-  )
+  const titlebarLeftControls = <TitlebarLeftControls layout={layout} />
   const titlebarMainStrip = <TitlebarMainStrip layout={layout} />
   // `orca plugin shot` captures the right sidebar, which the parked launcher floats over.
 
@@ -92,9 +90,15 @@ export function AppWorkspaceShell(props: { layout: AppChromeLayout }): React.JSX
       <div
         className="workspace-shell flex flex-row flex-1 min-w-0 max-w-full min-h-0 overflow-hidden"
         data-settings-open={layout.activeView === 'settings' || undefined}
+        data-agent-topbar={
+          (layout.activeView === 'terminal' && !layout.creationLayoutActive) || undefined
+        }
       >
         {/* Keep the non-workspace titlebar from spanning the right sidebar. */}
         <div className="flex flex-col flex-1 min-w-0 min-h-0">
+          {layout.activeView === 'terminal' && !layout.creationLayoutActive ? (
+            <div ref={setSidebarActionsTarget} className="ra-topbar-actions" />
+          ) : null}
           {/* Workspace tab groups reach the top; other pages retain the titlebar. */}
           {!layout.leftTitlebarChromeLayout.shouldMount && layout.activeView !== 'settings' ? (
             <div className="titlebar">

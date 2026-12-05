@@ -67,6 +67,75 @@
   -webkit-app-region: drag;
 }
 
+.workspace-shell[data-agent-topbar] {
+  --ra-topbar-actions-width: 91px;
+}
+
+.ra-topbar-actions {
+  position: absolute;
+  z-index: 15;
+  inset: 0 max(5px, var(--window-controls-width, 0px)) auto auto;
+  display: flex;
+  height: 34px;
+  align-items: center;
+  -webkit-app-region: no-drag;
+}
+
+.workspace-shell[data-agent-topbar] .titlebar {
+  padding-inline-end: var(--ra-topbar-actions-width);
+}
+
+.ra-topbar-actions-spacer {
+  display: none;
+}
+
+.workspace-shell[data-agent-topbar] .ra-main [data-ra-top-edge-right] .ra-topbar-actions-spacer,
+.workspace-shell[data-agent-topbar]
+  .ra-main
+  [data-ra-browser-zoom='true']
+  .ra-topbar-actions-spacer {
+  display: block;
+  width: var(--ra-topbar-actions-width);
+  flex: none;
+  -webkit-app-region: no-drag;
+}
+
+.ra-machine-chip {
+  display: flex;
+  min-width: 0;
+  max-width: 132px;
+  align-items: center;
+  gap: 7px;
+  margin-inline: 5px;
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.1;
+}
+
+.ra-machine-chip > svg {
+  flex: none;
+  color: var(--workbench-muted);
+}
+
+.ra-machine-chip-copy {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.ra-machine-chip-copy > * {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ra-machine-chip-copy small {
+  color: var(--workbench-muted);
+  font-size: 10px;
+  font-weight: 400;
+}
+
 .ra-main .tab-group-split-resize-handle.is-vertical {
   width: 6px;
   flex-basis: 6px;
@@ -111,13 +180,16 @@
 }
 
 .ra-pane-manager .pane.ra-terminal-card .xterm-container {
-  margin-top: calc(var(--orca-pane-title-height) + var(--orca-pane-top-banner-height, 0px) + 4px);
-  height: calc(
-    100% - var(--orca-pane-title-height) - var(--orca-pane-top-banner-height, 0px) -
-      var(--pane-padding-y, 10px) - 4px
+  margin-top: calc(
+    var(--orca-pane-title-height) + var(--orca-pane-top-banner-height, 0px) +
+      var(--pane-padding-y, 10px)
   );
-  width: calc(100% - 20px);
-  margin-left: 10px;
+  height: calc(
+    100% - var(--orca-pane-title-height) - var(--orca-pane-top-banner-height, 0px) - 2 *
+      var(--pane-padding-y, 10px)
+  );
+  width: calc(100% - 2 * var(--pane-padding-x, 10px));
+  margin-left: var(--pane-padding-x, 10px);
 }
 
 .ra-pane-manager .pane.ra-terminal-card .pane-top-banner {
@@ -246,7 +318,10 @@
 .ra-tabbar [data-tab-strip-slot] [data-active] {
   gap: 7px;
   padding: 0 10px;
-  border: 0;
+  height: calc(100% - 6px);
+  margin-block: 3px;
+  border: 1px solid transparent;
+  border-radius: 9999px;
   background: none;
   color: var(--ra-main-muted);
   font-size: inherit;
@@ -254,18 +329,27 @@
 }
 
 .ra-tabbar [data-tab-strip-slot] [data-active]:hover {
-  color: var(--ra-main-muted);
+  color: var(--ra-main-text);
+  background: color-mix(in srgb, var(--foreground) 5%, transparent);
 }
 .ra-tabbar [data-tab-strip-slot] [data-active='true'] {
   color: var(--ra-main-text);
+  border-color: var(--ra-hairline);
   background: color-mix(in srgb, var(--foreground) 7%, transparent);
 }
 
 .ra-tabbar [data-active='true'] > span.bg-tab-active-indicator {
-  display: block;
-  inset: auto 10px 2px;
-  height: 1px;
-  background: var(--ra-main-muted);
+  display: none;
+}
+
+.ra-tabbar [data-tab-strip-slot] [data-active]:focus-visible {
+  outline: 1px solid var(--ring);
+  outline-offset: -1px;
+}
+
+.ra-tab-path {
+  color: var(--ra-main-muted);
+  font-size: 12px;
 }
 
 .ra-tabbar [data-tab-close-button] {
@@ -300,6 +384,15 @@
   gap: 3px;
 }
 
+.ra-tab-glyph > .ra-agent-mark {
+  display: grid;
+  width: 19px;
+  height: 19px;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+}
+
 .ra-tab-unread {
   position: absolute;
   top: 0;
@@ -312,7 +405,7 @@
 
 .ra-all-agents {
   position: absolute;
-  inset: 6px 8px 8px 0;
+  inset: 38px 8px 8px 0;
   z-index: 15;
   display: flex;
   flex-direction: column;

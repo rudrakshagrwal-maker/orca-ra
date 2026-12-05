@@ -27,6 +27,7 @@ type Props = {
   question?: string
   dragTabId?: string
   agentType?: string
+  statusCard?: { age: string; action?: string }
 }
 
 export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
@@ -46,7 +47,8 @@ export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
   onClose,
   asleep,
   question,
-  dragTabId
+  dragTabId,
+  statusCard
 }: Props): React.JSX.Element {
   const needsYou = dotState === 'blocked' || dotState === 'waiting' || dotState === 'permission'
   const [menuOpen, setMenuOpen] = useState(false)
@@ -58,6 +60,7 @@ export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
       className="ra-agent-row"
       data-current={highlighted || undefined}
       data-muted={asleep || dotState === 'done' || activationDisabled || undefined}
+      data-status-card={statusCard ? '' : undefined}
       onContextMenu={(event) => {
         event.preventDefault()
         setMenuOpen(true)
@@ -81,13 +84,28 @@ export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
         title={tooltip}
       >
         <RaAgentTile agent={agentType} size={18} />
-        <span className="ra-agent-title">{name}</span>
-        {path && name !== question ? (
-          <span className="ra-agent-path">{raShortPath(path)}</span>
-        ) : null}
+        {statusCard ? (
+          <span className="ra-status-copy">
+            <span className="ra-agent-title">{displayLabel}</span>
+            <span className="ra-agent-path">{workspaceName}</span>
+            {statusCard.action ? (
+              <span className="ra-status-action" title={statusCard.action}>
+                {statusCard.action}
+              </span>
+            ) : null}
+          </span>
+        ) : (
+          <>
+            <span className="ra-agent-title">{name}</span>
+            {path && name !== question ? (
+              <span className="ra-agent-path">{raShortPath(path)}</span>
+            ) : null}
+          </>
+        )}
         {isUnvisited && !needsYou ? <span className="sr-only">Unread</span> : null}
         {needsYou ? <span className="ra-needs-dot" role="img" aria-label="Needs you" /> : null}
       </button>
+      {statusCard ? <span className="ra-status-age">{statusCard.age}</span> : null}
       <DropdownMenu modal={false} open={menuOpen} onOpenChange={setMenuOpen}>
         <DropdownMenuTrigger asChild>
           <button

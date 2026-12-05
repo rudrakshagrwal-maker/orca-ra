@@ -16,7 +16,7 @@ describe('Windows default shortcuts', () => {
 
   it.each([
     ['app.newAgentBar', ['Mod+Shift+K']],
-    ['app.openAgentsBoard', ['Mod+Shift+2']],
+    ['app.openAgentsBoard', ['Ctrl+2']],
     ['tab.newTerminal', ['Mod+T']],
     ['tab.close', ['Mod+W']],
     ['tab.reopenClosed', ['Mod+Shift+T']],

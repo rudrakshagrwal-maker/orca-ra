@@ -36,7 +36,10 @@ import { resolveTerminalMinimumContrastRatio } from '../../../../../shared/termi
 import { resolveTerminalInlineImagesEnabled } from '../../../../../shared/terminal/images/terminal-inline-images-settings'
 import { contrastRatio, hexToRgb, over, type Rgba } from '../../../../../shared/color/rgba-contrast'
 import { windowBackdropActive } from '@/app-shell/appearance/window-backdrop'
-import { defaultTerminalFontFamily } from '../../../../../shared/terminal/appearance/terminal-platform-defaults'
+import {
+  defaultTerminalFontFamily,
+  DEFAULT_TERMINAL_PADDING
+} from '../../../../../shared/terminal/appearance/terminal-platform-defaults'
 import { getTerminalFontSizeOverride } from './terminal-font-size-overrides'
 
 export function hexToRgba(hex: string, alpha: number): string {
@@ -272,7 +275,7 @@ export function applyTerminalAppearance(
     opacityTransitionMs: paneStyles.opacityTransitionMs,
     dividerThicknessPx: paneStyles.dividerThicknessPx,
     focusFollowsMouse: paneStyles.focusFollowsMouse,
-    paddingX: settings.terminalPaddingX,
-    paddingY: settings.terminalPaddingY
+    paddingX: settings.terminalPaddingX ?? DEFAULT_TERMINAL_PADDING,
+    paddingY: settings.terminalPaddingY ?? DEFAULT_TERMINAL_PADDING
   })
 }

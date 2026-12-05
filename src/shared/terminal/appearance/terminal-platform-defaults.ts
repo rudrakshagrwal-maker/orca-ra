@@ -7,6 +7,7 @@ export function defaultTerminalFontFamily(): string {
 
 export const DEFAULT_TERMINAL_FONT_SIZE = 13
 export const DEFAULT_TERMINAL_LINE_HEIGHT = 1.2
+export const DEFAULT_TERMINAL_PADDING = 10
 
 // Cascadia Mono has no Medium face, so Windows draws 500 as SemiBold; 400 is its real Regular.
 export const WINDOWS_TERMINAL_FONT_WEIGHT = 400

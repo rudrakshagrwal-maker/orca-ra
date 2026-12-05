@@ -186,7 +186,80 @@
   box-shadow: inset 2px 0 var(--workbench-muted);
 }
 
-.ra-agent-row[data-muted='true']:not([data-current='true']) .ra-agent-title {
+.ra-status-section + .ra-status-section {
+  margin-top: 14px;
+}
+
+.ra-status-section h2 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  color: var(--workbench-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.ra-agent-row[data-status-card] {
+  position: relative;
+  margin-block: 2px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
+}
+
+.ra-agent-row[data-status-card][data-current='true'] {
+  border-color: var(--workbench-line);
+  box-shadow: var(--shadow-xs);
+}
+
+.ra-agent-row[data-status-card] .ra-agent-pick {
+  align-items: flex-start;
+  padding: 7px 32px 7px 8px;
+}
+
+.ra-agent-row[data-status-card] .ra-agent-title {
+  color: var(--foreground);
+}
+
+.ra-status-copy {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 1px;
+}
+
+.ra-status-action {
+  justify-self: start;
+  max-width: 100%;
+  overflow: hidden;
+  margin-top: 3px;
+  padding: 1px 6px;
+  border-radius: 9999px;
+  background: var(--accent);
+  color: var(--workbench-muted);
+  font-size: 11px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ra-status-age {
+  position: absolute;
+  top: 25px;
+  right: 6px;
+  color: var(--workbench-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.ra-agent-row[data-status-card] .ra-agent-menu {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+}
+
+.ra-agent-row[data-muted='true']:not([data-current='true'], [data-status-card]) .ra-agent-title {
   color: var(--workbench-muted);
 }
 
@@ -199,7 +272,18 @@
   gap: 7px;
   padding: 0 5px 0 8px;
   border-radius: inherit;
+  font-size: 13.5px;
   text-align: left;
+}
+
+.ra-agent-pick > .ra-agent-mark {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
 }
 
 .ra-agent-title,
@@ -214,7 +298,7 @@
   max-width: 100%;
 }
 
-.ra-agent-row:has(.ra-agent-path) .ra-agent-title {
+.ra-agent-row:not([data-status-card]):has(.ra-agent-path) .ra-agent-title {
   max-width: 70%;
 }
 

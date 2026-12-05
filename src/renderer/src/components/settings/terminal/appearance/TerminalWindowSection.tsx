@@ -15,6 +15,7 @@ import { WindowMaterialSetting } from '../../appearance/WindowMaterialSetting'
 import { useTranslate } from '@/i18n/use-translate'
 import { COLOR_OVERRIDE_GROUPS } from './terminal-window-color-groups'
 import type { GlobalSettings } from '../../../../../../shared/global-settings-types'
+import { DEFAULT_TERMINAL_PADDING } from '../../../../../../shared/terminal/appearance/terminal-platform-defaults'
 
 type TerminalWindowSectionProps = {
   settings: GlobalSettings
@@ -111,8 +112,8 @@ export function TerminalWindowSection({
               'Horizontal padding'
             )}
             description=""
-            value={settings.terminalPaddingX ?? 4}
-            defaultValue={4}
+            value={settings.terminalPaddingX ?? DEFAULT_TERMINAL_PADDING}
+            defaultValue={DEFAULT_TERMINAL_PADDING}
             min={0}
             max={512}
             step={1}
@@ -135,8 +136,8 @@ export function TerminalWindowSection({
               'Vertical padding'
             )}
             description=""
-            value={settings.terminalPaddingY ?? 4}
-            defaultValue={4}
+            value={settings.terminalPaddingY ?? DEFAULT_TERMINAL_PADDING}
+            defaultValue={DEFAULT_TERMINAL_PADDING}
             min={0}
             max={512}
             step={1}

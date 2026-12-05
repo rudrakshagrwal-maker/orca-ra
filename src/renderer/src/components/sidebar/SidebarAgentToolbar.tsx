@@ -19,21 +19,22 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { WorkspaceOptionsMenuItems } from './worktree-list/controls/workspace-options-menu-items'
 import { SIDEBAR_AGENT_GROUPS as GROUPS } from './SidebarAgentGroups'
-import { openSidebarBoard, showSidebarProjects } from './use-sidebar-agent-shortcuts'
 
 export function SidebarAgentToolbar({
-  allOpen,
+  statusOpen,
   attentionCount,
   group,
   onGroupChange,
+  onToggleStatus,
   onOldestRequest,
   onSearch,
   onFocusSearch
 }: {
-  allOpen: boolean
+  statusOpen: boolean
   attentionCount: number
   group: (typeof GROUPS)[number]
   onGroupChange: (group: (typeof GROUPS)[number]) => void
+  onToggleStatus: () => void
   onOldestRequest: () => void
   onSearch: () => void
   onFocusSearch: () => void
@@ -41,7 +42,6 @@ export function SidebarAgentToolbar({
   const t = useTranslate()
   const [sidebarMenuOpen, setSidebarMenuOpen] = useState(false)
   const focusSearchAfterMenu = useRef(false)
-  const boardShortcut = useOptionalShortcutLabel('app.openAgentsBoard')
   const launchShortcut = useOptionalShortcutLabel('app.newAgentBar')
   const paletteShortcut = useOptionalShortcutLabel('app.commandPalette')
   return (
@@ -52,10 +52,10 @@ export function SidebarAgentToolbar({
             type="button"
             className="ra-side-icon"
             aria-label={
-              attentionCount ? `All agents, ${attentionCount} need you` : 'All agents'
+              attentionCount ? `Agent status, ${attentionCount} need you` : 'Agent status'
             }
-            aria-pressed={allOpen}
-            onClick={allOpen ? showSidebarProjects : openSidebarBoard}
+            aria-pressed={statusOpen}
+            onClick={onToggleStatus}
             onPointerDown={(event) => {
               if (event.button === 0 && !event.ctrlKey) {
                 event.preventDefault()
@@ -65,11 +65,7 @@ export function SidebarAgentToolbar({
             onKeyDown={(event) => {
               if (event.key === 'Enter' || event.key === ' ') {
                 event.preventDefault()
-                if (allOpen) {
-                  showSidebarProjects()
-                } else {
-                  openSidebarBoard()
-                }
+                onToggleStatus()
               } else if ((event.shiftKey && event.key === 'F10') || event.key === 'ContextMenu') {
                 event.preventDefault()
                 setSidebarMenuOpen(true)
@@ -79,9 +75,7 @@ export function SidebarAgentToolbar({
               event.preventDefault()
               setSidebarMenuOpen(true)
             }}
-            title={
-              `${boardShortcut ? `All agents (${boardShortcut})` : 'All agents'}. Right-click for sidebar options.`
-            }
+            title="Agent status. Right-click for sidebar options."
           >
             <Eye size={16} />
             {attentionCount ? <span className="ra-needs-dot" aria-hidden="true" /> : null}
@@ -106,9 +100,7 @@ export function SidebarAgentToolbar({
             Search agents
           </DropdownMenuItem>
           {attentionCount ? (
-            <DropdownMenuItem onSelect={onOldestRequest}>
-              Go to oldest request
-            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={onOldestRequest}>Go to oldest request</DropdownMenuItem>
           ) : null}
           <DropdownMenuItem
             onSelect={() => requestAnimationFrame(requestScrollToCurrentWorkspaceReveal)}
@@ -172,5 +164,4 @@ export function SidebarAgentToolbar({
       </button>
     </div>
   )
-
 }

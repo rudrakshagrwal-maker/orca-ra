@@ -1,4 +1,3 @@
-import type { RefCallback } from 'react'
 import { MoreHorizontal, PanelLeft, RefreshCw } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -12,15 +11,10 @@ import { useShortcutLabel } from '../hooks/useShortcutLabel'
 import { useAppStore } from '../store/index'
 import { hasCustomTitleBar, hasMacTrafficLights } from './app-window-chrome'
 import type { AppChromeLayout } from './use-app-chrome-layout'
+import { WorkspaceMachineChip } from './WorkspaceMachineChip'
 
 /** Reuse left chrome across full-width and sidebar-width headers so controls/popovers stay consistent. */
-export function TitlebarLeftControls({
-  layout,
-  sidebarActionsRef
-}: {
-  layout: AppChromeLayout
-  sidebarActionsRef: RefCallback<HTMLDivElement>
-}): React.JSX.Element {
+export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): React.JSX.Element {
   const t = useTranslate()
   const sidebarOwnsChrome = layout.sidebarOpen && layout.leftTitlebarChromeLayout.shouldMount
   const toggleSidebar = useAppStore((s) => s.toggleSidebar)
@@ -35,25 +29,25 @@ export function TitlebarLeftControls({
         layout.leftTitlebarChromeLayout.isFloating ? ' w-max' : ' w-full'
       }`}
     >
-      <div className="flex h-full items-center">
+      <div className="flex h-full min-w-0 items-center">
         {hasMacTrafficLights && !layout.isFullScreen ? (
           <div className="titlebar-traffic-light-pad" />
         ) : hasCustomTitleBar && !sidebarOwnsChrome ? (
           /* RA 2 Dec: no logo in the titlebar; application-menu access only. */
           <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  // RA 3 Dec: clear of the glass panel's 16px corner.
-                  className="titlebar-icon-button ml-2.5"
-                  aria-label={t('auto.App.8b0b8eb54f', 'Application menu')}
-                  onClick={() => window.api.ui.popupMenu()}
-                >
-                  <MoreHorizontal size={14} />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom" sideOffset={6}>
-                {t('auto.App.8b0b8eb54f', 'Application menu')}
-              </TooltipContent>
+            <TooltipTrigger asChild>
+              <button
+                // RA 3 Dec: clear of the glass panel's 16px corner.
+                className="titlebar-icon-button ml-2.5"
+                aria-label={t('auto.App.8b0b8eb54f', 'Application menu')}
+                onClick={() => window.api.ui.popupMenu()}
+              >
+                <MoreHorizontal size={14} />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" sideOffset={6}>
+              {t('auto.App.8b0b8eb54f', 'Application menu')}
+            </TooltipContent>
           </Tooltip>
         ) : (
           <div className="pl-2" />
@@ -110,8 +104,10 @@ export function TitlebarLeftControls({
             </TooltipContent>
           </Tooltip>
         )}
+        {layout.activeView === 'terminal' && !layout.creationLayoutActive ? (
+          <WorkspaceMachineChip />
+        ) : null}
       </div>
-      {sidebarOwnsChrome && <div ref={sidebarActionsRef} className="ml-auto min-w-0" />}
     </div>
   )
 }

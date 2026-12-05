@@ -2,7 +2,6 @@ import { resolveRuntimePaneTitleForLeaf } from '../../../../shared/runtime-pane-
 import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { useCallback, useEffect } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
-import { X } from 'lucide-react'
 import { agentTerminalTitle } from '../../../../shared/agent-status/title/agent-title-decoration'
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import { basename } from '@/lib/path'
@@ -42,8 +41,11 @@ import { useNativeChatNamingFailure } from './use-native-chat-naming-failure'
 import { NativeChatNamingErrorBlock, NativeChatNamingFailedDialog } from './NativeChatNamingFailure'
 import { selectTabIsSubagent } from './tab-agent-lineage'
 import { resolveAgentSessionTitle } from '../../../../shared/tab-title-resolution'
+import { resolveTerminalWorkspacePath } from '../../../../shared/shell/launch/terminal-startup-cwd'
+import { raProgramName, raShortPath } from '../ra-board/RaAgentMark'
+import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-record-fields'
+import { EditorFileTabCloseButton } from './EditorFileTabCloseButton'
 
-/** What the strip draws for a terminal or native chat tab; never a source of agent identity. */
 type SortableTabModel = Pick<
   TerminalTab,
   'id' | 'worktreeId' | 'title' | 'customTitle' | 'color' | 'shellOverride' | 'launchAgent'
@@ -161,6 +163,15 @@ export default function SortableTab({
   const displayTitle =
     tab.customTitle?.trim() ||
     (tabAgent ? agentTerminalTitle(agentDisplayTitle || tab.title) : tab.title)
+  const tabPath = useAppStore(
+    (s) =>
+      s.tabsByWorktree[tab.worktreeId]?.find((item) => item.id === tab.id)?.startupCwd ??
+      resolveTerminalWorkspacePath(
+        tab.worktreeId,
+        (id) => selectFolderWorkspaces(s).find((folder) => folder.id === id)?.folderPath
+      )
+  )
+  const programName = tabAgent ? raProgramName(tabAgent) : displayTitle
 
   const { attributes, listeners, setNodeRef } = useSortable({
     id: tab.id,
@@ -201,6 +212,13 @@ export default function SortableTab({
   // Why: a live working/needs-input state is newer than a prior-turn unread, so it owns the icon until the turn ends.
   const showUnreadActivity =
     hasUnreadActivity && !isEditing && !isTerminalTabActivityLive(activityStatus)
+  const iconProps = {
+    agent: tabAgent,
+    activityStatus,
+    shell: shellForIcon,
+    progress: programProgress,
+    toolName
+  }
 
   useEffect(() => {
     const closeMenu = (): void => setMenuOpen(false)
@@ -237,9 +255,8 @@ export default function SortableTab({
       data-testid="sortable-tab"
       data-tab-id={tab.id}
       data-tab-title={tabTitle}
-      aria-label={isPinned ? displayTitle : undefined}
+      aria-label={displayTitle}
       data-pinned={isPinned ? 'true' : 'false'}
-      // Expose rendered selection so E2E catches visual regressions missed by store-only assertions.
       data-active={isActive ? 'true' : 'false'}
       data-agent-activity-status={activityStatus}
       {...attributes}
@@ -258,7 +275,6 @@ export default function SortableTab({
           dragListeners?.onPointerDown as ((event: React.PointerEvent<Element>) => void) | undefined
         )
       }}
-      // Why: block middle-click auto-scroll; don't close here — removing the element pre-mouseup triggers a Linux X11 paste.
       onMouseDown={preventMiddleButtonDefault}
       onMouseUp={preventMiddleButtonDefault}
       onAuxClick={(e) => {
@@ -276,15 +292,7 @@ export default function SortableTab({
       }}
     >
       {isActive && <span className={ACTIVE_TAB_INDICATOR_CLASSES} aria-hidden />}
-      <TerminalTabLeadingIcon
-        agent={tabAgent}
-        activityStatus={activityStatus}
-        showUnreadActivity={showUnreadActivity}
-        shell={shellForIcon}
-        progress={programProgress}
-        toolName={toolName}
-      />
-      {/* RA: Pinned tabs retain their identity icon and hover title only. */}
+      <TerminalTabLeadingIcon {...iconProps} showUnreadActivity={showUnreadActivity} />
       {isEditing ? (
         <Input
           ref={setRenameInputElement}
@@ -311,11 +319,13 @@ export default function SortableTab({
           spellCheck={false}
         />
       ) : !isPinned ? (
-        // RA: Child labels use the next smaller token without changing the agent glyph.
         <span
           className={`${TAB_LABEL_WIDTH_CLASSES} mr-1${isSubagent ? ' border-l border-border pl-1' : ''}`}
         >
-          {displayTitle}
+          {tab.customTitle?.trim() || nativeChat || isSubagent ? displayTitle : programName}
+          {!tab.customTitle?.trim() && !nativeChat && !isSubagent && tabPath ? (
+            <span className="ra-tab-path"> {raShortPath(tabPath)}</span>
+          ) : null}
         </span>
       ) : null}
       {tab.color && !isEditing && !isPinned && (
@@ -325,37 +335,14 @@ export default function SortableTab({
         />
       )}
       {!isEditing && !isPinned && (
-        <button
-          // RA: Inactive tabs give the close button's space back to their title until hover/focus.
-          className={`relative z-10 items-center justify-center w-4 h-4 rounded-sm shrink-0 ${
-            isActive
-              ? 'flex text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:text-foreground focus-visible:bg-muted'
-              : 'hidden group-hover:flex group-focus-within:flex text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:text-foreground focus-visible:bg-muted'
-          }`}
-          // Why: stable accessible name lets E2E drive the real close path instead of calling the store.
-          aria-label={t('auto.components.tab.bar.SortableTab.6df69d9388', 'Close tab {{value0}}', {
+        <EditorFileTabCloseButton
+          showsSelectionChrome={isActive}
+          className="relative z-10 shrink-0"
+          label={t('auto.components.tab.bar.SortableTab.6df69d9388', 'Close tab {{value0}}', {
             value0: tabTitle
           })}
-          type="button"
-          data-tab-close-button="true"
-          onPointerDown={(e) => {
-            if (e.button === 0) {
-              e.stopPropagation()
-            }
-          }}
-          onMouseDown={(e) => {
-            if (e.button === 0) {
-              e.stopPropagation()
-            }
-          }}
-          onClick={(e) => {
-            e.preventDefault()
-            e.stopPropagation()
-            onClose(tab.id)
-          }}
-        >
-          <X className="w-3 h-3" />
-        </button>
+          onClose={() => onClose(tab.id)}
+        />
       )}
     </div>
   )
@@ -379,6 +366,9 @@ export default function SortableTab({
           ) : (
             <TabHoverCard
               title={displayTitle}
+              showWhenUnclipped={Boolean(
+                tabAgent && !tab.customTitle && !nativeChat && !isSubagent
+              )}
               programName={
                 tabAgent
                   ? getAgentLabel(tabAgent)
@@ -386,16 +376,7 @@ export default function SortableTab({
                     ? basename(shellForIcon)
                     : t('tabHoverCard.terminal', 'Terminal')
               }
-              icon={
-                <TerminalTabLeadingIcon
-                  agent={tabAgent}
-                  activityStatus={activityStatus}
-                  showUnreadActivity={false}
-                  shell={shellForIcon}
-                  progress={programProgress}
-                  toolName={toolName}
-                />
-              }
+              icon={<TerminalTabLeadingIcon {...iconProps} showUnreadActivity={false} />}
               alert={
                 naming
                   ? (dismiss) => <NativeChatNamingErrorBlock naming={naming} onDismiss={dismiss} />

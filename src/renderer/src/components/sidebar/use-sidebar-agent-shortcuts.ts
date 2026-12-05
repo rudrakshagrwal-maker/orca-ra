@@ -3,10 +3,6 @@ import { useEffect, useState } from 'react'
 const OPEN_BOARD = 'ra:open-all-agents'
 const CLOSE_BOARD = 'ra:close-all-agents'
 
-export function openSidebarBoard(): void {
-  window.dispatchEvent(new Event(OPEN_BOARD))
-}
-
 export function showSidebarProjects(): void {
   window.dispatchEvent(new Event(CLOSE_BOARD))
 }
