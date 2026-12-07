@@ -11,6 +11,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { closeTerminalTab } from '../terminal/terminal-tab-actions'
+import { terminalTabHasUnreadActivity } from '../tab-bar/terminal-tab-activity-status'
 import { getVisibleSidebarHostIdSet } from '../../../../shared/sidebar-list/host-filtering'
 import { SCROLL_TO_CURRENT_WORKSPACE_REVEAL_REQUEST_EVENT } from '@/lib/workspace/navigation/scroll-to-current-workspace-status'
 import { toast } from 'sonner'
@@ -37,7 +38,7 @@ import { SidebarAgentTreeRow } from './SidebarAgentTreeRow'
 import SidebarToolbar from './SidebarToolbar'
 import { SidebarAgentToolbar } from './SidebarAgentToolbar'
 import { SidebarAgentGroups, type SIDEBAR_AGENT_GROUPS as GROUPS } from './SidebarAgentGroups'
-import { SidebarStatusGroups, sidebarStatusCard } from './SidebarStatusGroups'
+import { sidebarActivityDetails } from './sidebar-agent-activity'
 import { SidebarAgentSearch } from './SidebarAgentSearch'
 import type { AddRemoteHostMode } from './host-admission/ssh/AddRemoteHostDialog'
 import { activateWorktreeAgentPane } from './workspace-card/activity/use-worktree-agent-activation'
@@ -90,6 +91,8 @@ const SidebarAgentList = memo(function SidebarAgentList({
     s.activeWorktreeId ? getFocusedAgentPaneKeyForWorktree(s, s.activeWorktreeId) : null
   )
   const activeTabId = useAppStore((s) => s.activeTabId)
+  const unreadTerminalTabs = useAppStore((s) => s.unreadTerminalTabs)
+  const unreadAgentCompletionPanes = useAppStore((s) => s.unreadAgentCompletionPanes)
   const collapsed = useAppStore((s) => s.collapsedGroups)
   const toggleCollapsed = useAppStore((s) => s.toggleCollapsedGroup)
   const [group, setGroup] = useState<(typeof GROUPS)[number]>('Machine')
@@ -158,10 +161,12 @@ const SidebarAgentList = memo(function SidebarAgentList({
     (row) => row.state !== 'Done' || retired.get(row.id) !== row.agent?.entry.stateStartedAt
   )
   const search = query.trim().toLowerCase()
-  const idleProjects = projects.filter(
-    (project) =>
-      !occupiedProjects.has(project.id) && (!search || project.label.toLowerCase().includes(search))
-  )
+  const idleProjects = statusOpen
+    ? []
+    : projects.filter(
+        (project) =>
+          !occupiedProjects.has(project.id) && (!search || project.label.toLowerCase().includes(search))
+      )
   const matchesQuery = (row: SidebarRow): boolean =>
     !search ||
     row.title.toLowerCase().includes(search) ||
@@ -196,6 +201,10 @@ const SidebarAgentList = memo(function SidebarAgentList({
         (a.agent?.entry.stateStartedAt || a.timestamp) -
         (b.agent?.entry.stateStartedAt || b.timestamp)
     )
+  const hasUnread = (row: SidebarRow): boolean =>
+    tree.unvisitedPaneKeys.has(row.id) ||
+    terminalTabHasUnreadActivity({ terminalTabId: row.tab.id, unreadTerminalTabs, unreadAgentCompletionPanes })
+  const hasAttention = needsYou.length > 0 || available.some(hasUnread)
   const activate = useCallback((row: SidebarRow): void => {
     showSidebarProjects()
     const { agent, tab } = row
@@ -282,7 +291,34 @@ const SidebarAgentList = memo(function SidebarAgentList({
     }
   }, [searchOpen])
 
-  const renderRows = (items: SidebarRow[], cards = false) => {
+  const toggleActivity = useCallback(() => {
+    showSidebarProjects()
+    const state = useAppStore.getState()
+    setStatusOpen((open) => !state.sidebarOpen || !open)
+    state.setSidebarOpen(true)
+  }, [])
+
+  useEffect(() => {
+    window.addEventListener('orca:toggle-sidebar-activity', toggleActivity)
+    return () => window.removeEventListener('orca:toggle-sidebar-activity', toggleActivity)
+  }, [toggleActivity])
+
+  const previousStatusOpen = useRef(statusOpen)
+  useLayoutEffect(() => {
+    if (previousStatusOpen.current === statusOpen) {
+      return
+    }
+    previousStatusOpen.current = statusOpen
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const animation = listNode.current?.animate?.([{ opacity: 0.55 }, { opacity: 1 }], {
+        duration: 250,
+        easing: 'ease-out'
+      })
+      return () => animation?.cancel()
+    }
+  }, [statusOpen])
+
+  const renderRows = (items: SidebarRow[]) => {
     const { roots, workersByParent } = projectSidebarAgentTree(items, byId, parents)
     const matchesHere = new Set(items.map((row) => row.id))
     const renderRow = (row: SidebarRow): ReactNode => {
@@ -296,13 +332,13 @@ const SidebarAgentList = memo(function SidebarAgentList({
             dragTabId={!row.closed && row.agent?.rowSource !== 'subagent' ? row.tab.id : undefined}
             displayLabel={row.title}
             dotState={row.dotState}
-            isUnvisited={tree.unvisitedPaneKeys.has(row.id)}
+            isUnvisited={hasUnread(row)}
             highlighted={
               !allOpen && (row.agent ? row.id === focusedPane : row.tab.id === activeTabId)
             }
             workspaceName={row.project}
             path={row.path}
-            statusCard={cards ? sidebarStatusCard(row, now) : undefined}
+            activity={statusOpen ? sidebarActivityDetails(row, now) : undefined}
             activationDisabled={row.closed}
             asleep={row.state === 'Asleep' && !row.closed}
             question={sidebarQuestion(row)}
@@ -328,33 +364,21 @@ const SidebarAgentList = memo(function SidebarAgentList({
         </li>
       )
     }
-    return cards ? (
-      <SidebarStatusGroups
-        roots={roots}
-        workersByParent={workersByParent}
-        renderRow={renderRow}
-        searching={!!search}
-      />
-    ) : (
-      <ul>{roots.map(renderRow)}</ul>
-    )
+    return <ul>{roots.map(renderRow)}</ul>
   }
 
   const toolbar = (
     <SidebarAgentToolbar
       statusOpen={statusOpen && sidebarOpen}
       attentionCount={needsYou.length}
+      hasAttention={hasAttention}
       group={group}
       onGroupChange={(next) => {
         useAppStore.getState().setSidebarOpen(true)
         setStatusOpen(false)
         setGroup(next)
       }}
-      onToggleStatus={() => {
-        showSidebarProjects()
-        useAppStore.getState().setSidebarOpen(true)
-        setStatusOpen(!sidebarOpen || !statusOpen)
-      }}
+      onToggleStatus={toggleActivity}
       onOldestRequest={() => activate(needsYou[0])}
       onSearch={() => {
         useAppStore.getState().setSidebarOpen(true)
@@ -380,23 +404,17 @@ const SidebarAgentList = memo(function SidebarAgentList({
       ) : null}
       <div ref={listNode} className="ra-side-list worktree-sidebar-scrollbar">
         {children}
-        {statusOpen ? (
-          renderRows(
-            available.filter((row) => (row.agent || row.agentType) && matchesQuery(row)),
-            true
-          )
-        ) : (
-          <SidebarAgentGroups
-            group={group}
-            search={search}
-            matches={matches}
-            projects={projects}
-            idleProjects={idleProjects}
-            hosts={hosts}
-            renderRows={renderRows}
-            onHostDialogChange={setHostDialog}
-          />
-        )}
+        <SidebarAgentGroups
+          group={group}
+          search={search}
+          activityOnly={statusOpen}
+          matches={statusOpen ? matches.filter((row) => row.agentType && row.agentType !== 'shell') : matches}
+          projects={projects}
+          idleProjects={idleProjects}
+          hosts={hosts.filter((host) => includesHost(host.id))}
+          renderRows={renderRows}
+          onHostDialogChange={setHostDialog}
+        />
       </div>
       <SidebarToolbar hosts={hosts} hostDialog={hostDialog} onHostDialogChange={setHostDialog} />
     </>

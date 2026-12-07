@@ -20,7 +20,7 @@ type Props = {
   childAgentCount?: number
   childAgentsExpanded?: boolean
   onToggleChildAgents?: () => void
-  onActivate: () => void
+  onActivate: (event?: React.MouseEvent) => void
   onRetire?: () => void
   onClose?: () => void
   asleep?: boolean
@@ -117,7 +117,7 @@ export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={onActivate} disabled={activationDisabled}>
+          <DropdownMenuItem onSelect={() => onActivate()} disabled={activationDisabled}>
             Open session
           </DropdownMenuItem>
           {path ? (

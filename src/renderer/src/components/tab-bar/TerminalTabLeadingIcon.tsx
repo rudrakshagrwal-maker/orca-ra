@@ -30,7 +30,7 @@ export function TerminalTabLeadingIcon({
       data-agent-activity-status={activityStatus}
     >
       {agent ? <RaAgentTile agent={agent} size={14} /> : <ShellIcon shell={shell} size={13} />}
-      {state === 'permission' || state === 'waiting' || state === 'blocked' ? (
+      {activityStatus === 'permission' ? (
         <span className="ra-needs-dot" aria-label="Needs you" />
       ) : state && state !== 'idle' ? (
         <AgentStateDot

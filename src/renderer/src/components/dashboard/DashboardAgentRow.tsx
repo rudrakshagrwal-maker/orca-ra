@@ -151,8 +151,8 @@ const DashboardAgentRow = React.memo(function DashboardAgentRow({
   }, [])
   // Why: stop propagation so the surrounding card's click handler can't override our tab activation.
   const handleActivate = useCallback(
-    (e: React.MouseEvent) => {
-      e.stopPropagation()
+    (e?: React.MouseEvent) => {
+      e?.stopPropagation()
       if (activationDisabled) return // RA: never focus a child's tab through a closed parent.
       onActivate(agent.tab.id, agent.activationPaneKey ?? agent.paneKey)
       void viewClaudeAgentFromRow(agent)
