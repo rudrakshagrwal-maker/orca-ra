@@ -1,6 +1,7 @@
 import { toast } from 'sonner'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { RaAgentTile } from '@/components/ra-board/RaAgentMark'
+import { RepoIconGlyph } from '@/components/repo/repo-icon'
 import { launchInWorkspace } from '../ra-new-agent/launch-in-workspace'
 import { useState, type ReactNode } from 'react'
 import { ChevronDown, Globe, Laptop, Plus } from 'lucide-react'
@@ -56,6 +57,8 @@ export function SidebarAgentGroups({
   const [revealedDone, setRevealedDone] = useState<ReadonlySet<string>>(new Set())
   const today = useNowSnapshot(30_000, startOfDay, group === 'Time')
   const listedHosts = new Set<string>(hosts.map((host) => host.id))
+  const repos = useAppStore((state) => state.repos)
+  const repoById = new Map(repos.map((repo) => [repo.id, repo]))
 
   if (activityGrouping === 'priority') {
     const byStatus = Map.groupBy(matches, sidebarActivityStatus)
@@ -186,7 +189,16 @@ export function SidebarAgentGroups({
                           : undefined
                   }
                 >
-                  <span className="truncate">{sessionName}</span>
+                  {/* RA 7 Dec: same name and logo as Settings > Projects. */}
+                  {repoById.get(id) ? (
+                    <RepoIconGlyph
+                      repoIcon={repoById.get(id)?.repoIcon}
+                      color={repoById.get(id)?.badgeColor}
+                      className="size-4 shrink-0"
+                      iconClassName="size-3.5"
+                    />
+                  ) : null}
+                  <span className="truncate">{repoById.get(id)?.displayName ?? sessionName}</span>
                   <ChevronDown className="ra-fold ml-auto" size={12} aria-hidden="true" />
                 </button>
                 {workspaceId ? (
