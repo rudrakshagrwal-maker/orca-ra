@@ -1,3 +1,7 @@
+import { toast } from 'sonner'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { RaAgentTile } from '@/components/ra-board/RaAgentMark'
+import { launchInWorkspace } from '../ra-new-agent/launch-in-workspace'
 import { useState, type ReactNode } from 'react'
 import { ChevronDown, Globe, Laptop, Plus } from 'lucide-react'
 import { useAppStore } from '@/store'
@@ -12,6 +16,14 @@ import {
 import { pairSidebarMachine, sidebarMachineName } from './SidebarToolbar'
 import type { AddRemoteHostMode } from './host-admission/ssh/AddRemoteHostDialog'
 import type { SidebarHostOption } from './worktree-list/controls/sidebar-host-options'
+
+const PROJECT_AGENTS = [
+  ['claude', 'Claude'],
+  ['codex', 'Codex'],
+  ['antigravity', 'Antigravity'],
+  ['hermes', 'Hermes'],
+  ['terminal', 'Terminal']
+] as const
 
 export const SIDEBAR_AGENT_GROUPS = ['Machine', 'Company', 'State', 'Time'] as const
 type ActivityGrouping = 'session' | 'priority'
@@ -178,15 +190,34 @@ export function SidebarAgentGroups({
                   <ChevronDown className="ra-fold ml-auto" size={12} aria-hidden="true" />
                 </button>
                 {workspaceId ? (
-                  <button
-                    type="button"
-                    className="ra-heading-action"
-                    title={`New agent in ${sessionName}`}
-                    aria-label={`New agent in ${sessionName}`}
-                    onClick={() => openAgentBar(workspaceId)}
-                  >
-                    <Plus size={13} />
-                  </button>
+                  // RA 7 Dec: one click on + shows the agents; one more click starts it in this project.
+                  <DropdownMenu modal={false}>
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        type="button"
+                        className="ra-heading-action ra-project-plus"
+                        title={`New agent in ${sessionName}`}
+                        aria-label={`New agent in ${sessionName}`}
+                      >
+                        <Plus size={14} />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start">
+                      {PROJECT_AGENTS.map(([agent, label]) => (
+                        <DropdownMenuItem
+                          key={agent}
+                          onSelect={() =>
+                            void launchInWorkspace(workspaceId, agent).catch((error: unknown) =>
+                              toast.error(error instanceof Error ? error.message : 'Could not start it')
+                            )
+                          }
+                        >
+                          <RaAgentTile agent={agent === 'terminal' ? null : agent} size={15} />
+                          {label}
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 ) : null}
               </div>
               {open ? renderRows(workspaceRows) : null}

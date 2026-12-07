@@ -9,7 +9,7 @@ import {
 } from '@/lib/pane-manager/pane-manager-registry'
 import { useAnyBrowserGuestNeedsPaint } from './browser-pane/host-guest/browser-guest-paint-retention'
 import { RaAgentsBoard } from './ra-board/RaAgentsBoard'
-import { RaNewAgentBar } from './ra-new-agent/RaNewAgentBar'
+import { RaAgentQuickPick } from './ra-new-agent/RaAgentQuickPick'
 
 // Keep hidden browser guests compositing while an agent drives them; display:none stops guest attach and screencasts.
 export function TerminalWorkbenchContainer({
@@ -126,9 +126,8 @@ export function TerminalWorkbenchContainer({
         <RaAgentsBoard onClose={() => window.dispatchEvent(new Event('ra:close-all-agents'))} />
       ) : null}
       {launch && canOpenTools ? (
-        <RaNewAgentBar
-          targetGroupId={launch.groupId}
-          initialWorkspaceId={launch.workspaceId}
+        <RaAgentQuickPick
+          workspaceId={launch.workspaceId}
           onClose={(launched) => {
             setLaunch(null)
             if (launched) {

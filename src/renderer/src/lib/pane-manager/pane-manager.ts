@@ -42,6 +42,7 @@ import {
 } from './terminal-rendering/pane-reveal-repaint'
 import { PaneIdentityRegistry } from './pane-identity-registry'
 import { PaneReparentFrameTracker } from './pane-layout/pane-reparent-frame-tracker'
+import { finishPaneLayoutMotion } from './pane-layout/pane-layout-motion'
 import {
   closePaneOnManager,
   detachPaneForExternalMoveOnManager,
@@ -350,6 +351,7 @@ export class PaneManager {
     this.identities.clear()
     disposeDividersIn(this.root)
     this.root.innerHTML = ''
+    finishPaneLayoutMotion(this.root)
     this.activePaneId = null
   }
 }

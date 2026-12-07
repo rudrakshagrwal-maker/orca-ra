@@ -1,5 +1,6 @@
 import { holdPtyResizesForPaneSubtrees } from './pane-pty-resize-hold'
 import { holdPaneFits } from '../terminal-fit/pane-fit-hold'
+import { finishPaneLayoutMotion } from './pane-layout-motion'
 
 export type DividerCallbacks = {
   refitPanesUnder: (el: HTMLElement) => void
@@ -189,6 +190,10 @@ export function attachDividerDrag(
 
   const onPointerDown = (e: PointerEvent): void => {
     e.preventDefault()
+    const root = divider.closest<HTMLElement>('.pane-manager-root')
+    if (root) {
+      finishPaneLayoutMotion(root)
+    }
     flexScheduler.cancel()
     finishActiveDrag(false)
     const previousPane = divider.previousElementSibling as HTMLElement | null

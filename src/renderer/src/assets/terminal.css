@@ -19,6 +19,50 @@
   padding: 5px;
 }
 
+@property --pane-motion-scale-x {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+
+@property --pane-motion-scale-y {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+
+@property --pane-motion-content-opacity {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+
+[data-pane-layout-motion] {
+  transform-origin: top left;
+  scale: var(--pane-motion-scale-x) var(--pane-motion-scale-y);
+}
+
+.pane-split:has([data-pane-layout-motion]) {
+  overflow: visible !important;
+}
+
+/* Counter the box transform so the terminal keeps its original cell size and clips at the pane edge. */
+.pane[data-pane-layout-motion] > * {
+  transform-origin: top left;
+  scale: calc(1 / max(0.0001, var(--pane-motion-scale-x)))
+    calc(1 / max(0.0001, var(--pane-motion-scale-y)));
+}
+
+.pane:is([data-pane-layout-motion='enter'], [data-pane-layout-motion='exit']) > * {
+  filter: opacity(var(--pane-motion-content-opacity));
+}
+
+.pane-motion-exit {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
 /* RA: each terminal leaf clips its canvas inside the owner's 8px card, including inner splits. */
 .pane-manager-root .pane.ra-terminal-card {
   border: 1px solid var(--border);

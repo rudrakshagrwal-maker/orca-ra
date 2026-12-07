@@ -22,6 +22,7 @@ import { reattachWebglIfNeeded } from '../terminal-rendering/pane-webgl-reattach
 import { toPublicPane } from '../pane-public-view'
 import { findClosedPaneSuccessor } from './pane-close-focus-successor'
 import { releaseTerminalScrollIntentKey } from '../terminal-scroll/terminal-scroll-intent-key-store'
+import { capturePaneLayoutMotion } from './pane-layout-motion'
 
 type MovedPaneSplitState = {
   pane: ManagedPaneInternal
@@ -64,6 +65,10 @@ export function splitManagedPane(args: SplitManagedPaneArgs): ManagedPane | null
   const newPane = args.createPaneInternal(args.opts?.leafId)
   const isVertical = args.direction === 'vertical'
   const divider = args.createDivider(isVertical)
+  const playMotion =
+    args.opts?.animate !== false
+      ? capturePaneLayoutMotion(args.root, args.panes, existingContainer)
+      : undefined
 
   const movedPaneStates = prepareMovedPanesForSplit(existingContainer, existing, args.panes)
 
@@ -72,7 +77,11 @@ export function splitManagedPane(args: SplitManagedPaneArgs): ManagedPane | null
     newPaneFirst: args.newPaneFirst
   })
   args.setActivePaneId(newPane.id)
-  openSplitPane(args, newPane, existing.leafId, args.opts?.cwd)
+  openSplitPane(args, newPane, existing.leafId, args.opts?.cwd, () => {
+    playMotion?.({
+      enter: { pane: newPane, divider, vertical: isVertical, first: args.newPaneFirst === true }
+    })
+  })
 
   for (const movedPaneState of movedPaneStates) {
     scheduleSplitScrollRestore(
@@ -143,7 +152,8 @@ function openSplitPane(
   args: SplitManagedPaneArgs,
   newPane: ManagedPaneInternal,
   parentLeafId: string,
-  cwd?: string
+  cwd: string | undefined,
+  playMotion: () => void
 ): void {
   openTerminal(newPane, {
     ligatures: args.managerOptions.terminalLigaturesEnabled?.(),
@@ -153,6 +163,7 @@ function openSplitPane(
   applyDividerStyles(args.root, args.styleOptions)
   newPane.terminal.focus()
   updateMultiPaneState(args.getDragCallbacks())
+  playMotion()
   // Forward creation hints to inherit local cwd or adopt the runtime-spawned PTY in web splits.
   args.publishPaneCreated(newPane, {
     ...(cwd ? { cwd } : {}),
@@ -191,8 +202,23 @@ function teardownManagedPane(
   const closedLeafId = pane.leafId
   const successor =
     args.activePaneId === args.paneId ? findClosedPaneSuccessor(pane.container, args.panes) : null
+  const parent = pane.container.parentElement
+  const isVertical = parent?.classList.contains('is-vertical') === true
+  const playMotion =
+    reason === 'close' && parent?.classList.contains('pane-split')
+      ? capturePaneLayoutMotion(args.root, args.panes)
+      : undefined
+  const first = !pane.container.previousElementSibling
   args.releasePaneIdentity(args.paneId)
+  if (playMotion) {
+    args.panes.delete(pane.id)
+  } else {
+    disposePane(pane, args.panes)
+  }
   removePaneContainer(args, pane)
+  playMotion?.({
+    exit: { pane, vertical: isVertical, first, dispose: () => disposePane(pane, args.panes) }
+  })
   if (reason === 'close') {
     // Closed UUID leaves never recur; detach/retire transfers ownership and must preserve scroll intent.
     releaseTerminalScrollIntentKey(closedLeafId)
@@ -235,7 +261,6 @@ export function retireManagedPanePreservingPty(args: CloseManagedPaneArgs): bool
 function removePaneContainer(args: CloseManagedPaneArgs, pane: ManagedPaneInternal): void {
   const paneContainer = pane.container
   const parent = paneContainer.parentElement
-  disposePane(pane, args.panes)
   if (!parent) {
     return
   }

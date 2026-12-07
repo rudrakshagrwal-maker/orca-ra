@@ -10,6 +10,7 @@ import type {
 } from '../pane-manager-types'
 import { detachPaneFromTree, insertPaneNextTo } from './pane-tree-ops'
 import { findPaneChildren } from './pane-tree-equalization'
+import { capturePaneLayoutMotion } from './pane-layout-motion'
 
 export type DragReorderState = {
   dragSourcePaneId: number | null
@@ -135,16 +136,29 @@ function movePaneNextTo(
     return
   }
 
+  const playMotion = capturePaneLayoutMotion(callbacks.getRoot(), panes, target.container)
   detachPaneFromTree(source, callbacks)
 
-  insertPaneNextTo(source, target, zone, callbacks)
+  const divider = insertPaneNextTo(source, target, zone, callbacks)
+  callbacks.applyDividerStyles()
+  updateMultiPaneState(callbacks)
+  playMotion?.(
+    divider
+      ? {
+          enter: {
+            pane: source,
+            divider,
+            vertical: zone === 'left' || zone === 'right',
+            first: zone === 'left' || zone === 'top'
+          }
+        }
+      : undefined
+  )
 
   for (const p of panes.values()) {
     callbacks.safeFit(p)
   }
   callbacks.applyPaneOpacity()
-  callbacks.applyDividerStyles()
-  updateMultiPaneState(callbacks)
   callbacks.onLayoutChanged?.()
 }
 

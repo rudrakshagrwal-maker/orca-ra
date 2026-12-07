@@ -97,11 +97,12 @@ export function applyPaneLayoutGeometry(
   }
   const writes: GeometryWrite[] = []
   if (!planGeometryWrites(layout, top, writes)) {
-    if (followFrameTree && movePanesToMatchTree(host, layout)) {
-      applyPaneLayoutGeometry(host, layout)
-      return true
-    }
-    return false
+    return (
+      followFrameTree &&
+      movePanesToMatchTree(host, layout, () => {
+        applyPaneLayoutGeometry(host, layout)
+      })
+    )
   }
   if (writes.length === 0) {
     return false

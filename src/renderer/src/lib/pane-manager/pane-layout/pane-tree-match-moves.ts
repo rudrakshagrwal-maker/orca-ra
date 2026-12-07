@@ -3,6 +3,7 @@ import type { PaneManagerHost } from '../pane-manager-host'
 import type { ManagedPaneInternal } from '../pane-manager-types'
 import { updateMultiPaneState } from './pane-drag-reorder'
 import { detachPaneFromTree, insertPaneNextTo } from './pane-tree-ops'
+import { capturePaneLayoutMotion } from './pane-layout-motion'
 
 function leftmostLeafId(node: TerminalPaneLayoutNode): string {
   return node.type === 'leaf' ? node.leafId : leftmostLeafId(node.first)
@@ -21,7 +22,8 @@ function leafIdsOf(node: TerminalPaneLayoutNode, into: string[] = []): string[] 
 /** Reshape matching mounted leaves without recreating terminals; applyPaneLayoutGeometry owns ratios. Reject leaf mismatches unchanged and emit no layout edit/pushback for host-owned shape. */
 export function movePanesToMatchTree(
   host: PaneManagerHost,
-  layout: TerminalPaneLayoutNode
+  layout: TerminalPaneLayoutNode,
+  applyGeometry: () => void
 ): boolean {
   const callbacks = host.getDragCallbacks()
   const paneByLeafId = new Map<string, ManagedPaneInternal>()
@@ -32,6 +34,7 @@ export function movePanesToMatchTree(
   if (leafIds.length !== paneByLeafId.size || leafIds.some((id) => !paneByLeafId.has(id))) {
     return false
   }
+  const playMotion = capturePaneLayoutMotion(host.root, host.panes)
   const pane = (leafId: string): ManagedPaneInternal => paneByLeafId.get(leafId)!
   for (const leafId of leafIds.slice(1)) {
     detachPaneFromTree(pane(leafId), callbacks)
@@ -54,5 +57,7 @@ export function movePanesToMatchTree(
   callbacks.applyPaneOpacity()
   callbacks.applyDividerStyles()
   updateMultiPaneState(callbacks)
+  applyGeometry()
+  playMotion?.()
   return true
 }

@@ -1,0 +1,42 @@
+import { useAppStore } from '@/store'
+import { activateAndRevealWorkspaceWithOutcome } from '@/lib/workspace/activation/worktree-activation'
+import { openNewTerminalTabInWorkspace } from '@/store/terminals/terminal-active-workspace-creation'
+import { launchAgentInNewTabWithOutcome } from '@/lib/agent-session/launch/new-tab/launch-agent-in-new-tab'
+import { settleAgentTabLaunch } from '@/lib/agent-session/launch/new-tab/launch-agent-in-new-tab-host-agents'
+import { createNonSecureContextUuid } from '../../../../shared/non-secure-context-uuid'
+import { LOCAL_EXECUTION_HOST_ID, type ExecutionHostId } from '../../../../shared/execution-host'
+
+// RA 7 Dec: a project's + starts an agent straight away (no prompt bar), same path as the agent bar.
+export async function launchInWorkspace(
+  workspaceId: string,
+  agent: string,
+  hostId: ExecutionHostId = LOCAL_EXECUTION_HOST_ID
+): Promise<void> {
+  const opened = activateAndRevealWorkspaceWithOutcome(workspaceId, {
+    navigationIntent: 'user-open',
+    providesInitialSurface: true,
+    executionHostId: hostId
+  })
+  if (!('opened' in opened)) {
+    throw new Error('Could not open the project.')
+  }
+  if (agent === 'terminal') {
+    await openNewTerminalTabInWorkspace(useAppStore.getState, workspaceId)
+    return
+  }
+  const outcome = await settleAgentTabLaunch(
+    launchAgentInNewTabWithOutcome({
+      requestId: createNonSecureContextUuid(),
+      agent: agent as never,
+      worktreeId: workspaceId,
+      selectedExecutionHostId: hostId,
+      workspaceExecutionHostId: hostId,
+      requestedSurface: 'terminal',
+      prompt: '',
+      promptDelivery: 'submit-after-ready'
+    })
+  )
+  if (outcome.kind === 'cancelled' || outcome.kind === 'failed') {
+    throw new Error('Could not start the agent.')
+  }
+}

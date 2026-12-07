@@ -27,6 +27,7 @@ export type PaneSpawnHints = {
 export type PaneSplitOptions = Omit<PaneSpawnHints, 'placement'> & {
   ratio?: number
   leafId?: string
+  animate?: boolean
 }
 
 export type ClosedPaneInfo = {

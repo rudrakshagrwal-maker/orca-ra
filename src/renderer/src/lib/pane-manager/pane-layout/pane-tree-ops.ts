@@ -86,34 +86,14 @@ export function insertPaneNextTo(
   target: ManagedPaneInternal,
   zone: DropZone,
   callbacks: TreeOpsCallbacks
-): void {
+): HTMLElement | null {
   const targetContainer = target.container
-  const parent = targetContainer.parentElement
-  if (!parent) {
-    return
+  if (!targetContainer.parentElement) {
+    return null
   }
 
   const isVertical = zone === 'left' || zone === 'right'
   const sourceFirst = zone === 'left' || zone === 'top'
-
-  const targetFlex = targetContainer.style.flex || ''
-  const targetMinW = targetContainer.style.minWidth || ''
-  const targetMinH = targetContainer.style.minHeight || ''
-
-  const split = document.createElement('div')
-  split.className = `pane-split ${isVertical ? 'is-vertical' : 'is-horizontal'}`
-  split.style.display = 'flex'
-  split.style.flexDirection = isVertical ? 'row' : 'column'
-
-  if (parent.classList.contains('pane-split')) {
-    split.style.flex = targetFlex || '1 1 0%'
-    split.style.minWidth = targetMinW || '0'
-    split.style.minHeight = targetMinH || '0'
-    // Keep split overflow visible so negative divider ::after insets connect intersections; individual panes still clip.
-  } else {
-    split.style.width = '100%'
-    split.style.height = '100%'
-  }
 
   const divider = createDivider(isVertical, callbacks.getStyleOptions(), {
     refitPanesUnder: callbacks.refitPanesUnder,
@@ -122,26 +102,13 @@ export function insertPaneNextTo(
     onDividerRatiosCommitted: callbacks.onDividerRatiosCommitted
   })
 
-  applyPaneFlexStyle(source.container)
-  applyPaneFlexStyle(targetContainer)
-
   // Dispose WebGL before reparenting to free GPU slots; reattach after layout settles, as splitPane does.
   const sourceHadWebgl = !!source.webglAddon
   const targetHadWebgl = !!target.webglAddon
   disposeWebgl(source)
   disposeWebgl(target)
 
-  parent.replaceChild(split, targetContainer)
-
-  if (sourceFirst) {
-    split.appendChild(source.container)
-    split.appendChild(divider)
-    split.appendChild(targetContainer)
-  } else {
-    split.appendChild(targetContainer)
-    split.appendChild(divider)
-    split.appendChild(source.container)
-  }
+  wrapInSplit(targetContainer, source.container, isVertical, divider, { newPaneFirst: sourceFirst })
 
   const requestReparentFrame =
     callbacks.requestPaneReparentFrame ??
@@ -159,6 +126,7 @@ export function insertPaneNextTo(
     callbacks.safeFit(source)
     callbacks.safeFit(target)
   })
+  return divider
 }
 
 /**

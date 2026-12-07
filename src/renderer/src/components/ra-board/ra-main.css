@@ -1022,3 +1022,35 @@
 .ra-landing--embedded .ra-landing-pane {
   inset: 0;
 }
+
+/* RA 7 Dec: agent quick pick (replaces the prompt bar). */
+.ra-agent-quick-pick {
+  width: 280px;
+  padding: 6px;
+  border: 1px solid var(--ra-pane-edge);
+  border-radius: 12px;
+  background: var(--ra-pane);
+}
+
+.ra-agent-quick-row {
+  display: flex;
+  width: 100%;
+  height: 34px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--foreground);
+  font-size: 13px;
+  text-align: left;
+}
+
+.ra-agent-quick-row[data-active] {
+  background: #262626;
+}
+
+.ra-agent-quick-row kbd {
+  margin-left: auto;
+  color: var(--ra-meta);
+  font: 11px/1 'JetBrains Mono', ui-monospace, monospace;
+}

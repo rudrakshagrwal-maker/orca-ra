@@ -226,11 +226,12 @@
 }
 
 .ra-company-label {
-  /* RA 7 Dec: project names a little bigger and easier to click. */
-  min-height: 28px;
+  /* RA 7 Dec: project names bigger, brighter and easier to click. */
+  min-height: 30px;
   padding: 0 8px;
-  color: var(--ra-meta);
-  font-size: var(--ra-sidebar-text-size, 13px);
+  color: #b8b8b8;
+  font-size: calc(var(--ra-sidebar-text-size, 13px) + 1px);
+  font-weight: 500;
   text-transform: lowercase;
 }
 
@@ -654,4 +655,15 @@
 .ra-agent-row.ra-settings-nav-row {
   min-height: 32px;
   padding: 0 12px;
+}
+
+/* RA 7 Dec: every project shows its + (plain, like the toolbar +), not only on hover. */
+.ra-heading-line .ra-heading-action.ra-project-plus {
+  opacity: 1;
+  color: var(--ra-chrome-icon, var(--workbench-muted));
+}
+
+.ra-heading-action.ra-project-plus:hover {
+  background: none;
+  color: var(--foreground);
 }
