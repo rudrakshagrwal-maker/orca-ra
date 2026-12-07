@@ -1,11 +1,9 @@
 import { useLayoutEffect, useState, type RefObject } from 'react'
+import { CircleSlash } from 'lucide-react'
 import type { ManagedPane } from '@/lib/pane-manager/pane-manager-types'
 import { useAppStore } from '@/store'
 import { makePaneKey } from '../../../../../shared/workspace-layout/stable-pane-id'
-import { agentRowDisplayDotState } from '@/lib/agent-status/presentation/agent-row-dot-state'
-import { RaAgentTile, raNeedsYou, raProgramName, raShortPath } from '../../ra-board/RaAgentMark'
-import { resolveAgentRowState } from '../../../../../shared/agent-status/presentation/agent-row-decay-state'
-import { useNow } from '@/hooks/use-now'
+import { RaAgentTile, raProgramName, raShortPath } from '../../ra-board/RaAgentMark'
 import type { PaneCwdMap } from '../layout/split/resolve-split-cwd'
 
 export function TerminalPaneIdentity({
@@ -37,7 +35,6 @@ export function TerminalPaneIdentity({
   const tab = useAppStore((s) =>
     s.tabsByWorktree[worktreeId]?.find((candidate) => candidate.id === tabId)
   )
-  const now = useNow(15_000)
   const path = paneCwdRef.current.get(pane.id)?.cwd ?? cwd
   const agent = foreground?.shellForeground
     ? null
@@ -46,12 +43,7 @@ export function TerminalPaneIdentity({
       (tab?.agentLaunchPane?.leafId === pane.leafId && !tab.agentLaunchPane.outcome
         ? tab.launchAgent
         : null))
-  const state =
-    entry && agent
-      ? agentRowDisplayDotState({ entry, state: resolveAgentRowState(entry, now, true) })
-      : 'idle'
   const name = raProgramName(agent)
-  const needs = raNeedsYou(state)
   const [exitCode, setExitCode] = useState(pane.container.dataset.ptyExited)
   const pathTooltip = [
     path,
@@ -84,7 +76,7 @@ export function TerminalPaneIdentity({
   }, [pane.container, pane.id])
   return (
     <>
-      <RaAgentTile agent={agent} size={16} />
+      <RaAgentTile agent={agent} size={13} />
       <button
         className="ra-pane-program"
         type="button"
@@ -104,13 +96,13 @@ export function TerminalPaneIdentity({
           {raShortPath(path, homePath)}
         </span>
       ) : null}
-      {needs ? <span className="ra-needs-dot" role="img" aria-label="Needs you" /> : null}
-      <span className="ra-pane-spacer" />
       {exitCode !== undefined ? (
         <span className="ra-pane-exited" title={`Exit code ${exitCode}`}>
+          <CircleSlash size={11} aria-hidden />
           Exited
         </span>
       ) : null}
+      <span className="ra-pane-spacer" />
     </>
   )
 }

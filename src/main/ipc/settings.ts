@@ -65,7 +65,7 @@ export function registerSettingsHandlers(
   registerCustomAppIconHandlers(store)
   ipcMain.handle(
     'agentAwake:getStatus',
-    () => agentAwakeService?.getStatus() ?? { mode: 'off', active: false }
+    () => agentAwakeService?.getStatus() ?? { mode: 'off', active: false, workingAgentCount: 0 }
   )
   agentAwakeService?.subscribe?.((status) => {
     for (const window of BrowserWindow.getAllWindows()) {

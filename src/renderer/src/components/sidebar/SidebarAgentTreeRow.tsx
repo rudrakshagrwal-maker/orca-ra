@@ -1,6 +1,7 @@
 import { memo, useState } from 'react'
 import { Ellipsis, X } from 'lucide-react'
-import { AgentStateDot, type AgentDotState } from '@/components/AgentStateDot'
+import { AgentStateDot, agentStateLabel, type AgentDotState } from '@/components/AgentStateDot'
+import type { SidebarActivityStatus } from './sidebar-agent-list'
 import {
   RaAgentTile,
   RaPaneIconStack,
@@ -16,6 +17,7 @@ import {
 
 type Props = {
   displayLabel: string
+  terminalTitle?: string
   dotState?: AgentDotState
   highlighted: boolean
   isUnvisited?: boolean
@@ -33,12 +35,13 @@ type Props = {
   dragTabId?: string
   paneKey?: string
   agentType?: string
-  activity?: { status: string; age: string }
+  activity?: { status: SidebarActivityStatus; age: string; session?: string; message?: string }
 }
 
 export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
   agentType,
   displayLabel,
+  terminalTitle,
   dotState,
   highlighted,
   isUnvisited,
@@ -59,12 +62,21 @@ export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
 }: Props): React.JSX.Element {
   const needsYou = dotState !== undefined && raNeedsYou(dotState)
   const [menuOpen, setMenuOpen] = useState(false)
-  const tooltip = [displayLabel, workspaceName, path, question].filter(Boolean).join('\n')
+  const tooltip = [
+    terminalTitle ?? displayLabel,
+    workspaceName,
+    path,
+    dotState && agentStateLabel(dotState),
+    question
+  ]
+    .filter(Boolean)
+    .join('\n')
   const canToggleWorkers = Boolean(childAgentCount && onToggleChildAgents)
   return (
     <div
       className="ra-agent-row"
       data-current={highlighted || undefined}
+      data-exited={activationDisabled || undefined}
       data-muted={asleep || dotState === 'done' || activationDisabled || undefined}
       data-activity={activity ? '' : undefined}
       onContextMenu={(event) => {
@@ -95,7 +107,7 @@ export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
           </RaPaneIconStack>
           {needsYou || (!activity && isUnvisited) ? (
             <span
-              className="ra-needs-dot"
+              className={needsYou ? 'ra-needs-dot' : 'ra-needs-dot ra-unread-dot'}
               role="img"
               aria-label={needsYou ? 'Needs you' : 'Unread'}
             />
@@ -103,19 +115,28 @@ export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
         </span>
         <span className="ra-agent-copy">
           <span className="ra-agent-line">
-            <span className="ra-agent-title">{displayLabel}</span>
+            <span className="ra-agent-title">
+              {activity ? (terminalTitle ?? displayLabel) : displayLabel}
+            </span>
             {!activity && path ? <span className="ra-agent-path">{raShortPath(path)}</span> : null}
           </span>
           {activity ? (
             <span className="ra-activity-meta">
-              <span>{activity.status}</span>
+              <span data-activity-status={activity.session ? undefined : activity.status}>
+                {activity.session ?? activity.status}
+              </span>
               <span>{activity.age}</span>
+            </span>
+          ) : null}
+          {activity?.message ? (
+            <span className="ra-activity-message" title={activity.message}>
+              {activity.message}
             </span>
           ) : null}
         </span>
       </button>
-      {!activity && dotState && !needsYou && dotState !== 'idle' ? (
-        <AgentStateDot state={dotState} className="ra-row-state" />
+      {!activity && dotState === 'working' ? (
+        <AgentStateDot state="working" className="ra-row-state" />
       ) : null}
       {onClose ? (
         <button

@@ -17,11 +17,13 @@ export default function CommandPalette(): React.JSX.Element {
   const inWorkspace = useAppStore((s) => s.activeView === 'terminal' && Boolean(s.activeWorktreeId))
   const run = (action: KeybindingActionId): void => {
     close()
-    dispatchAppCommand(action, 'palette')
+    requestAnimationFrame(() => dispatchAppCommand(action, 'palette'))
   }
   return (
     <CommandDialog
       open
+      contentClassName="ra-command-palette"
+      overlayClassName="ra-command-palette-scrim"
       onOpenChange={(open) => {
         if (!open) {
           close()
@@ -29,7 +31,7 @@ export default function CommandPalette(): React.JSX.Element {
       }}
     >
       <CommandInput placeholder={t('ra.palette.search', 'Search commands…')} />
-      <CommandList className="p-2">
+      <CommandList>
         <CommandEmpty>{t('ra.palette.empty', 'No matching commands.')}</CommandEmpty>
         <CommandItem onSelect={() => run('app.newAgentBar')}>New agent</CommandItem>
         <CommandItem onSelect={() => run('app.openAgentsBoard')}>All agents</CommandItem>

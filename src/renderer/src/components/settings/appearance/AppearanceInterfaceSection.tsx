@@ -32,7 +32,6 @@ import {
   getLanguageEntries,
   getPaintedBackgroundEntry,
   getIdleAgentSleepEntry,
-  getThemeEntries,
   getTypographyEntries,
   getZoomEntries
 } from './appearance-search'
@@ -42,11 +41,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import type { UiLanguage } from '../../../../../shared/ui-language'
 import { matchesSettingsSearch, normalizeSettingsSearchQuery } from '../search/settings-search'
 import { translateSearchKeyword } from '../search/settings-search-keywords'
-import {
-  AppearanceThemeControl,
-  AppearanceThemeSlotSelect,
-  CodeEditorThemeSelect
-} from './themes/AppearanceThemeControl'
+import { AppearanceThemeSlotSelect, CodeEditorThemeSelect } from './themes/AppearanceThemeControl'
 import { useUiLanguagePickerLabels } from './use-appearance-picker-labels'
 
 type AppearanceInterfaceSectionProps = {
@@ -63,7 +58,6 @@ type AppearanceInterfaceSectionProps = {
 export function AppearanceInterfaceSection({
   settings,
   updateSettings,
-  applyTheme,
   fontSuggestions,
   isDesktopMac,
   isDesktopWindows,
@@ -75,24 +69,12 @@ export function AppearanceInterfaceSection({
   const languages = useUiLanguagePickerLabels()
   const themeSlots = [
     {
-      base: 'light' as const,
-      title: t('auto.components.settings.AppearanceInterfaceSection.lightTheme', 'Light theme')
-    },
-    {
       base: 'dark' as const,
       title: t('auto.components.settings.AppearanceInterfaceSection.darkTheme', 'Dark theme')
     }
   ]
   const editorThemeEntry = getCodeEditorThemeEntries()[0]
   const editorThemeSlots = [
-    {
-      base: 'light' as const,
-      title: t('settings.appearance.editorTheme.light', 'Light editor theme'),
-      description: t(
-        'settings.appearance.editorTheme.lightDescription',
-        'Code editor, diff and notebook colors while the app is light.'
-      )
-    },
     {
       base: 'dark' as const,
       title: t('settings.appearance.editorTheme.dark', 'Dark editor theme'),
@@ -108,8 +90,6 @@ export function AppearanceInterfaceSection({
   const languageEntry = getLanguageEntries()[0]
   const menuBarIconEntry = getMenuBarIconEntries({ showMenuBarIcon: true })[0]
   const systemTrayEntry = getSystemTrayEntries({ showSystemTray: true })[0]
-  const themeEntry = getThemeEntries()[0]
-  const themeLabel = t('auto.components.settings.AppearancePane.932ff1fbff', 'Theme')
   const idleAgentSleepEntry = getIdleAgentSleepEntry(t)
   const paintedBackgroundEntry = getPaintedBackgroundEntry(t)
   const paintingLibrary = window.api?.ui?.windowPaintings
@@ -144,50 +124,22 @@ export function AppearanceInterfaceSection({
 
   return (
     <div className="divide-y divide-border/40">
-      {SHOW_APP_THEME_SETTINGS ? (
-        <SearchableSetting
-          title={themeLabel}
-          description={themeEntry?.description}
-          keywords={themeEntry?.keywords ?? ['dark', 'light', 'system']}
-          forceVisible={forceVisiblePrimary}
-        >
-          <SettingsRow
-            label={themeLabel}
-            control={
-              <AppearanceThemeControl
-                label={themeLabel}
-                settings={settings}
-                updateSettings={updateSettings}
-                applyTheme={applyTheme}
-              />
-            }
-          />
-        </SearchableSetting>
-      ) : null}
-
       {paintingLibrary ? (
         <SearchableSetting {...paintedBackgroundEntry} forceVisible={forceVisiblePrimary}>
-          <SettingsRow
-            label={paintedBackgroundEntry.title}
-            control={
-              <SettingsSegmentedControl
-                ariaLabel={paintedBackgroundEntry.title}
-                value={settings.paintedBackground === true ? 'on' : 'off'}
-                onChange={(value) => updateSettings({ paintedBackground: value === 'on' })}
-                options={[
-                  { value: 'off', label: t('settings.appearance.paintingOff', 'Off') },
-                  { value: 'on', label: t('settings.appearance.paintingOn', 'On') }
-                ]}
-              />
-            }
-          />
-          {settings.paintedBackground === true && (
+          <div className="space-y-2 py-2">
+            <h3 data-settings-group-heading="">{paintedBackgroundEntry.title}</h3>
             <WindowPaintingPicker
               library={paintingLibrary}
+              enabled={settings.paintedBackground === true}
               selected={settings.windowPainting}
-              onSelect={(name) => updateSettings({ windowPainting: name })}
+              onSelect={(name) =>
+                updateSettings({
+                  paintedBackground: name !== undefined,
+                  ...(name === undefined ? {} : { windowPainting: name })
+                })
+              }
             />
-          )}
+          </div>
         </SearchableSetting>
       ) : null}
 

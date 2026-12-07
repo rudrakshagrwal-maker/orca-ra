@@ -1,17 +1,7 @@
 import type { PaneTitleOverlayRect } from './pane-title-overlay-rects'
 import { ImeInput } from '@/lib/text-input/ime/ime-text-field'
 import type { CSSProperties, RefObject } from 'react'
-import {
-  Copy,
-  Maximize2,
-  MessageSquarePlus,
-  RotateCcw,
-  Minimize2,
-  SquareSplitHorizontal,
-  SquareSplitVertical,
-  SquareTerminal,
-  X
-} from 'lucide-react'
+import { Maximize2, MessageSquarePlus, RotateCcw, Minimize2, SquareTerminal, X } from 'lucide-react'
 import type { ManagedPane } from '@/lib/pane-manager/pane-manager-types'
 import type { PaneManager } from '@/lib/pane-manager/pane-manager'
 import { Button } from '@/components/ui/button'
@@ -28,9 +18,9 @@ import { makePaneKey } from '../../../../../shared/workspace-layout/stable-pane-
 import { useAppStore } from '@/store'
 import { useWorktreeMap } from '@/store/slices/worktrees/listing/use-worktree-catalog'
 import { NativeChatSettingsButton } from '../../native-chat/appearance/NativeChatSettingsButton'
-import { copyTerminalPaneMenuSelection } from '../clipboard/terminal-pane-menu-copy-actions'
 import type { PaneCwdMap } from '../layout/split/resolve-split-cwd'
 import { TerminalPaneIdentity } from './TerminalPaneIdentity'
+import { ClaudeDiffPanelNoticeBanner } from '../provider-notices/claude-diff-panel/ClaudeDiffPanelNoticeBanner'
 
 type TerminalPaneHeaderOverlayProps = {
   tabId: string
@@ -54,6 +44,7 @@ type TerminalPaneHeaderOverlayProps = {
   hiddenStartupStyle: CSSProperties
   managerRef: RefObject<PaneManager | null>
   paneTransportsRef: RefObject<Map<number, PtyTransport>>
+  savedPtyIds?: Readonly<Record<string, string>>
   /** True for native chat’s return-to-terminal control; entering chat uses the conversation action. */
   canShowTerminal?: boolean
   /** Flip the active pane from the native chat view back to the terminal. */
@@ -61,7 +52,6 @@ type TerminalPaneHeaderOverlayProps = {
   canContinueAgentSessionInNewSession?: boolean
   onContinueAgentSessionInNewSession?: (pane: ManagedPane) => void
   onRemoveTitle: (paneId: number) => void
-  onSplitPane: (pane: ManagedPane, direction: 'vertical' | 'horizontal') => void
   onZoomPane: (paneId: number) => void
   onPaneTitleContextMenu: (event: React.MouseEvent<HTMLElement>, paneId: number) => void
   onStartRename: (paneId: number) => void
@@ -93,12 +83,12 @@ export default function TerminalPaneHeaderOverlay({
   hiddenStartupStyle,
   managerRef,
   paneTransportsRef,
+  savedPtyIds,
   canShowTerminal,
   onShowTerminal,
   canContinueAgentSessionInNewSession,
   onContinueAgentSessionInNewSession,
   onRemoveTitle,
-  onSplitPane,
   onZoomPane,
   onPaneTitleContextMenu,
   onStartRename,
@@ -128,6 +118,8 @@ export default function TerminalPaneHeaderOverlay({
         const isEditing = renamingPaneId === pane.id
         const overlayRect = paneTitleOverlayRects[pane.id]
         const isActivePane = activePaneId === pane.id
+        const ptyId =
+          paneTransportsRef.current.get(pane.id)?.getPtyId() ?? savedPtyIds?.[pane.leafId]
         const closeLabel = terminalPaneCloseLabel(paneCount, t)
         const showCloseButton = canCloseTerminalPane({ paneCount, showSplitButton, isTabPinned })
         if (!terminalContentVisible || !overlayRect) {
@@ -211,6 +203,15 @@ export default function TerminalPaneHeaderOverlay({
                   title={title}
                   onRename={() => onStartRename(pane.id)}
                 />
+                {ptyId ? (
+                  <ClaudeDiffPanelNoticeBanner
+                    key={ptyId}
+                    ptyId={ptyId}
+                    tabId={tabId}
+                    leafId={pane.leafId}
+                    container={pane.container}
+                  />
+                ) : null}
                 <div className="pane-title-actions ra-pane-actions">
                   {canShowTerminal && isActivePane ? (
                     <Tooltip>
@@ -236,34 +237,6 @@ export default function TerminalPaneHeaderOverlay({
                       </TooltipContent>
                     </Tooltip>
                   ) : null}
-                  {showSplitButton ? (
-                    <>
-                      <button
-                        type="button"
-                        title="Split right"
-                        aria-label="Split right"
-                        onClick={() => onSplitPane(pane, 'vertical')}
-                      >
-                        <SquareSplitVertical />
-                      </button>
-                      <button
-                        type="button"
-                        title="Split down"
-                        aria-label="Split down"
-                        onClick={() => onSplitPane(pane, 'horizontal')}
-                      >
-                        <SquareSplitHorizontal />
-                      </button>
-                    </>
-                  ) : null}
-                  <button
-                    type="button"
-                    title="Copy selection"
-                    aria-label="Copy selection"
-                    onClick={() => void copyTerminalPaneMenuSelection(pane)}
-                  >
-                    <Copy />
-                  </button>
                   {canContinueAgentSessionInNewSession && isActivePane ? (
                     <button
                       type="button"
@@ -284,6 +257,7 @@ export default function TerminalPaneHeaderOverlay({
                   {title ? (
                     <button
                       type="button"
+                      className="ra-pane-action-on-hover"
                       title="Remove pane title"
                       aria-label="Remove pane title"
                       onClick={() => onRemoveTitle(pane.id)}
@@ -306,7 +280,7 @@ export default function TerminalPaneHeaderOverlay({
                       type="button"
                       title={closeLabel}
                       aria-label={closeLabel}
-                      className="ra-pane-close"
+                      className={paneCount === 1 ? 'ra-pane-action-on-hover' : undefined}
                       onClick={() => onClosePane(pane.id)}
                     >
                       <X />

@@ -62,8 +62,23 @@ export function SidebarComputerAwakeMenu(): React.JSX.Element {
     },
     { mode: 'on', label: t('auto.components.settings.agent-awake-copy.always', 'Always') }
   ]
-  const modeLabel = options.find((option) => option.mode === status?.mode)?.label
-  const label = modeLabel ? `${getAgentAwakeTitle(t)}: ${modeLabel}` : getAgentAwakeTitle(t)
+  let label = getAgentAwakeTitle(t)
+  if (status) {
+    if (!status.active) {
+      label = t('components.sidebar.computerAwake.sleepAllowed', 'Sleep allowed')
+    } else if (status.mode === 'on') {
+      label = t('components.sidebar.computerAwake.alwaysHolding', 'Awake: always')
+    } else {
+      label = t(
+        'components.sidebar.computerAwake.agentsHolding',
+        'Keeping awake: {{count}} agents working',
+        {
+          count: status.workingAgentCount,
+          defaultValue_one: 'Keeping awake: {{count}} agent working'
+        }
+      )
+    }
+  }
 
   const setMode = async (mode: ComputerAwakeMode): Promise<void> => {
     setSaving(true)
@@ -92,14 +107,13 @@ export function SidebarComputerAwakeMenu(): React.JSX.Element {
               variant="ghost"
               size="icon-xs"
               type="button"
+              className="ra-awake-button"
+              data-holding-awake={status?.active || undefined}
               aria-label={label}
               disabled={!status || saving}
             >
               <Coffee
-                className={cn(
-                  'size-3.5',
-                  status?.active ? 'text-foreground' : 'text-muted-foreground'
-                )}
+                className={cn('size-3.5', status?.active ? 'text-foreground' : 'text-ra-meta')}
               />
             </Button>
           </DropdownMenuTrigger>

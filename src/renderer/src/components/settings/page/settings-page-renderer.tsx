@@ -55,7 +55,8 @@ export function renderSettingsPage(
   t: Translate = translate
 ): React.JSX.Element {
   const { model, interactions, navigation, actions, view } = context
-  const hasSection = (id: string): boolean => navigation.navSections.some((section) => section.id === id)
+  const hasSection = (id: string): boolean =>
+    navigation.navSections.some((section) => section.id === id)
   return (
     <div
       ref={interactions.setSettingsRootNode}
@@ -90,7 +91,8 @@ export function renderSettingsPage(
           onGeneral={() => void actions.scrollToSection('general')}
           onClose={interactions.closeSettingsPageWithPromptGuard}
           hostPicker={
-            SHOW_REMOTE_SERVER_UI && !model.isWebClient &&
+            SHOW_REMOTE_SERVER_UI &&
+            !model.isWebClient &&
             shouldShowSettingsHostScopePicker(
               model.settingsHostScope,
               model.runtimeEnvironments
@@ -115,9 +117,9 @@ export function renderSettingsPage(
         >
           <div
             className={cn(
-              'mx-auto flex w-full flex-col gap-6 px-8 pt-6',
+              'mx-auto flex w-full flex-col gap-5 px-4 pt-5 sm:px-8',
               view.isFocusedShortcutsPane ? 'h-full pb-6' : 'pb-24',
-              view.isFocusedSetupGuidePane || view.isWidePluginsPane ? 'max-w-6xl' : 'max-w-[784px]'
+              view.isFocusedSetupGuidePane || view.isWidePluginsPane ? 'max-w-6xl' : 'max-w-[744px]'
             )}
           >
             {navigation.visibleNavSections.length === 0 ? (
@@ -141,7 +143,9 @@ export function renderSettingsPage(
                     {renderTerminalSettingsSection(context, t)}
                     {/* RA: retain embedded browser preferences. */}
                     {renderBrowserSettingsSection(context, t)}
-                    {hasSection('quick-commands') ? renderQuickCommandsSettingsSection(context, t) : null}
+                    {hasSection('quick-commands')
+                      ? renderQuickCommandsSettingsSection(context, t)
+                      : null}
                     {renderAppearanceSettingsSection(context, t)}
                     {renderShortcutsSettingsSection(context, t)}
                     {hasSection('servers') ? renderServersSettingsSection(context, t) : null}

@@ -56,6 +56,8 @@ export type GlobalSettingsBase = AntigravityChatAuthSettings &
     paintedBackground?: boolean
     windowPainting?: string | null
     sidebarTextSize?: 13 | 14 | 15
+    workspaceTabsLayout?: 'left' | 'above'
+    workspaceTabsFill?: boolean
     /** Minutes of quiet before sleeping a resumable background agent. Zero disables sleep. */
     sleepIdleAgentsAfter?: IdleAgentSleepMinutes
   }

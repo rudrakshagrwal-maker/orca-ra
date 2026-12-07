@@ -5,7 +5,6 @@ import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-rec
 import { useWorktreeMap } from '@/store/slices/worktrees/listing/use-worktree-catalog'
 import { useSidebarHostScopeOptions } from '@/components/sidebar/worktree-list/controls/use-sidebar-host-scope-options'
 import { sidebarMachineName } from '@/components/sidebar/SidebarToolbar'
-import { ShortcutKeyCombo } from '@/components/ShortcutKeyCombo'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import {
   Command,
@@ -21,7 +20,11 @@ import { addAppKeyListener, removeAppKeyListener } from '@/lib/keyboard/app-keyb
 import { getShortcutPlatform } from '@/lib/keyboard/shortcut-platform'
 import { textInputOwnsComposition } from '../../../shared/text-input-shortcut-policy'
 import { lazyWithRetry } from './startup/lazy-with-retry'
-import { LOCAL_EXECUTION_HOST_ID, type ExecutionHostId } from '../../../shared/execution-host'
+import {
+  ALL_EXECUTION_HOSTS_SCOPE,
+  LOCAL_EXECUTION_HOST_ID,
+  type ExecutionHostId
+} from '../../../shared/execution-host'
 import {
   indexExecutionHostsById,
   pickerExecutionHosts
@@ -42,6 +45,10 @@ export function WorkspaceMachineChip(): React.JSX.Element {
     getActiveSidebarWorkspaceId(s.activeWorkspaceKey, s.activeWorktreeId)
   )
   const activeHostId = useAppStore((s) => s.activeWorkspaceExecutionHostId)
+  const repos = useAppStore((s) => s.repos)
+  const hostScope = useAppStore((s) => s.workspaceHostScope)
+  const visibleHostIds = useAppStore((s) => s.visibleWorkspaceHostIds)
+  const setHostScope = useAppStore((s) => s.setWorkspaceHostScope)
   const worktrees = useWorktreeMap()
   const folders = useAppStore(selectFolderWorkspaces)
   const projectGroups = useAppStore((s) => s.projectGroups)
@@ -97,6 +104,8 @@ export function WorkspaceMachineChip(): React.JSX.Element {
       (item) =>
         item.id === activeId && item.hostId === hostsById.get(activeHostId ?? item.hostId)?.id
     ) ?? sessions.find((item) => item.id === activeId)
+  const activeRepoId = activeId ? worktrees.get(activeId)?.repoId : undefined
+  const projectName = repos.find((repo) => repo.id === activeRepoId)?.displayName ?? session?.name
   const hostId = activeHostId ?? session?.hostId ?? LOCAL_EXECUTION_HOST_ID
   const host = hostsById.get(hostId)
   const Icon = hostId === LOCAL_EXECUTION_HOST_ID ? Laptop : Globe
@@ -173,9 +182,9 @@ export function WorkspaceMachineChip(): React.JSX.Element {
       <Popover open={open} onOpenChange={changeOpen}>
         <PopoverTrigger asChild>
           <button type="button" className="ra-machine-chip" aria-label="Choose session">
-            <Icon size={15} aria-hidden="true" />
+            <Icon size={16} aria-hidden="true" />
             <span className="ra-machine-chip-copy">
-              <strong>{session?.name ?? machineName}</strong>
+              <strong title={projectName}>{projectName ?? 'No session'}</strong>
               <small>{machineName}</small>
             </span>
           </button>
@@ -184,7 +193,7 @@ export function WorkspaceMachineChip(): React.JSX.Element {
           ref={content}
           align="start"
           aria-label={addingHost ? 'Add remote host' : 'Choose session'}
-          className="w-64 p-1"
+          className="ra-menu-surface ra-session-picker w-[300px] max-w-[calc(100vw-12px)] p-1.5"
           onOpenAutoFocus={(event) => {
             event.preventDefault()
             input.current?.focus()
@@ -214,6 +223,7 @@ export function WorkspaceMachineChip(): React.JSX.Element {
                 ref={input}
                 value={query}
                 onValueChange={setQuery}
+                iconClassName="hidden"
                 placeholder="Filter or create..."
               />
               <CommandList>
@@ -249,7 +259,6 @@ export function WorkspaceMachineChip(): React.JSX.Element {
                         <CommandItem
                           key={`${item.hostId}:${item.id}`}
                           value={`${item.hostId}:${item.id}`}
-                          selection="palette"
                           onSelect={() => select(item)}
                         >
                           <Check
@@ -260,10 +269,9 @@ export function WorkspaceMachineChip(): React.JSX.Element {
                             {item.name}
                           </span>
                           {item.shortcut <= 9 ? (
-                            <ShortcutKeyCombo
-                              keys={[mac ? '⌘' : 'Ctrl', String(item.shortcut)]}
-                              keyCapClassName="min-w-0 px-1 py-0 text-3xs"
-                            />
+                            <kbd className="shrink-0 font-sans text-[11px] text-ra-meta">
+                              {mac ? '⌘' : 'Ctrl'} {item.shortcut}
+                            </kbd>
                           ) : null}
                         </CommandItem>
                       ))}
@@ -271,23 +279,34 @@ export function WorkspaceMachineChip(): React.JSX.Element {
                   )
                 })}
                 <CommandSeparator alwaysRender />
-                <CommandItem
-                  value="new-session"
-                  selection="palette"
-                  onSelect={() => create(hostId)}
-                >
+                <CommandItem value="new-session" onSelect={() => create(hostId)}>
                   <Plus className="size-3.5" />
                   <span className="truncate">
                     {query.trim() ? `New session “${query.trim()}”` : 'New session'}
                   </span>
                 </CommandItem>
-                <CommandItem
-                  value="remote-host"
-                  selection="palette"
-                  onSelect={() => setAddingHost(true)}
-                >
+                <CommandItem value="remote-host" onSelect={() => setAddingHost(true)}>
                   <Globe className="size-3.5" /> Add remote host...
                 </CommandItem>
+                <CommandSeparator alwaysRender />
+                <CommandGroup heading="Sidebar host filter">
+                  {([ALL_EXECUTION_HOSTS_SCOPE, LOCAL_EXECUTION_HOST_ID] as const).map((scope) => {
+                    const checked =
+                      scope === hostScope &&
+                      (scope !== ALL_EXECUTION_HOSTS_SCOPE || visibleHostIds === null)
+                    return (
+                      <CommandItem
+                        key={scope}
+                        value={`host-filter:${scope}`}
+                        onSelect={() => setHostScope(scope)}
+                      >
+                        <Check className={`size-3.5 ${checked ? '' : 'invisible'}`} aria-hidden />
+                        {scope === ALL_EXECUTION_HOSTS_SCOPE ? 'All hosts' : 'This laptop'}
+                        {checked ? <span className="sr-only"> (current filter)</span> : null}
+                      </CommandItem>
+                    )
+                  })}
+                </CommandGroup>
               </CommandList>
             </Command>
           )}
@@ -327,17 +346,13 @@ function RemoteHostSearch({
       />
       <CommandList>
         {!pairingLink ? (
-          <CommandItem value="ssh" selection="palette" onSelect={() => onSelect('ssh', address)}>
+          <CommandItem value="ssh" onSelect={() => onSelect('ssh', address)}>
             <Globe className="size-3.5" />{' '}
             <span className="truncate">{address ? `Add SSH host ${address}` : 'Add SSH host'}</span>
           </CommandItem>
         ) : null}
         {!address || pairingLink ? (
-          <CommandItem
-            value="server"
-            selection="palette"
-            onSelect={() => onSelect('server', address)}
-          >
+          <CommandItem value="server" onSelect={() => onSelect('server', address)}>
             <Globe className="size-3.5" /> Pair Orca server
           </CommandItem>
         ) : null}

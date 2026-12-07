@@ -7,19 +7,23 @@ import {
   ContextMenuItem,
   ContextMenuTrigger
 } from '@/components/ui/context-menu'
-import { useShortcutLabel } from '../hooks/useShortcutLabel'
+import { useShortcutKeyDetails } from '../hooks/useShortcutLabel'
+import { ShortcutKeyCombo } from '@/components/ShortcutKeyCombo'
 import { useAppStore } from '../store/index'
 import { hasCustomTitleBar, hasMacTrafficLights } from './app-window-chrome'
 import type { AppChromeLayout } from './use-app-chrome-layout'
 import { WorkspaceMachineChip } from './WorkspaceMachineChip'
+import { showWorkspaceTabsInSidebar } from './chrome/workspace-tabs-chrome'
 
 /** Reuse left chrome across full-width and sidebar-width headers so controls/popovers stay consistent. */
 export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): React.JSX.Element {
   const t = useTranslate()
-  const sidebarOwnsChrome = layout.sidebarOpen && layout.leftTitlebarChromeLayout.shouldMount
+  const tabsAbove = layout.workspaceTabsLayout === 'above'
+  const sidebarOwnsChrome =
+    !tabsAbove && layout.sidebarOpen && layout.leftTitlebarChromeLayout.shouldMount
   const toggleSidebar = useAppStore((s) => s.toggleSidebar)
   const updateSettings = useAppStore((s) => s.updateSettings)
-  const leftSidebarShortcutLabel = useShortcutLabel('sidebar.left.toggle')
+  const leftSidebarShortcut = useShortcutKeyDetails('sidebar.left.toggle')
 
   return (
     // Measure the whole row for tab-strip spacing. w-max prevents the collapsed w-0 wrapper shrinking Windows text to one glyph.
@@ -32,7 +36,7 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
       <div className="flex h-full min-w-0 items-center">
         {hasMacTrafficLights && !layout.isFullScreen ? (
           <div className="titlebar-traffic-light-pad" />
-        ) : hasCustomTitleBar && !sidebarOwnsChrome ? (
+        ) : hasCustomTitleBar && !layout.workspaceTabsLayout && !sidebarOwnsChrome ? (
           /* RA 2 Dec: no logo in the titlebar; application-menu access only. */
           <Tooltip>
             <TooltipTrigger asChild>
@@ -52,25 +56,28 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
         ) : (
           <div className="pl-2" />
         )}
-        {layout.showSidebar && !hasCustomTitleBar && layout.showTitlebarAppName && (
-          <ContextMenu>
-            <ContextMenuTrigger asChild>
-              <div className="titlebar-app-name" aria-label={t('auto.App.5096cbbc86', 'Orca')}>
-                <span className="titlebar-app-name-main">{t('auto.App.5096cbbc86', 'Orca')}</span>
-              </div>
-            </ContextMenuTrigger>
-            <ContextMenuContent>
-              <ContextMenuItem
-                onSelect={() => {
-                  void updateSettings({ showTitlebarAppName: false })
-                }}
-              >
-                {t('auto.App.e81217c1b7', 'Hide App Name')}
-              </ContextMenuItem>
-            </ContextMenuContent>
-          </ContextMenu>
-        )}
-        {!sidebarOwnsChrome && (
+        {layout.showSidebar &&
+          !layout.workspaceTabsLayout &&
+          !hasCustomTitleBar &&
+          layout.showTitlebarAppName && (
+            <ContextMenu>
+              <ContextMenuTrigger asChild>
+                <div className="titlebar-app-name" aria-label={t('auto.App.5096cbbc86', 'Orca')}>
+                  <span className="titlebar-app-name-main">{t('auto.App.5096cbbc86', 'Orca')}</span>
+                </div>
+              </ContextMenuTrigger>
+              <ContextMenuContent>
+                <ContextMenuItem
+                  onSelect={() => {
+                    void updateSettings({ showTitlebarAppName: false })
+                  }}
+                >
+                  {t('auto.App.e81217c1b7', 'Hide App Name')}
+                </ContextMenuItem>
+              </ContextMenuContent>
+            </ContextMenu>
+          )}
+        {!sidebarOwnsChrome && !layout.workspaceTabsLayout && (
           <Tooltip>
             <TooltipTrigger asChild>
               <button
@@ -91,22 +98,19 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
             <TooltipTrigger asChild>
               <button
                 className="sidebar-toggle"
-                onClick={toggleSidebar}
+                onClick={tabsAbove ? showWorkspaceTabsInSidebar : toggleSidebar}
                 aria-label={t('auto.App.e4b9e7dff7', 'Toggle sidebar')}
               >
                 <PanelLeft size={16} />
               </button>
             </TooltipTrigger>
             <TooltipContent side="bottom" sideOffset={6}>
-              {t('auto.App.ce37cf5279', 'Toggle sidebar ({{value0}})', {
-                value0: leftSidebarShortcutLabel
-              })}
+              {t('auto.App.e4b9e7dff7', 'Toggle sidebar')}
+              <ShortcutKeyCombo {...leftSidebarShortcut} />
             </TooltipContent>
           </Tooltip>
         )}
-        {layout.activeView === 'terminal' && !layout.creationLayoutActive ? (
-          <WorkspaceMachineChip />
-        ) : null}
+        {layout.workspaceTabsLayout ? <WorkspaceMachineChip /> : null}
       </div>
     </div>
   )

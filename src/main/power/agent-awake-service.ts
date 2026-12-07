@@ -107,23 +107,13 @@ export class AgentAwakeService {
 
   /** Renew one accepted observation without rescanning every active agent. */
   observeStatusFreshness(status: AgentAwakeStatus): void {
-    if (!this.statusLease.renew(status)) {
-      if (this.mode === 'auto' && this.lastPublishedStatus?.active === true) {
-        this.refresh('status-freshness')
-      }
-      return
-    }
-    if (this.mode === 'auto' && this.lastPublishedStatus?.active !== true) {
-      this.applyAwakeDecision('status-freshness', 1)
+    if (this.statusLease.renew(status)) {
+      this.refresh('status-freshness')
     }
   }
 
   getStatus(): ComputerAwakeStatus {
-    const workingAgentCount = this.getEligibleRunningStatusCount()
-    return {
-      mode: this.mode,
-      active: this.mode === 'on' || (this.mode === 'auto' && workingAgentCount > 0)
-    }
+    return this.lastPublishedStatus ?? { mode: this.mode, active: false, workingAgentCount: 0 }
   }
 
   /** Agents this runtime has seen working recently, independent of the awake setting. */
@@ -151,27 +141,27 @@ export class AgentAwakeService {
 
   private applyAwakeDecision(reason: string, runningStatusCount: number): void {
     const shouldBlock = this.mode === 'on' || (this.mode === 'auto' && runningStatusCount > 0)
+    let active = false
     if (shouldBlock) {
-      const macosAssertionActive = this.startMacosAssertion(reason)
-      if (this.platform !== 'darwin' || !macosAssertionActive) {
-        this.startBlocker(reason, runningStatusCount)
-      } else {
+      const macosAssertionActive = this.platform === 'darwin' && this.startMacosAssertion(reason)
+      if (macosAssertionActive) {
         this.stopBlocker('macos-assertion-active', runningStatusCount)
       }
+      active = macosAssertionActive || this.startBlocker(reason, runningStatusCount)
       this.startLinuxAssertion(reason)
     } else {
       this.stopBlocker(reason, runningStatusCount)
       this.stopMacosAssertion(reason)
       this.stopLinuxAssertion(reason)
     }
-    this.publishStatus(shouldBlock)
+    this.publishStatus({ mode: this.mode, active, workingAgentCount: runningStatusCount })
   }
 
-  private publishStatus(active: boolean): void {
-    const status = { mode: this.mode, active }
+  private publishStatus(status: ComputerAwakeStatus): void {
     if (
       this.lastPublishedStatus?.mode === status.mode &&
-      this.lastPublishedStatus.active === status.active
+      this.lastPublishedStatus.active === status.active &&
+      this.lastPublishedStatus.workingAgentCount === status.workingAgentCount
     ) {
       return
     }
@@ -185,16 +175,14 @@ export class AgentAwakeService {
     return this.statusLease.countEligible()
   }
 
-  private startBlocker(reason: string, runningStatusCount: number): void {
-    if (this.blockerId !== null) {
-      if (this.reconcileBlocker('start-reconcile')) {
-        return
-      }
+  private startBlocker(reason: string, runningStatusCount: number): boolean {
+    if (this.reconcileBlocker('start-reconcile')) {
+      return true
     }
     try {
       const id = this.blocker.start('prevent-display-sleep')
       this.blockerId = id
-      this.reconcileBlocker('post-start')
+      return this.reconcileBlocker('post-start')
     } catch (err) {
       this.logger.warn('[agent-awake] failed to start blocker', {
         reason,
@@ -202,6 +190,7 @@ export class AgentAwakeService {
         runningStatusCount,
         error: err
       })
+      return false
     }
   }
 

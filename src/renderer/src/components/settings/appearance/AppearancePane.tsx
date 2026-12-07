@@ -1,16 +1,14 @@
 import type React from 'react'
-import { useLayoutEffect, useState } from 'react'
-import { AppWindow, PanelLeft, TerminalSquare } from 'lucide-react'
+import { useLayoutEffect } from 'react'
 
 import type { GlobalSettings } from '../../../../../shared/global-settings-types'
 
-import { AppearanceSection } from './AppearanceSection'
 import { AppearanceInterfaceSection } from './AppearanceInterfaceSection'
 import { AppearanceWindowSidebarSection } from './AppearanceWindowSidebarSection'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { SettingsRow, SettingsSegmentedControl } from '../form-controls/SettingsFormControls'
-import { matchesSettingsSearch, normalizeSettingsSearchQuery } from '../search/settings-search'
+import { matchesSettingsSearch } from '../search/settings-search'
 import { useAppStore } from '../../../store/index'
 import { USAGE_PERCENTAGE_DISPLAY_SETTING_ID } from './appearance-usage-percentage-search'
 import { getAppIconEntries } from './appearance-app-icon-search'
@@ -20,7 +18,6 @@ import {
   getLayoutEntries,
   getIdleAgentSleepEntry,
   getPaintedBackgroundEntry,
-  getThemeEntries,
   getTypographyEntries,
   getZoomEntries
 } from './appearance-search'
@@ -34,11 +31,8 @@ import { AppIconSelector } from './AppIconSelector'
 import { normalizeAppIconId } from '../../../../../shared/app-icon'
 import { getRendererAppPlatform } from '@/app-shell/platform/renderer-app-platform'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
-import { SHOW_APP_THEME_SETTINGS } from '@/app-shell/fork-surface-visibility'
 import { SHOW_UI_LANGUAGE_SETTING } from '@/i18n/supported-languages'
 import { useTranslate } from '@/i18n/use-translate'
-
-import { resolveInterfaceSectionSummary } from './appearance-interface-summary'
 
 type AppearancePaneProps = {
   settings: GlobalSettings
@@ -51,14 +45,6 @@ type AppearancePaneProps = {
   terminalConfigImport: UseTerminalConfigImportReturn
   warpThemes: UseWarpThemeImportReturn
 }
-
-type AppearanceSectionKey = 'interface' | 'terminal' | 'window'
-
-const ALL_APPEARANCE_SECTIONS = [
-  'interface',
-  'terminal',
-  'window'
-] as const satisfies readonly AppearanceSectionKey[]
 
 export function AppearancePane({
   settings,
@@ -77,32 +63,16 @@ export function AppearancePane({
   const clearAppearanceAccordionDeepLink = useAppStore(
     (state) => state.clearAppearanceAccordionDeepLink
   )
-  const isSearching = normalizeSettingsSearchQuery(searchQuery).length > 0
   const isWebClient = isWebClientLocation()
   // Windows web clients have no local system tray; require desktop Electron.
   const isDesktopWindows = getRendererAppPlatform() === 'win32' && !isWebClient
   const isDesktopMac = getRendererAppPlatform() === 'darwin' && !isWebClient
 
-  // Expand by default so Terminal/Window controls remain discoverable; sections still collapse independently.
-  const [openSections, setOpenSections] = useState<ReadonlySet<AppearanceSectionKey>>(
-    () => new Set(ALL_APPEARANCE_SECTIONS)
-  )
-
-  // Expand deep-link parents before scrolling so the target row is visible.
   useLayoutEffect(() => {
     if (!appearanceAccordionDeepLink) {
       return
     }
-    setOpenSections((current) => {
-      if (current.has(appearanceAccordionDeepLink)) {
-        return current
-      }
-      const next = new Set(current)
-      next.add(appearanceAccordionDeepLink)
-      return next
-    })
     clearAppearanceAccordionDeepLink()
-    // Scroll next frame after synchronous expansion so the target has nonzero height.
     const frameId = requestAnimationFrame(() => {
       document
         .getElementById(USAGE_PERCENTAGE_DISPLAY_SETTING_ID)
@@ -113,6 +83,13 @@ export function AppearancePane({
     }
   }, [appearanceAccordionDeepLink, clearAppearanceAccordionDeepLink])
   const interfaceTitle = t('auto.components.settings.AppearancePane.interfaceTitle', 'Interface')
+  const tabsLayout = {
+    title: t('settings.appearance.toolbarLayout', 'Toolbar layout'),
+    keywords: ['tabs', 'sidebar']
+  }
+  const tabsFill = {
+    title: t('settings.appearance.workspaceTabsFill', 'Tabs fill available space')
+  }
   const sidebarTextSize = {
     title: t('settings.appearance.sidebarTextSize', 'Sidebar text size'),
     keywords: ['sidebar', 'font', 'size']
@@ -129,10 +106,11 @@ export function AppearancePane({
 
   const interfaceSearchEntries = [
     { title: interfaceTitle },
+    tabsLayout,
+    tabsFill,
     sidebarTextSize,
     ...(isWebClient ? [] : [getIdleAgentSleepEntry(t)]),
     ...(window.api?.ui?.windowPaintings ? [getPaintedBackgroundEntry(t)] : []),
-    ...(SHOW_APP_THEME_SETTINGS ? getThemeEntries() : []),
     ...getCodeEditorThemeEntries(),
     ...getZoomEntries(),
     ...getTypographyEntries(),
@@ -162,48 +140,10 @@ export function AppearancePane({
   const terminalLabelMatches = matchesSettingsSearch(searchQuery, { title: terminalTitle })
   const appIconMatches = matchesSettingsSearch(searchQuery, getAppIconEntries())
 
-  // Search reveals matching sections, including advanced controls, without replacing saved disclosure state.
-  function isSectionOpen(key: AppearanceSectionKey): boolean {
-    if (isSearching) {
-      return key === 'interface'
-        ? interfaceMatches
-        : key === 'terminal'
-          ? terminalMatches
-          : windowMatches
-    }
-    return openSections.has(key)
-  }
-
-  function toggleSection(key: AppearanceSectionKey): void {
-    setOpenSections((current) => {
-      const next = new Set(current)
-      if (next.has(key)) {
-        next.delete(key)
-      } else {
-        next.add(key)
-      }
-      return next
-    })
-  }
-
-  const interfaceSummary = resolveInterfaceSectionSummary(settings, t)
-  const terminalSummary = `${
-    settings.terminalFontFamily ||
-    t('auto.components.settings.AppearancePane.terminalDefaultFont', 'Default font')
-  } · ${settings.terminalFontSize}px`
-
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-6">
       {interfaceMatches ? (
-        <AppearanceSection
-          id="interface"
-          icon={<AppWindow aria-hidden="true" />}
-          title={interfaceTitle}
-          summary={interfaceSummary}
-          open={isSectionOpen('interface')}
-          onToggle={() => toggleSection('interface')}
-          toggleDisabled={isSearching}
-        >
+        <SettingsGroup>
           <AppearanceInterfaceSection
             settings={settings}
             updateSettings={updateSettings}
@@ -214,6 +154,42 @@ export function AppearancePane({
             isDesktopWindows={isDesktopWindows}
             forceVisiblePrimary={interfaceLabelMatches}
           />
+          <SearchableSetting {...tabsLayout} forceVisible={interfaceLabelMatches}>
+            <SettingsRow
+              label={tabsLayout.title}
+              control={
+                <SettingsSegmentedControl
+                  ariaLabel={tabsLayout.title}
+                  value={settings.workspaceTabsLayout ?? 'left'}
+                  options={
+                    [
+                      { value: 'left', label: t('settings.appearance.tabsLeft', 'Left sidebar') },
+                      { value: 'above', label: t('settings.appearance.tabsAbove', 'Above') }
+                    ] as const
+                  }
+                  onChange={(value) => updateSettings({ workspaceTabsLayout: value })}
+                />
+              }
+            />
+          </SearchableSetting>
+          <SearchableSetting {...tabsFill} forceVisible={interfaceLabelMatches}>
+            <SettingsRow
+              label={tabsFill.title}
+              control={
+                <SettingsSegmentedControl
+                  ariaLabel={tabsFill.title}
+                  value={settings.workspaceTabsFill ? 'on' : 'off'}
+                  options={
+                    [
+                      { value: 'off', label: t('settings.appearance.tabsFillOff', 'Off') },
+                      { value: 'on', label: t('settings.appearance.tabsFillOn', 'On') }
+                    ] as const
+                  }
+                  onChange={(value) => updateSettings({ workspaceTabsFill: value === 'on' })}
+                />
+              }
+            />
+          </SearchableSetting>
           <SearchableSetting {...sidebarTextSize} forceVisible={interfaceLabelMatches}>
             <SettingsRow
               label={sidebarTextSize.title}
@@ -230,19 +206,11 @@ export function AppearancePane({
               }
             />
           </SearchableSetting>
-        </AppearanceSection>
+        </SettingsGroup>
       ) : null}
 
       {terminalMatches ? (
-        <AppearanceSection
-          id="terminal"
-          icon={<TerminalSquare aria-hidden="true" />}
-          title={terminalTitle}
-          summary={terminalSummary}
-          open={isSectionOpen('terminal')}
-          onToggle={() => toggleSection('terminal')}
-          toggleDisabled={isSearching}
-        >
+        <SettingsGroup title={terminalTitle}>
           <TerminalAppearanceSection
             settings={settings}
             updateSettings={updateSettings}
@@ -253,21 +221,13 @@ export function AppearancePane({
             warpThemes={warpThemes}
             forceVisiblePrimary={terminalLabelMatches}
           />
-        </AppearanceSection>
+        </SettingsGroup>
       ) : null}
 
       {windowMatches ? (
-        <AppearanceSection
-          id="window"
-          icon={<PanelLeft aria-hidden="true" />}
-          title={windowSidebarTitle}
-          summary={windowSidebarSummary}
-          open={isSectionOpen('window')}
-          onToggle={() => toggleSection('window')}
-          toggleDisabled={isSearching}
-        >
+        <SettingsGroup title={windowSidebarTitle}>
           <AppearanceWindowSidebarSection settings={settings} updateSettings={updateSettings} />
-        </AppearanceSection>
+        </SettingsGroup>
       ) : null}
 
       {/* Keep the App Icon easter egg at the bottom instead of inside Interface advanced. */}

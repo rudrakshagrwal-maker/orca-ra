@@ -1,4 +1,4 @@
-import type { Ref } from 'react'
+import { useLayoutEffect, type RefObject } from 'react'
 import { Search } from 'lucide-react'
 
 export function SidebarAgentSearch({
@@ -7,11 +7,15 @@ export function SidebarAgentSearch({
   onChange,
   onClose
 }: {
-  inputRef: Ref<HTMLInputElement>
+  inputRef: RefObject<HTMLInputElement | null>
   query: string
   onChange: (query: string) => void
   onClose: () => void
 }): React.JSX.Element {
+  useLayoutEffect(() => {
+    inputRef.current?.focus()
+  }, [inputRef])
+
   return (
     <label className="ra-side-search">
       <Search size={13} aria-hidden="true" />

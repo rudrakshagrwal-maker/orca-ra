@@ -122,7 +122,6 @@ export function TerminalPaneSurface({
     setSessionStateSaveFailureMessage,
     showSplitButton,
     showSshReconnectOverlay,
-    splitTerminalPaneFromHeader,
     tabId,
     terminalContainerStyle,
     terminalContentVisible,
@@ -346,21 +345,13 @@ export function TerminalPaneSurface({
       <TerminalAgentSessionForkDialog
         open={agentSessionFork !== null}
         fork={agentSessionFork}
-        onOpenChange={(open) => {
-          if (!open) {
-            setAgentSessionFork(null)
-          }
-        }}
+        onOpenChange={(open) => setAgentSessionFork((current) => (open ? current : null))}
       />
       {agentSessionContinuation ? (
         <AgentSessionContinuationDialog
           open
           request={agentSessionContinuation}
-          onOpenChange={(open) => {
-            if (!open) {
-              setAgentSessionContinuation(null)
-            }
-          }}
+          onOpenChange={(open) => setAgentSessionContinuation((current) => (open ? current : null))}
         />
       ) : null}
       <TerminalPaneHeaderOverlay
@@ -383,6 +374,7 @@ export function TerminalPaneSurface({
         hiddenStartupStyle={hiddenStartupStyle}
         managerRef={managerRef}
         paneTransportsRef={paneTransportsRef}
+        savedPtyIds={controller.savedLayout.ptyIdsByLeafId}
         canShowTerminal={activePaneIsChatLeaf}
         onShowTerminal={handleToggleNativeChat}
         canContinueAgentSessionInNewSession={activePaneCanContinueInNewSession}
@@ -390,7 +382,6 @@ export function TerminalPaneSurface({
           contextMenu.runForPane(pane.id, contextMenu.onContinueAgentSessionInNewSession)
         }
         onRemoveTitle={handleRemoveTitle}
-        onSplitPane={splitTerminalPaneFromHeader}
         onZoomPane={toggleExpandPane}
         onPaneTitleContextMenu={contextMenu.onPaneTitleContextMenu}
         onStartRename={handleStartRename}

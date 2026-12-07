@@ -19,7 +19,7 @@ let onStatus: (status: ComputerAwakeStatus) => void
 
 beforeEach(() => {
   mocks.updateSettings.mockReset().mockResolvedValue(undefined)
-  getStatus.mockReset().mockResolvedValue({ mode: 'off', active: false })
+  getStatus.mockReset().mockResolvedValue({ mode: 'off', active: false, workingAgentCount: 0 })
   unsubscribe.mockClear()
   Object.defineProperty(window, 'api', {
     configurable: true,
@@ -51,42 +51,41 @@ function renderControl() {
 it('switches all three modes through the existing settings writer and checks the service mode', async () => {
   const user = userEvent.setup()
   renderControl()
-  await user.click(await screen.findByRole('button', { name: 'Keep computer awake: Off' }))
+  await user.click(await screen.findByRole('button'))
   expect(screen.getByRole('menuitemradio', { name: 'Off', checked: true })).toBeTruthy()
 
-  getStatus.mockResolvedValueOnce({ mode: 'on', active: true })
+  getStatus.mockResolvedValueOnce({ mode: 'on', active: true, workingAgentCount: 0 })
   await user.click(screen.getByRole('menuitemradio', { name: 'Always' }))
   expect(mocks.updateSettings).toHaveBeenLastCalledWith({
     computerAwakeMode: 'on',
     keepComputerAwakeWhileAgentsRun: true
   })
-  await user.click(await screen.findByRole('button', { name: 'Keep computer awake: Always' }))
+  await user.click(await screen.findByRole('button'))
   expect(screen.getByRole('menuitemradio', { name: 'Always', checked: true })).toBeTruthy()
 
-  getStatus.mockResolvedValueOnce({ mode: 'auto', active: false })
+  getStatus.mockResolvedValueOnce({ mode: 'auto', active: false, workingAgentCount: 0 })
   await user.click(screen.getByRole('menuitemradio', { name: 'While agents work' }))
   expect(mocks.updateSettings).toHaveBeenLastCalledWith({
     computerAwakeMode: 'auto',
     keepComputerAwakeWhileAgentsRun: true
   })
-  await user.click(
-    await screen.findByRole('button', { name: 'Keep computer awake: While agents work' })
-  )
+  await user.click(await screen.findByRole('button'))
   expect(
     screen.getByRole('menuitemradio', { name: 'While agents work', checked: true })
   ).toBeTruthy()
 
-  getStatus.mockResolvedValueOnce({ mode: 'off', active: false })
+  getStatus.mockResolvedValueOnce({ mode: 'off', active: false, workingAgentCount: 0 })
   await user.click(screen.getByRole('menuitemradio', { name: 'Off' }))
   expect(mocks.updateSettings).toHaveBeenLastCalledWith({
     computerAwakeMode: 'off',
     keepComputerAwakeWhileAgentsRun: false
   })
-  await user.click(await screen.findByRole('button', { name: 'Keep computer awake: Off' }))
+  await user.click(await screen.findByRole('button'))
   expect(screen.getByRole('menuitemradio', { name: 'Off', checked: true })).toBeTruthy()
 })
 
 it('keeps a pushed service change when the initial status request arrives late', async () => {
+  const user = userEvent.setup()
   let resolveInitial!: (status: ComputerAwakeStatus) => void
   getStatus.mockImplementationOnce(
     () =>
@@ -95,10 +94,11 @@ it('keeps a pushed service change when the initial status request arrives late',
       })
   )
   const { unmount } = renderControl()
-  act(() => onStatus({ mode: 'auto', active: true }))
-  await act(async () => resolveInitial({ mode: 'off', active: false }))
+  act(() => onStatus({ mode: 'auto', active: true, workingAgentCount: 2 }))
+  await act(async () => resolveInitial({ mode: 'off', active: false, workingAgentCount: 0 }))
+  await user.click(screen.getByRole('button'))
   expect(
-    screen.getByRole('button', { name: 'Keep computer awake: While agents work' })
+    screen.getByRole('menuitemradio', { name: 'While agents work', checked: true })
   ).toBeTruthy()
   unmount()
   expect(unsubscribe).toHaveBeenCalled()

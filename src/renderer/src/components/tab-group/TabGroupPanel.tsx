@@ -1,8 +1,14 @@
 import { backgroundJobsDisabled } from '../../../../shared/fork-background-policy'
-import { Suspense, useCallback, useMemo, useState } from 'react'
-import { Maximize2, Minimize2, SquareSplitHorizontal, SquareSplitVertical, X } from 'lucide-react'
+import { Suspense, useCallback, useContext, useMemo, useState } from 'react'
+import { Maximize2, Minimize2, X } from 'lucide-react'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { useDroppable } from '@dnd-kit/core'
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuTrigger
+} from '@/components/ui/context-menu'
 import { useAppStore } from '../../store/index'
 import TabBar from '../tab-bar/TabBar'
 import { TabGroupPaneActionsMenu } from './TabGroupPaneActionsMenu'
@@ -27,6 +33,8 @@ import { EditorRevealFlash } from './EditorRevealFlash'
 import { SplitPaneLanding } from './SplitPaneLanding'
 import { isSplitLandingGroup } from '@/store/slices/tabs/split-landing-groups'
 import { RaAgentTile } from '../ra-board/RaAgentMark'
+import { WorkspaceTabCreateTarget } from '@/app-shell/chrome/workspace-tabs-chrome'
+import Landing from '../Landing'
 
 const EditorPanel = lazy(() => import('../editor/EditorPanel'))
 const EMPTY_GROUPS: readonly TabGroup[] = []
@@ -72,6 +80,7 @@ export default function TabGroupPanel({
   hoveredTabInsertion?: HoveredTabInsertion | null
 }): React.JSX.Element {
   const t = useTranslate()
+  const tabCreateTarget = useContext(WorkspaceTabCreateTarget)
   const sidebarOpen = useAppStore((state) => state.sidebarOpen)
   const model = useTabGroupWorkspaceModel({ groupId, worktreeId })
   const [zoomedBrowserId, setZoomedBrowserId] = useState<string>()
@@ -181,6 +190,7 @@ export default function TabGroupPanel({
         }
       }}
       onNewTerminalTab={commands.newTerminalTab}
+      newTabMenuTarget={isVisible && (isFocused || !hasSplitGroups) ? tabCreateTarget : null}
       onNewTerminalWithShell={commands.newTerminalWithShell}
       onNewBrowserTab={commands.newBrowserTab}
 
@@ -280,16 +290,8 @@ export default function TabGroupPanel({
           data-worktree-id={worktreeId}
         >
           <div className="flex h-full items-stretch">
-            {reserveCollapsedSidebarHeaderSpace && !sidebarOpen ? (
-              <div
-                className="shrink-0"
-                style={
-                  {
-                    width: 'var(--collapsed-sidebar-header-width)',
-                    WebkitAppRegion: 'no-drag'
-                  } as React.CSSProperties
-                }
-              />
+            {reserveCollapsedSidebarHeaderSpace ? (
+              <div className="ra-tab-leading-space" data-sidebar-open={sidebarOpen} />
             ) : null}
             <div className="min-w-0 flex-1 h-full">{tabBar}</div>
             {hasSplitGroups ? (
@@ -303,48 +305,47 @@ export default function TabGroupPanel({
       )}
 
       {browser ? (
-        <div className="ra-pane-header ra-browser-header">
-          <RaAgentTile agent="browser" />
-          <span className="ra-pane-program">Browser</span>
-          <span className="ra-pane-spacer" />
-          <div className="ra-pane-actions">
-            <button
-              type="button"
-              title="Split right"
-              aria-label="Split right"
-              onClick={() => commands.newBrowserTab('right')}
+        <ContextMenu>
+          <ContextMenuTrigger asChild>
+            <div
+              className="ra-pane-header ra-browser-header"
+              data-active-pane={isFocused || !hasSplitGroups ? '' : undefined}
             >
-              <SquareSplitVertical />
-            </button>
-            <button
-              type="button"
-              title="Split down"
-              aria-label="Split down"
-              onClick={() => commands.newBrowserTab('down')}
-            >
-              <SquareSplitHorizontal />
-            </button>
-            {hasSplitGroups ? (
-              <button
-                type="button"
-                title={browserZoomed ? 'Restore pane' : 'Zoom pane'}
-                aria-label={browserZoomed ? 'Restore pane' : 'Zoom pane'}
-                onClick={() => setZoomedBrowserId(browserZoomed ? undefined : browser.id)}
-              >
-                {browserZoomed ? <Minimize2 /> : <Maximize2 />}
-              </button>
-            ) : null}
-            <button
-              type="button"
-              title="Close pane"
-              aria-label="Close pane"
-              className="ra-pane-close"
-              onClick={() => commands.closeItem(browser.id)}
-            >
-              <X />
-            </button>
-          </div>
-        </div>
+              <RaAgentTile agent="browser" size={13} />
+              <span className="ra-pane-program">Browser</span>
+              <span className="ra-pane-spacer" />
+              <div className="ra-pane-actions">
+                {hasSplitGroups ? (
+                  <button
+                    type="button"
+                    title={browserZoomed ? 'Restore pane' : 'Zoom pane'}
+                    aria-label={browserZoomed ? 'Restore pane' : 'Zoom pane'}
+                    onClick={() => setZoomedBrowserId(browserZoomed ? undefined : browser.id)}
+                  >
+                    {browserZoomed ? <Minimize2 /> : <Maximize2 />}
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  title="Close pane"
+                  aria-label="Close pane"
+                  className={!hasSplitGroups ? 'ra-pane-action-on-hover' : undefined}
+                  onClick={() => commands.closeItem(browser.id)}
+                >
+                  <X />
+                </button>
+              </div>
+            </div>
+          </ContextMenuTrigger>
+          <ContextMenuContent>
+            <ContextMenuItem onSelect={() => commands.newBrowserTab('right')}>
+              Split right
+            </ContextMenuItem>
+            <ContextMenuItem onSelect={() => commands.newBrowserTab('down')}>
+              Split down
+            </ContextMenuItem>
+          </ContextMenuContent>
+        </ContextMenu>
       ) : null}
       <div
         ref={setBodyRef}
@@ -405,6 +406,8 @@ export default function TabGroupPanel({
             onClosePane={hasSplitGroups ? commands.closeGroup : undefined}
           />
         ) : null}
+        {/* RA 7 Dec: a workspace with no tab open shows the same empty pane as the landing screen. */}
+        {!activeTab && !showsSplitLanding ? <Landing embedded /> : null}
 
         {/* Why: terminal/browser/simulator/structured-chat panes render at the worktree level; tab activation only changes overlay visibility and never remounts a live surface. */}
       </div>

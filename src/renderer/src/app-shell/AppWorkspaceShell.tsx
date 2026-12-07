@@ -8,6 +8,7 @@ import { RecoverableRenderErrorBoundary } from '../components/error-boundaries/R
 import { TerminalWorkbenchContainer } from '../components/TerminalWorkbenchContainer'
 import { TitlebarLeftControls } from './TitlebarLeftControls'
 import { TitlebarMainStrip } from './TitlebarMainStrip'
+import { WorkspaceTabCreateTarget } from './chrome/workspace-tabs-chrome'
 import type { AppChromeLayout } from './use-app-chrome-layout'
 
 // Skips the shell render each workspace switch causes; its props only change on toggle.
@@ -46,7 +47,11 @@ function WorktreeSidebar({
             )
       }
     >
-      <Sidebar actionsTarget={actionsTarget} />
+      <Sidebar
+        actionsTarget={actionsTarget}
+        tabsAbove={layout.workspaceTopbar}
+        gearInToolbar={layout.workspaceTopbar}
+      />
     </RecoverableRenderErrorBoundary>
   )
 }
@@ -70,6 +75,15 @@ export function AppWorkspaceShell(props: { layout: AppChromeLayout }): React.JSX
   const t = useTranslate()
   const { layout } = props
   const [sidebarActionsTarget, setSidebarActionsTarget] = useState<HTMLDivElement | null>(null)
+  const [tabCreateTarget, setTabCreateTarget] = useState<HTMLDivElement | null>(null)
+  const tabsAbove = layout.workspaceTabsLayout === 'above'
+  const { workspaceTopbar } = layout
+  const actions = (
+    <div className="ra-topbar-actions">
+      <div ref={setSidebarActionsTarget} />
+      <div ref={setTabCreateTarget} className="ra-tab-create-target" />
+    </div>
+  )
   const titlebarLeftControls = <TitlebarLeftControls layout={layout} />
   const titlebarMainStrip = <TitlebarMainStrip layout={layout} />
   // `orca plugin shot` captures the right sidebar, which the parked launcher floats over.
@@ -90,20 +104,19 @@ export function AppWorkspaceShell(props: { layout: AppChromeLayout }): React.JSX
       <div
         className="workspace-shell flex flex-row flex-1 min-w-0 max-w-full min-h-0 overflow-hidden"
         data-settings-open={layout.activeView === 'settings' || undefined}
-        data-agent-topbar={
-          (layout.activeView === 'terminal' && !layout.creationLayoutActive) || undefined
-        }
+        data-tabs-layout={layout.workspaceTabsLayout}
+        data-tabs-fill={workspaceTopbar && layout.workspaceTabsFill ? '' : undefined}
+        data-workspace-topbar={workspaceTopbar || undefined}
       >
         {/* Keep the non-workspace titlebar from spanning the right sidebar. */}
         <div className="flex flex-col flex-1 min-w-0 min-h-0">
-          {layout.activeView === 'terminal' && !layout.creationLayoutActive ? (
-            <div ref={setSidebarActionsTarget} className="ra-topbar-actions" />
-          ) : null}
+          {workspaceTopbar && layout.leftTitlebarChromeLayout.shouldMount ? actions : null}
           {/* Workspace tab groups reach the top; other pages retain the titlebar. */}
           {!layout.leftTitlebarChromeLayout.shouldMount && layout.activeView !== 'settings' ? (
             <div className="titlebar">
               <div className="flex items-center shrink-0 mr-2">{titlebarLeftControls}</div>
               {titlebarMainStrip}
+              {layout.workspaceTabsLayout ? actions : null}
             </div>
           ) : null}
           <div className="workspace-panels flex flex-row flex-1 min-w-0 min-h-0 overflow-hidden">
@@ -111,8 +124,8 @@ export function AppWorkspaceShell(props: { layout: AppChromeLayout }): React.JSX
               layout.leftTitlebarChromeLayout.shouldMount ? (
                 /* Remove the collapsed header from flex layout so panes reclaim the left edge. */
                 <div
-                  className={`workspace-sidebar-column flex min-h-0 flex-col shrink-0${layout.sidebarOpen ? '' : ' relative overflow-visible'}`}
-                  data-open={layout.sidebarOpen}
+                  className={`workspace-sidebar-column flex min-h-0 flex-col shrink-0${layout.sidebarOpen && !tabsAbove ? '' : ' relative overflow-visible'}`}
+                  data-open={layout.sidebarOpen && !tabsAbove}
                 >
                   <div
                     // The floating header covers the center border; restore the seam and size to its own controls.
@@ -123,12 +136,13 @@ export function AppWorkspaceShell(props: { layout: AppChromeLayout }): React.JSX
                     }`}
                     style={{
                       // Why: custom sidebar appearances are scoped to the sidebar root; mirror those vars onto the header in the same left-column panel.
-                      ...(layout.sidebarOpen ? layout.leftSidebarStyle : undefined),
+                      ...(layout.sidebarOpen && !tabsAbove ? layout.leftSidebarStyle : undefined),
                       // Why: size from the wrapper's live width so the header tracks in-flight drag resizes (persisted to Zustand only on mouseup).
-                      width: layout.sidebarOpen ? '100%' : undefined
+                      width: layout.sidebarOpen && !tabsAbove ? '100%' : undefined
                     }}
                   >
                     {titlebarLeftControls}
+                    {layout.workspaceTabsLayout === 'left' && !workspaceTopbar ? actions : null}
                   </div>
                   {/* Keep a shrinkable flex viewport below the fixed header so the sidebar can scroll. */}
                   <div className="flex min-h-0 flex-1">
@@ -138,7 +152,7 @@ export function AppWorkspaceShell(props: { layout: AppChromeLayout }): React.JSX
               ) : (
                 <div
                   className="workspace-sidebar-column flex min-h-0 shrink-0"
-                  data-open={layout.sidebarOpen}
+                  data-open={layout.sidebarOpen && !tabsAbove}
                 >
                   <WorktreeSidebar layout={layout} actionsTarget={sidebarActionsTarget} />
                 </div>
@@ -180,7 +194,11 @@ export function AppWorkspaceShell(props: { layout: AppChromeLayout }): React.JSX
                               'Terminal, browser, or editor rendering failed in this workspace. Retry to remount it.'
                             )}
                           >
-                            <Terminal />
+                            <WorkspaceTabCreateTarget.Provider
+                              value={layout.workspaceChromeActive ? tabCreateTarget : null}
+                            >
+                              <Terminal />
+                            </WorkspaceTabCreateTarget.Provider>
                           </RecoverableRenderErrorBoundary>
                         </Suspense>
                       ) : null}

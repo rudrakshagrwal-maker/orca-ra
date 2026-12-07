@@ -14,12 +14,14 @@ import type { PreloadApi } from '../../../../../preload/api-types'
 type WindowPaintingPickerProps = {
   library: NonNullable<PreloadApi['ui']['windowPaintings']>
   selected?: string | null
-  onSelect: (name: string | null) => void
+  enabled: boolean
+  onSelect: (name: string | null | undefined) => void
 }
 
 export function WindowPaintingPicker({
   library,
   selected,
+  enabled,
   onSelect
 }: WindowPaintingPickerProps): React.JSX.Element {
   const t = useTranslate()
@@ -66,7 +68,7 @@ export function WindowPaintingPicker({
     return () => window.removeEventListener('focus', onFocus)
   }, [refresh])
 
-  const tileClass = 'h-14 w-24 aria-pressed:ring-1 aria-pressed:ring-foreground'
+  const tileClass = 'h-14 w-24 shrink-0 aria-pressed:ring-1 aria-pressed:ring-foreground'
   const removeLabel = t('settings.appearance.paintingRemove', 'Remove')
 
   return (
@@ -76,7 +78,16 @@ export function WindowPaintingPicker({
           variant="outline"
           size="xs"
           className={tileClass}
-          aria-pressed={!paintings.some(({ name }) => name === selected)}
+          aria-pressed={!enabled}
+          onClick={() => onSelect(undefined)}
+        >
+          {t('settings.appearance.paintingNone', 'None')}
+        </Button>
+        <Button
+          variant="outline"
+          size="xs"
+          className={tileClass}
+          aria-pressed={enabled && !paintings.some(({ name }) => name === selected)}
           onClick={() => onSelect(null)}
         >
           {t('settings.appearance.paintingRotate', 'Rotate hourly')}
@@ -89,7 +100,7 @@ export function WindowPaintingPicker({
                 size="xs"
                 className={`${tileClass} overflow-hidden p-0`}
                 aria-label={name}
-                aria-pressed={name === selected}
+                aria-pressed={enabled && name === selected}
                 title={name}
                 onClick={() => onSelect(name)}
               >
@@ -115,7 +126,7 @@ export function WindowPaintingPicker({
                     })
                     if (confirmed && (await library.remove(name))) {
                       if (name === selected) {
-                        onSelect(null)
+                        onSelect(enabled ? null : undefined)
                       }
                       windowPaintingChanges.dispatchEvent(
                         new CustomEvent('change', { detail: name })

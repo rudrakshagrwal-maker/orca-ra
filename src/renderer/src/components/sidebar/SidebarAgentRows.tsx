@@ -1,0 +1,123 @@
+import type { ReactNode } from 'react'
+import { closeTerminalTab } from '../terminal/terminal-tab-actions'
+import { formatAgentToolPreview } from '@/lib/agent-status/presentation/agent-row-tool-preview'
+import { raProgramName } from '@/components/ra-board/RaAgentMark'
+import { SidebarAgentTreeRow } from './SidebarAgentTreeRow'
+import { sidebarActivityDetails, sidebarQuestion, type SidebarRow } from './sidebar-agent-list'
+import { projectSidebarAgentTree } from './sidebar-agent-tree'
+
+export function sidebarAgentRowMatchesSearch(row: SidebarRow, search: string): boolean {
+  return (
+    !search ||
+    [
+      row.title,
+      row.agentType ? raProgramName(row.agentType) : null,
+      row.shellName,
+      row.project,
+      row.path,
+      sidebarQuestion(row)
+    ].some((text) => text?.toLowerCase().includes(search))
+  )
+}
+
+export function SidebarAgentRows({
+  items,
+  byId,
+  parents,
+  byPriority,
+  statusOpen,
+  search,
+  now,
+  collapsed,
+  toggleCollapsed,
+  hasUnread,
+  isHighlighted,
+  onActivate,
+  onRetire
+}: {
+  items: SidebarRow[]
+  byId: ReadonlyMap<string, SidebarRow>
+  parents: ReadonlyMap<string, string>
+  byPriority: boolean
+  statusOpen: boolean
+  search: string
+  now: number
+  collapsed: ReadonlySet<string>
+  toggleCollapsed: (id: string) => void
+  hasUnread: (row: SidebarRow) => boolean
+  isHighlighted: (row: SidebarRow) => boolean
+  onActivate: (row: SidebarRow) => void
+  onRetire: (row: SidebarRow) => void
+}): React.JSX.Element {
+  const { roots, workersByParent } = byPriority
+    ? { roots: items, workersByParent: new Map<string, SidebarRow[]>() }
+    : projectSidebarAgentTree(items, byId, parents)
+  const matchesHere = new Set(items.map((row) => row.id))
+  const renderRow = (row: SidebarRow): ReactNode => {
+    const workers = workersByParent.get(row.id) ?? []
+    const foldKey = `ra:sidebar-agent:${row.id}`
+    const expanded = !!search || !collapsed.has(foldKey)
+    const entry = row.agent?.entry
+    const message =
+      byPriority && entry
+        ? (
+            sidebarQuestion(row) ||
+            formatAgentToolPreview(entry, row.state === 'Needs you' ? 'waiting' : 'working') ||
+            (!entry.lastAssistantMessageIsToolOutput ? entry.lastAssistantMessage : undefined)
+          )
+            ?.split(/\r?\n/)
+            .find((line) => line.trim())
+            ?.trim()
+        : undefined
+    return (
+      <li key={row.id} data-sidebar-agent-id={row.id}>
+        <SidebarAgentTreeRow
+          agentType={row.agentType}
+          dragTabId={!row.closed && row.agent?.rowSource !== 'subagent' ? row.tab.id : undefined}
+          paneKey={row.agent?.activationPaneKey ?? row.agent?.paneKey}
+          displayLabel={
+            row.agentType && row.agentType !== 'shell'
+              ? raProgramName(row.agentType)
+              : (row.shellName ?? 'Terminal')
+          }
+          terminalTitle={row.title}
+          dotState={row.dotState}
+          isUnvisited={hasUnread(row)}
+          highlighted={isHighlighted(row)}
+          workspaceName={row.project}
+          path={row.path}
+          activity={
+            statusOpen
+              ? {
+                  ...sidebarActivityDetails(row, now),
+                  session: byPriority ? (row.sessionName ?? row.project) : undefined,
+                  message
+                }
+              : undefined
+          }
+          activationDisabled={row.closed}
+          asleep={row.state === 'Asleep' && !row.closed}
+          question={sidebarQuestion(row)}
+          childAgentCount={workers.length}
+          childAgentsExpanded={expanded}
+          onToggleChildAgents={search ? undefined : () => toggleCollapsed(foldKey)}
+          onRetire={
+            matchesHere.has(row.id) && row.state === 'Done' ? () => onRetire(row) : undefined
+          }
+          onActivate={() => onActivate(row)}
+          onClose={
+            row.closed ||
+            row.agent?.rowSource === 'subagent' ||
+            row.agent?.entry.structuredHostOwned
+              ? undefined
+              : () => closeTerminalTab(row.tab.id, { reason: 'user', captureRecentlyClosed: true })
+          }
+        />
+        {expanded && workers.length ? (
+          <ul className="ra-agent-workers">{workers.map(renderRow)}</ul>
+        ) : null}
+      </li>
+    )
+  }
+  return <ul>{roots.map(renderRow)}</ul>
+}

@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react'
-import { Command, Eye, Plus } from 'lucide-react'
+import { Eye, MoreHorizontal, Plus, Search } from 'lucide-react'
 import { useAppStore } from '@/store'
-import { useOptionalShortcutLabel, useShortcutKeyDetails } from '@/hooks/useShortcutLabel'
+import { useShortcutKeyDetails } from '@/hooks/useShortcutLabel'
 import { ShortcutKeyCombo } from '@/components/ShortcutKeyCombo'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { hasCustomTitleBar } from '@/app-shell/app-window-chrome'
+import { toggleWorkspaceTabsLayout } from '@/app-shell/chrome/workspace-tabs-chrome'
 import { requestScrollToCurrentWorkspaceReveal } from '@/lib/workspace/navigation/scroll-to-current-workspace-status'
 import {
   DropdownMenu,
@@ -21,12 +22,16 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { WorkspaceOptionsMenuItems } from './worktree-list/controls/workspace-options-menu-items'
 import { SIDEBAR_AGENT_GROUPS as GROUPS } from './SidebarAgentGroups'
+import { SidebarSettingsHelpMenu } from './SidebarSettingsHelpMenu'
 
 export function SidebarAgentToolbar({
   statusOpen,
+  gearInToolbar,
   attentionCount,
   hasAttention,
   group,
+  activityGrouping,
+  onActivityGroupingChange,
   onGroupChange,
   onToggleStatus,
   onOldestRequest,
@@ -34,9 +39,12 @@ export function SidebarAgentToolbar({
   onFocusSearch
 }: {
   statusOpen: boolean
+  gearInToolbar: boolean
   attentionCount: number
   hasAttention: boolean
   group: (typeof GROUPS)[number]
+  activityGrouping: 'session' | 'priority'
+  onActivityGroupingChange: (grouping: 'session' | 'priority') => void
   onGroupChange: (group: (typeof GROUPS)[number]) => void
   onToggleStatus: () => void
   onOldestRequest: () => void
@@ -45,57 +53,63 @@ export function SidebarAgentToolbar({
 }): React.JSX.Element {
   const t = useTranslate()
   const [sidebarMenuOpen, setSidebarMenuOpen] = useState(false)
+  const activityButton = useRef<HTMLButtonElement>(null)
   const focusSearchAfterMenu = useRef(false)
-  const launchShortcut = useOptionalShortcutLabel('app.newAgentBar')
-  const paletteShortcut = useOptionalShortcutLabel('app.commandPalette')
+  const launchShortcut = useShortcutKeyDetails('app.newAgentBar')
+  const paletteShortcut = useShortcutKeyDetails('app.commandPalette')
+  const tabsLayoutShortcut = useShortcutKeyDetails('app.toggleWorkspaceTabsLayout')
   const activityShortcut = useShortcutKeyDetails('app.toggleSidebarActivity')
   return (
     <div className="ra-side-head">
       <DropdownMenu modal={false} open={sidebarMenuOpen} onOpenChange={setSidebarMenuOpen}>
         <Tooltip>
           <TooltipTrigger asChild>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                className="ra-side-icon"
-                aria-label={
-                  attentionCount ? `Show activity, ${attentionCount} need you` : 'Show activity'
-                }
-                aria-pressed={statusOpen}
-                onClick={onToggleStatus}
-                onPointerDown={(event) => {
-                  if (event.button === 0 && !event.ctrlKey) {
-                    event.preventDefault()
-                    event.currentTarget.focus()
-                  }
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault()
-                    onToggleStatus()
-                  } else if (
-                    (event.shiftKey && event.key === 'F10') ||
-                    event.key === 'ContextMenu'
-                  ) {
-                    event.preventDefault()
-                    setSidebarMenuOpen(true)
-                  }
-                }}
-                onContextMenu={(event) => {
+            <button
+              ref={activityButton}
+              type="button"
+              className="ra-side-icon"
+              aria-label={
+                attentionCount ? `Show activity, ${attentionCount} need you` : 'Show activity'
+              }
+              aria-pressed={statusOpen}
+              aria-haspopup="menu"
+              onClick={onToggleStatus}
+              onKeyDown={(event) => {
+                if ((event.shiftKey && event.key === 'F10') || event.key === 'ContextMenu') {
                   event.preventDefault()
                   setSidebarMenuOpen(true)
-                }}
-              >
-                <Eye size={16} />
-                {hasAttention ? <span className="ra-needs-dot" aria-hidden="true" /> : null}
-              </button>
-            </DropdownMenuTrigger>
+                }
+              }}
+              onContextMenu={(event) => {
+                event.preventDefault()
+                setSidebarMenuOpen(true)
+              }}
+            >
+              <Eye />
+              {hasAttention ? <span className="ra-needs-dot" aria-hidden="true" /> : null}
+            </button>
           </TooltipTrigger>
           <TooltipContent side="bottom" sideOffset={4}>
             Show activity
             <ShortcutKeyCombo {...activityShortcut} />
           </TooltipContent>
         </Tooltip>
+        {gearInToolbar ? (
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              className="ra-side-icon ra-toolbar-more"
+              aria-label="More actions"
+              title="More actions"
+            >
+              <MoreHorizontal />
+            </button>
+          </DropdownMenuTrigger>
+        ) : (
+          <DropdownMenuTrigger asChild>
+            <span className="pointer-events-none absolute right-0" aria-hidden="true" />
+          </DropdownMenuTrigger>
+        )}
         <DropdownMenuContent
           align="end"
           onCloseAutoFocus={(event) => {
@@ -103,6 +117,9 @@ export function SidebarAgentToolbar({
               event.preventDefault()
               focusSearchAfterMenu.current = false
               onFocusSearch()
+            } else if (!gearInToolbar) {
+              event.preventDefault()
+              activityButton.current?.focus()
             }
           }}
         >
@@ -125,6 +142,14 @@ export function SidebarAgentToolbar({
           <DropdownMenuItem onSelect={() => useAppStore.getState().openModal('add-repo')}>
             Add project
           </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => window.dispatchEvent(new Event('ra:open-new-agent'))}>
+            New agent
+            <ShortcutKeyCombo {...launchShortcut} className="ml-auto" />
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={toggleWorkspaceTabsLayout}>
+            Toggle tabs layout
+            <ShortcutKeyCombo {...tabsLayoutShortcut} className="ml-auto" />
+          </DropdownMenuItem>
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>Group sessions by</DropdownMenuSubTrigger>
             <DropdownMenuSubContent>
@@ -140,6 +165,24 @@ export function SidebarAgentToolbar({
               </DropdownMenuRadioGroup>
             </DropdownMenuSubContent>
           </DropdownMenuSub>
+          {statusOpen ? (
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger>Group activity by</DropdownMenuSubTrigger>
+              <DropdownMenuSubContent>
+                <DropdownMenuRadioGroup
+                  value={activityGrouping}
+                  onValueChange={(value) => {
+                    if (value === 'session' || value === 'priority') {
+                      onActivityGroupingChange(value)
+                    }
+                  }}
+                >
+                  <DropdownMenuRadioItem value="session">Session</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="priority">Priority</DropdownMenuRadioItem>
+                </DropdownMenuRadioGroup>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          ) : null}
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>Workspace options</DropdownMenuSubTrigger>
             <DropdownMenuSubContent className="w-72">
@@ -147,6 +190,7 @@ export function SidebarAgentToolbar({
             </DropdownMenuSubContent>
           </DropdownMenuSub>
           <DropdownMenuSeparator />
+          {gearInToolbar ? <SidebarSettingsHelpMenu asSubmenu /> : null}
           <DropdownMenuItem
             onSelect={() => window.dispatchEvent(new Event('orca:refresh-git-summary'))}
           >
@@ -159,24 +203,44 @@ export function SidebarAgentToolbar({
           ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
-      <button
-        type="button"
-        className="ra-side-icon"
-        aria-label={t('ra.palette.title', 'Command palette')}
-        title={paletteShortcut ? `Command palette (${paletteShortcut})` : 'Command palette'}
-        onClick={() => useAppStore.getState().openModal('command-palette')}
-      >
-        <Command size={15} />
-      </button>
-      <button
-        type="button"
-        className="ra-side-icon"
-        aria-label="New agent"
-        title={launchShortcut ? `New agent (${launchShortcut})` : 'New agent'}
-        onClick={() => window.dispatchEvent(new Event('ra:open-new-agent'))}
-      >
-        <Plus size={16} />
-      </button>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            className="ra-side-icon"
+            aria-label={t('ra.palette.title', 'Command palette')}
+            onClick={() => useAppStore.getState().openModal('command-palette')}
+          >
+            <Search />
+          </button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" sideOffset={4}>
+          Command palette <ShortcutKeyCombo {...paletteShortcut} />
+        </TooltipContent>
+      </Tooltip>
+      <DropdownMenu modal={false}>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <DropdownMenuTrigger asChild>
+              <button type="button" className="ra-side-icon ra-launch-fallback" aria-label="Create">
+                <Plus />
+              </button>
+            </DropdownMenuTrigger>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" sideOffset={4}>
+            Create
+          </TooltipContent>
+        </Tooltip>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={() => window.dispatchEvent(new Event('ra:open-new-agent'))}>
+            New agent
+            <ShortcutKeyCombo {...launchShortcut} className="ml-auto" />
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => useAppStore.getState().openModal('add-repo')}>
+            Add project
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   )
 }

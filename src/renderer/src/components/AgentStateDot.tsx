@@ -76,9 +76,9 @@ const glyphs = {
     label: 'Thinking',
     shape: (
       <g fill="currentColor" stroke="none">
-        <circle cx="3" cy="7" r="1.3" />
-        <circle cx="7" cy="7" r="1.3" />
-        <circle cx="11" cy="7" r="1.3" />
+        <circle cx="3" cy="7" r="1.45" />
+        <circle cx="7" cy="7" r="1.45" />
+        <circle cx="11" cy="7" r="1.45" />
       </g>
     )
   },

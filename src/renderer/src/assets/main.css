@@ -64,6 +64,14 @@
   --color-workbench-line: var(--workbench-line);
   --color-workbench-muted: var(--workbench-muted);
   --color-agent-attention: var(--agent-attention);
+  --color-ra-pane-edge: var(--ra-pane-edge);
+  --color-ra-row-text: var(--ra-row-text);
+  --color-ra-heading: var(--ra-heading);
+  --color-ra-meta: var(--ra-meta);
+  --color-ra-chrome-icon: var(--ra-chrome-icon);
+  --color-ra-selection: var(--ra-selection);
+  --color-ra-selection-edge: var(--ra-selection-edge);
+  --color-ra-failed: var(--ra-failed);
   --color-foreground: var(--foreground);
   --color-tab-drop-border: var(--tab-drop-border);
   --color-tab-drop-fill: var(--tab-drop-fill);
@@ -202,8 +210,8 @@
   --app-font-family: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-sans: var(--app-font-family);
   --font-mono:
-    'SF Mono', SFMono-Regular, ui-monospace, 'Cascadia Code', Menlo, Consolas, 'Liberation Mono',
-    monospace;
+    'JetBrains Mono', 'SF Mono', SFMono-Regular, ui-monospace, 'Cascadia Code', Menlo, Consolas,
+    'Liberation Mono', monospace;
   --radius: 0.625rem;
   --orca-security-background: #fff;
   --orca-security-foreground: #0a0a0a;
@@ -230,6 +238,16 @@
   --workbench-line: #dddddf;
   --workbench-muted: #5c5c62;
   --agent-attention: #b55116;
+  --ra-pane-edge: var(--workbench-line);
+  --ra-row-text: var(--foreground);
+  --ra-heading: var(--foreground);
+  --ra-meta: var(--workbench-muted);
+  --ra-chrome-icon: var(--workbench-muted);
+  --ra-selection: var(--accent);
+  --ra-selection-edge: var(--border);
+  --ra-raised: var(--muted);
+  --ra-floating: var(--popover);
+  --ra-failed: var(--destructive);
   --editor-surface: #ffffff;
   --foreground: #0a0a0a;
   --chat-canvas-mix: 0%;
@@ -355,14 +373,24 @@
   --orca-security-floating-surface: rgba(0, 0, 0, 0.72);
   --orca-security-dialog-surface: rgba(23, 23, 23, 0.96);
   /* RA: Tango Black chrome uses the existing surface tokens throughout the app. */
-  --background: #000000;
-  --workbench: #1d1d20;
-  --workbench-pane: #141417;
-  --workbench-line: #323237;
-  --workbench-muted: #9a9aa0;
+  --background: #0a0a0a;
+  --workbench: #0a0a0a;
+  --workbench-pane: #101010;
+  --workbench-line: #232323;
+  --workbench-muted: #9b9b9b;
   --agent-attention: #f0883e;
+  --ra-pane-edge: #232323;
+  --ra-row-text: #9b9b9b;
+  --ra-heading: #e6e6e6;
+  --ra-meta: #6b6b6b;
+  --ra-chrome-icon: #b8b8b8;
+  --ra-selection: #262626;
+  --ra-selection-edge: #363636;
+  --ra-raised: #1a1a1a;
+  --ra-floating: #161616;
+  --ra-failed: #d9737a;
   --editor-surface: #000000;
-  --foreground: #f0f0f0;
+  --foreground: #e6e6e6;
   --chat-canvas-mix: 5%;
   --chat-foreground-mix: 78%;
   --chat-strong-mix: 90%;
@@ -412,7 +440,7 @@
   --chart-4: var(--color-blue-700);
   --chart-5: var(--color-blue-800);
   /* RA: Both sidebars share the black canvas; hover/focus tokens retain their contrast. */
-  --worktree-sidebar: #000000;
+  --worktree-sidebar: var(--workbench);
   --worktree-sidebar-foreground: #f0f0f0;
   --worktree-sidebar-accent: #353535;
   --worktree-sidebar-accent-foreground: #f0f0f0;
@@ -812,7 +840,6 @@ body[data-modal-overlay-open]
       'Segoe UI',
       sans-serif
     );
-    letter-spacing: 0.01em;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -1017,7 +1044,16 @@ body[data-modal-overlay-open]
 }
 
 .workspace-shell[data-settings-open='true'] .settings-view-shell {
-  background: var(--workbench-pane);
+  background: var(--workbench);
+}
+
+.workspace-shell[data-settings-open='true'] > div > .workspace-panels {
+  padding: 0;
+}
+
+.workspace-shell[data-settings-open='true'] .workspace-main-panel {
+  border: 0;
+  border-radius: 0;
 }
 
 .workspace-panels {
@@ -1038,6 +1074,12 @@ body[data-modal-overlay-open]
 .workspace-main-panel[data-workspace-chrome='true']:has([data-slot='workspace-tab-group']) {
   border: 0;
   border-radius: 0;
+}
+
+.workspace-main-panel:has(.ra-landing) {
+  border: 0;
+  border-radius: 0;
+  background: var(--workbench);
 }
 
 .workspace-sidebar-column[data-open='true'] {
@@ -1114,6 +1156,112 @@ body[data-modal-overlay-open]
   background: var(--popover);
   box-shadow: none;
   backdrop-filter: none;
+}
+
+:is([data-slot='popover-content'], [data-slot='command-dialog-content']).ra-menu-surface,
+.dark
+  :is(
+    [data-slot='dropdown-menu-content'],
+    [data-slot='dropdown-menu-sub-content'],
+    [data-slot='context-menu-content'],
+    [data-slot='context-menu-sub-content']
+  ) {
+  border-color: var(--workbench-line);
+  border-radius: var(--radius);
+  background: var(--ra-floating);
+  color: var(--ra-heading);
+  box-shadow: var(--shadow-floating);
+}
+
+.dark
+  :is(
+    [data-slot='dropdown-menu-item'],
+    [data-slot='dropdown-menu-sub-trigger'],
+    [data-slot='dropdown-menu-radio-item'],
+    [data-slot='dropdown-menu-checkbox-item'],
+    [data-slot='context-menu-item'],
+    [data-slot='context-menu-sub-trigger'],
+    [data-slot='context-menu-radio-item'],
+    [data-slot='context-menu-checkbox-item']
+  ):is([data-highlighted], [data-state='open']) {
+  background: var(--ra-selection);
+  color: var(--ra-heading);
+}
+
+.dark [data-slot='tooltip-content'][data-variant='default'] {
+  border: 1px solid var(--workbench-line);
+  border-radius: var(--radius-md);
+  background: var(--ra-floating);
+  color: var(--ra-heading);
+  padding: 4px 8px;
+  font-size: 11px;
+}
+
+.dark [data-slot='tooltip-content'][data-variant='default'] [data-slot='tooltip-arrow'] {
+  display: none;
+}
+
+[data-slot='command-dialog-content'].ra-command-palette {
+  top: 42px;
+  width: min(320px, calc(100vw - 24px));
+  padding: 6px;
+  border-color: var(--workbench-line);
+  border-radius: var(--radius);
+  background: var(--workbench);
+  animation: none;
+}
+
+[data-slot='dialog-overlay'].ra-command-palette-scrim {
+  background: transparent;
+  animation: none;
+}
+
+:is(.ra-command-palette, .ra-session-picker) [data-slot='command'] {
+  background: transparent;
+}
+
+:is(.ra-command-palette, .ra-session-picker) [data-cmdk-input-wrapper] {
+  min-height: 30px;
+  margin-bottom: 4px;
+  padding: 0 9px;
+  border: 1px solid var(--workbench-line);
+  border-radius: var(--radius-md);
+  background: var(--workbench);
+}
+
+:is(.ra-command-palette, .ra-session-picker) [cmdk-input] {
+  height: 28px;
+  padding: 0;
+  font-size: 13px;
+}
+
+:is(.ra-command-palette, .ra-session-picker) [data-slot='command-item'] {
+  min-height: 25px;
+  padding: 0 9px;
+  border-radius: var(--radius-md);
+  color: var(--ra-row-text);
+  font-size: 13px;
+}
+
+:is(.ra-command-palette, .ra-session-picker) [data-slot='command-item'][data-selected='true'] {
+  background: var(--ra-selection);
+  color: var(--ra-heading);
+  box-shadow: inset 0 1px 0 var(--ra-selection-edge);
+}
+
+.ra-session-picker [data-slot='command-item'][data-selected='true'] {
+  box-shadow: none;
+}
+
+.ra-session-picker [cmdk-group-heading] {
+  padding: 4px 9px 2px;
+  color: var(--ra-meta);
+  font-size: 11px;
+}
+
+.ra-session-picker [cmdk-separator] {
+  margin: 5px 4px;
+  background: var(--ra-selection);
 }
 
 /* An app theme's image (lib/theme-background.ts): one static layer, veiled toward --background by its opacity. */
@@ -2269,7 +2417,50 @@ html.native-shell .app-layout {
 }
 
 .settings-view-shell > :not(aside) [data-settings-group-heading] {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ra-meta);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.settings-view-shell > :not(aside) [data-settings-row] [data-slot='label'] {
+  font-size: 13px;
+}
+
+.dark .settings-view-shell {
+  --accent: var(--ra-selection);
+  --accent-foreground: var(--ra-heading);
+}
+
+.settings-view-shell [data-settings-segmented] button[aria-checked='true'] {
+  box-shadow: inset 0 1px 0 var(--ra-selection-edge);
+}
+
+.settings-view-shell .scrollbar-sleek:not(:hover) {
+  scrollbar-color: transparent transparent;
+}
+
+.settings-view-shell :is([data-settings-section-body], [data-settings-group-frame]) {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.settings-view-shell [data-settings-section-header] {
+  align-items: center;
+  padding-bottom: 10px;
+  border-color: var(--workbench-line);
+}
+
+.settings-view-shell [data-settings-section-header] h2 {
   font-size: var(--text-settings-heading);
+}
+
+.settings-view-shell [data-settings-section-description] {
+  display: none;
 }
 
 .settings-view-shell > :not(aside) [data-settings-group-description] {

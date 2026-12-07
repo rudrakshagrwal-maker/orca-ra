@@ -31,6 +31,8 @@ export const desktopSettingSchemas = {
   aiVaultSearch: AiVaultSearchSettingsSchema,
   appFontFamily: text,
   sidebarTextSize: z.literal([13, 14, 15]),
+  workspaceTabsLayout: z.enum(['left', 'above']),
+  workspaceTabsFill: bool,
   appIcon: z.enum([...APP_ICON_OPTIONS.map(({ id }) => id), CUSTOM_APP_ICON_ID]),
   autoRenameBranchFromWork: bool,
   branchPrefix: z.enum(['git-username', 'custom', 'none']),

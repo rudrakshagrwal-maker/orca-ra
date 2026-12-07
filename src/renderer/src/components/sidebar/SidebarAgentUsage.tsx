@@ -1,5 +1,11 @@
 import type { RateLimitState, RateLimitWindow } from '../../../../shared/rate-limit-types'
-import { useSidebarAgentUsage } from './use-sidebar-agent-usage'
+import { AgentIcon } from '@/components/agent/icons/AgentIcon'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+
+const providers = [
+  { id: 'claude', label: 'Claude' },
+  { id: 'codex', label: 'Codex' }
+] as const
 
 function usagePercent(window: RateLimitWindow | null | undefined): string {
   return window ? `${Math.round(window.usedPercent * 10) / 10}%` : '—'
@@ -41,18 +47,18 @@ function UsageWindow({ label, window }: { label: string; window: RateLimitWindow
 export function SidebarAgentUsageRows({ usage }: { usage: RateLimitState | null }) {
   return (
     <div className="ra-usage-details">
-      {(['claude', 'codex'] as const).map((provider) => {
-        const quota = usage?.[provider]
+      {providers.map(({ id, label }) => {
+        const quota = usage?.[id]
         const weeklyOnly =
-          provider === 'codex' && quota?.status === 'ok' && quota.weekly && !quota.session
+          id === 'codex' && quota?.status === 'ok' && quota.weekly && !quota.session
         return (
           <section
             className="ra-usage-agent"
-            key={provider}
-            aria-label={`${provider} usage`}
+            key={id}
+            aria-label={`${id} usage`}
             title={quota?.error ?? undefined}
           >
-            <h2>{provider === 'claude' ? 'Claude' : 'Codex'}</h2>
+            <h2>{label}</h2>
             <span className="ra-usage-reset">Resets</span>
             {!weeklyOnly && <UsageWindow label="5h" window={quota?.session ?? null} />}
             <UsageWindow label="7d" window={quota?.weekly ?? null} />
@@ -63,6 +69,56 @@ export function SidebarAgentUsageRows({ usage }: { usage: RateLimitState | null 
   )
 }
 
-export function SidebarAgentUsage() {
-  return <SidebarAgentUsageRows usage={useSidebarAgentUsage()} />
+export function SidebarAgentUsage({
+  usage,
+  memoryLabel
+}: {
+  usage: RateLimitState | null
+  memoryLabel: string | null
+}) {
+  const readings = providers.flatMap(({ id, label }) => {
+    const quota = usage?.[id]
+    const window = quota?.session ?? quota?.weekly
+    return quota?.status === 'ok' && window ? [{ id, label, window }] : []
+  })
+
+  return (
+    <div className="ra-usage-summary-slot">
+      {readings.length ? (
+        <Popover>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              className="ra-usage-summary"
+              aria-label={`Usage details: ${readings.map(({ label, window }) => `${label} ${usagePercent(window)}`).join(', ')}`}
+            >
+              {readings.map(({ id, label, window }) => (
+                <span key={id} data-high-usage={window.usedPercent > 90 || undefined}>
+                  <span className="ra-usage-glyph" aria-hidden>
+                    <AgentIcon agent={id} size={12} />
+                  </span>
+                  <span className="ra-usage-name">{label}</span>
+                  <span>{usagePercent(window)}</span>
+                </span>
+              ))}
+            </button>
+          </PopoverTrigger>
+          <PopoverContent
+            side="top"
+            align="start"
+            sideOffset={8}
+            className="ra-menu-surface w-56 p-2"
+            aria-label="Usage details"
+          >
+            {memoryLabel ? (
+              <div className="px-1 pb-2 text-xs text-muted-foreground">
+                {memoryLabel} free on this laptop
+              </div>
+            ) : null}
+            <SidebarAgentUsageRows usage={usage} />
+          </PopoverContent>
+        </Popover>
+      ) : null}
+    </div>
+  )
 }

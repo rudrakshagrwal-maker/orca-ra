@@ -14,7 +14,6 @@ const TAB_ID = 'tab-1'
 const LEAF_ID = '11111111-1111-4111-8111-111111111111'
 const PANE_KEY = makePaneKey(TAB_ID, LEAF_ID)
 const PTY_ID = 'pty-1'
-const TITLE = "That panel is Claude's, not Orca's."
 const FLOATING_TAB = {
   id: 'unified-floating',
   entityId: TAB_ID,
@@ -108,7 +107,7 @@ describe('ClaudeDiffPanelNoticeBanner', () => {
       )
       setState('claude')
       await renderBanner()
-      expect(paneElement.textContent).toBe('')
+      expect(paneElement.querySelector('button')).toBeNull()
 
       // A resize asks again; that answer (true) arrives first, then the stale one (false).
       resizePane()
@@ -117,13 +116,17 @@ describe('ClaudeDiffPanelNoticeBanner', () => {
         await vi.advanceTimersByTimeAsync(1000)
       })
       expect(mayAutoOpen).toHaveBeenCalledTimes(2)
-      expect(paneElement.textContent).toContain(TITLE)
+      expect(paneElement.querySelector('button')).not.toBeNull()
 
       await act(async () => {
         settleFirst?.(false)
         await Promise.resolve()
       })
-      expect(paneElement.textContent).toContain(TITLE)
+      expect(paneElement.querySelector('button')).not.toBeNull()
+
+      await act(async () => paneElement.querySelector('button')?.click())
+      expect(paneElement.querySelector('button')).toBeNull()
+      expect(useAppStore.getState().claudeDiffPanelNoticeSeen).toBe(true)
     } finally {
       vi.useRealTimers()
     }

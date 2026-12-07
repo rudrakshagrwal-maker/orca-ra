@@ -67,6 +67,7 @@ function TooltipContent({
       <TooltipPrimitive.Portal container={container ?? undefined}>
         <TooltipPrimitive.Content
           data-slot="tooltip-content"
+          data-variant={variant ?? 'default'}
           sideOffset={sideOffset}
           // Tooltip portals must layer above the menus/popovers that trigger them.
           className={cn(tooltipContentVariants({ variant }), className)}
@@ -74,7 +75,10 @@ function TooltipContent({
         >
           {children}
           {showArrow ? (
-            <TooltipPrimitive.Arrow className="size-2.5 translate-y-[calc(-50%_-_2px)] rotate-45 rounded-[2px] bg-foreground fill-foreground" />
+            <TooltipPrimitive.Arrow
+              data-slot="tooltip-arrow"
+              className="size-2.5 translate-y-[calc(-50%_-_2px)] rotate-45 rounded-[2px] bg-foreground fill-foreground"
+            />
           ) : null}
         </TooltipPrimitive.Content>
       </TooltipPrimitive.Portal>

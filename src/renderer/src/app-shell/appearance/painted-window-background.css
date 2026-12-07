@@ -80,3 +80,11 @@
   border-color: rgb(255 255 255 / 7%);
   box-shadow: none;
 }
+
+.app-layout:has(> .ra-painted-background img) .ra-main .pane-manager-root .pane.ra-terminal-card {
+  --ra-painted-pane: color-mix(
+    in srgb,
+    var(--ra-terminal-color, var(--background)) var(--ra-terminal-opacity, 86%),
+    transparent
+  );
+}

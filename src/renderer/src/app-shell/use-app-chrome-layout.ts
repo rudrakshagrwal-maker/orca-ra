@@ -57,6 +57,12 @@ export function useAppChromeLayout() {
   const shouldMountTerminalWorkbench = canMountTerminalWorkbenchNow || hasMountedTerminalWorkbench
   // Creation owns faux chrome throughout; retain the previous workspace without its real chrome.
   const creationLayoutActive = useAppStore(selectWorktreeCreationSurfaceShown)
+  const workspaceTabsLayout =
+    activeView === 'terminal' && !creationLayoutActive
+      ? (settings?.workspaceTabsLayout ?? 'left')
+      : undefined
+  const tabsAbove = workspaceTabsLayout === 'above'
+  const workspaceTopbar = workspaceTabsLayout !== undefined && (tabsAbove || !sidebarOpen)
   const workspaceChromeActive =
     activeView === 'terminal' && hasActiveWorktree && !creationLayoutActive
   // Activity/Space own full pages and hide the workspace sidebar.
@@ -64,19 +70,19 @@ export function useAppChromeLayout() {
     activeView !== 'settings' && activeView !== 'activity' && activeView !== 'space'
   // Tasks/Landing keep sidebar-width chrome when open; creation suppresses stacked chrome.
   const stackedSidebarOpen =
-    !workspaceChromeActive && !creationLayoutActive && showSidebar && sidebarOpen
+    !workspaceChromeActive && !creationLayoutActive && showSidebar && sidebarOpen && !tabsAbove
   // Creation retains sidebar chrome; workspaceChromeActive gates the workspace tabs.
   const leftTitlebarChromeLayout = resolveLeftTitlebarChromeLayout({
     workspaceChromeActive,
     stackedSidebarOpen,
     creationLayoutActive,
-    sidebarOpen
+    sidebarOpen: sidebarOpen && !tabsAbove
   })
 
   // Fit terminals before paint in the width-change frame to avoid transient wrong sizes.
   useLayoutEffect(() => {
     window.dispatchEvent(new CustomEvent(SYNC_FIT_PANES_EVENT))
-  }, [sidebarOpen])
+  }, [sidebarOpen, workspaceTabsLayout])
 
   const titlebarLeftControlsRef = useRef<HTMLDivElement | null>(null)
   const [collapsedSidebarHeaderWidth, setCollapsedSidebarHeaderWidth] = useState(0)
@@ -101,7 +107,8 @@ export function useAppChromeLayout() {
     settings?.showTitlebarAppName,
     showSidebar,
     leftTitlebarChromeLayout.isFloating,
-    sidebarOpen
+    sidebarOpen,
+    workspaceTabsLayout
   ])
 
   return {
@@ -119,6 +126,9 @@ export function useAppChromeLayout() {
     showTitlebarAppName: settings?.showTitlebarAppName !== false,
     showTitlebarExpandButton: workspaceChromeActive && !hasTabBar && effectiveActiveTabExpanded,
     sidebarOpen,
+    workspaceTabsLayout,
+    workspaceTopbar,
+    workspaceTabsFill: settings?.workspaceTabsFill === true,
     stackedSidebarOpen,
     // Retained workbench panes need a separate visibility condition.
     terminalWorkbenchVisible: workspaceChromeActive,

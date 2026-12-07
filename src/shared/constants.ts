@@ -165,7 +165,7 @@ export function getDefaultUIState(): PersistedUIState {
     lastActiveRepoId: null,
     lastActiveWorktreeId: null,
     activeView: 'terminal',
-    sidebarWidth: 248,
+    sidebarWidth: 280,
     rightSidebarOpen: true,
     rightSidebarTab: 'explorer',
     rightSidebarExplorerView: 'files',

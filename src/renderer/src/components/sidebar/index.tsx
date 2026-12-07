@@ -43,7 +43,7 @@ const ForgetSshWorkspaceDialog = lazyWithRetry(
 
 // RA: board rendering is not part of the terminal/workspace card shell.
 
-const MIN_WIDTH = 220
+const MIN_WIDTH = 208
 const MAX_WIDTH = 500
 const SIDEBAR_WIDTH_OFFSET = 0
 // Why: start on the divider pixel so pointing at the visible seam resizes instead of scrolling the list.
@@ -54,7 +54,15 @@ export const WORKTREE_SIDEBAR_RESIZE_HANDLE_CLASS_NAME =
 export const WORKTREE_SIDEBAR_RESIZE_HANDLE_LINE_CLASS_NAME =
   'pointer-events-none absolute -right-px top-0 z-20 h-full w-px bg-transparent transition-colors peer-hover:bg-ring/50 peer-active:bg-ring'
 
-function Sidebar({ actionsTarget }: { actionsTarget?: HTMLDivElement | null }): React.JSX.Element {
+function Sidebar({
+  actionsTarget,
+  tabsAbove = false,
+  gearInToolbar = false
+}: {
+  actionsTarget?: HTMLDivElement | null
+  tabsAbove?: boolean
+  gearInToolbar?: boolean
+}): React.JSX.Element {
   const sidebarOpen = useAppStore((s) => s.sidebarOpen)
   const sidebarWidth = useAppStore((s) => s.sidebarWidth)
   const setSidebarWidth = useAppStore((s) => s.setSidebarWidth)
@@ -139,9 +147,9 @@ function Sidebar({ actionsTarget }: { actionsTarget?: HTMLDivElement | null }): 
   const sidebarRef = React.useCallback(
     (node: HTMLElement | null) => {
       containerRef.current = node
-      dropOwnerRef(sidebarOpen ? node : null)
+      dropOwnerRef(sidebarOpen && !tabsAbove ? node : null)
     },
-    [containerRef, dropOwnerRef, sidebarOpen]
+    [containerRef, dropOwnerRef, sidebarOpen, tabsAbove]
   )
 
   return (
@@ -153,13 +161,17 @@ function Sidebar({ actionsTarget }: { actionsTarget?: HTMLDivElement | null }): 
           className="ra-sidebar relative min-h-0 flex-shrink-0 flex flex-col overflow-hidden"
           style={appearance}
           data-open={sidebarOpen}
-          inert={!sidebarOpen || undefined}
+          inert={(!sidebarOpen && !tabsAbove) || undefined}
           data-resizing={isResizing || undefined}
           data-text-size={settings?.sidebarTextSize}
           {...dropHandlers}
         >
           <SidebarViews>
-            <SidebarAgentSection actionsTarget={actionsTarget}>
+            <SidebarAgentSection
+              actionsTarget={actionsTarget}
+              tabsAbove={tabsAbove}
+              gearInToolbar={gearInToolbar}
+            >
               <SeveredTerminalDaemonBanner />
               <StalledTerminalDaemonBanner />
               <LocalGitToolchainScanBanner />
@@ -168,7 +180,7 @@ function Sidebar({ actionsTarget }: { actionsTarget?: HTMLDivElement | null }): 
             </SidebarAgentSection>
           </SidebarViews>
 
-          {sidebarOpen && affordance.visible ? (
+          {sidebarOpen && !tabsAbove && affordance.visible ? (
             <div
               className={cn(
                 'pointer-events-none absolute inset-2 z-20 flex flex-col items-center justify-center gap-1.5 rounded-md border bg-worktree-sidebar-accent/95 px-4 text-center text-worktree-sidebar-accent-foreground shadow-xs',
@@ -188,7 +200,7 @@ function Sidebar({ actionsTarget }: { actionsTarget?: HTMLDivElement | null }): 
           ) : null}
         </aside>
 
-        {sidebarOpen && (
+        {sidebarOpen && !tabsAbove && (
           <>
             <div
               data-sidebar-resize-handle=""

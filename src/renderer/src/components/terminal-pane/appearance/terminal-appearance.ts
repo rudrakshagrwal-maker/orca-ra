@@ -4,9 +4,11 @@ import type { GlobalSettings } from '../../../../../shared/global-settings-types
 import { resolveTerminalFontWeights } from '../../../../../shared/terminal/appearance/terminal-fonts'
 import { resolveTerminalLigaturesEnabled } from '../../../../../shared/terminal/appearance/terminal-ligatures'
 import {
+  DEFAULT_TERMINAL_THEME_DARK,
   resolvePaneStyleOptions,
   resolveEffectiveTerminalAppearance
 } from '@/lib/terminal/appearance/terminal-theme'
+import { getTheme } from '@/lib/terminal/appearance/terminal-themes-data'
 import { buildFontFamily } from '../../../../../shared/monospace-font-family'
 
 import '@/lib/pane-manager/pane-layout/pane-tree-ops'
@@ -35,7 +37,6 @@ import { maybePushMode2031Flip } from '../emulation/terminal-mode-2031-replies'
 import { resolveTerminalMinimumContrastRatio } from '../../../../../shared/terminal-themes/terminal-contrast-correction'
 import { resolveTerminalInlineImagesEnabled } from '../../../../../shared/terminal/images/terminal-inline-images-settings'
 import { contrastRatio, hexToRgb, over, type Rgba } from '../../../../../shared/color/rgba-contrast'
-import { windowBackdropActive } from '@/app-shell/appearance/window-backdrop'
 import {
   defaultTerminalFontFamily,
   DEFAULT_TERMINAL_PADDING
@@ -166,17 +167,18 @@ export function applyTerminalAppearance(
   const appearance = resolveEffectiveTerminalAppearance(settings, systemPrefersDark)
   const paneStyles = resolvePaneStyleOptions(settings)
   const theme = composeActiveTerminalTheme(appearance.theme, settings)
-  const painted = settings.paintedBackground === true && Boolean(window.api?.ui?.nextWindowPainting)
-  const backdropActive = windowBackdropActive()
-  // The surrounding pane supplies the tint when the terminal draws over a backdrop.
-  const xtermTheme =
-    painted || backdropActive
-      ? composeActiveTerminalTheme(appearance.theme, { ...settings, terminalBackgroundOpacity: 0 })
-      : theme
-  const paintedTint =
-    painted && appearance.theme?.background
-      ? `color-mix(in srgb, ${appearance.theme.background} ${(settings.terminalBackgroundOpacity ?? 0.86) * 100}%, transparent)`
-      : null
+  // Paint once on the rounded pane so the glyph grid, padding and scrollbar share the same surface.
+  const xtermTheme = composeActiveTerminalTheme(appearance.theme, {
+    ...settings,
+    terminalBackgroundOpacity: 0
+  })
+  const background = appearance.theme?.background
+  const useChromeFill =
+    appearance.mode === 'dark' &&
+    (background === '#000000' ||
+      (appearance.themeName === DEFAULT_TERMINAL_THEME_DARK &&
+        background === getTheme(DEFAULT_TERMINAL_THEME_DARK)?.background))
+  const customBackground = useChromeFill ? undefined : background
   publishTerminalViewAttributes(theme, appearance.mode, settings)
 
   const terminalFontWeights = resolveTerminalFontWeights(
@@ -189,15 +191,20 @@ export function applyTerminalAppearance(
   )
 
   for (const pane of manager.getPanes()) {
-    if (paintedTint) {
-      pane.container.style.setProperty('--ra-painted-pane', paintedTint)
+    if (customBackground) {
+      pane.container.style.setProperty('--ra-terminal-color', customBackground)
     } else {
-      pane.container.style.removeProperty('--ra-painted-pane')
+      pane.container.style.removeProperty('--ra-terminal-color')
     }
-    pane.terminal.options.allowTransparency =
-      painted ||
-      backdropActive ||
-      (settings.terminalBackgroundOpacity !== undefined && settings.terminalBackgroundOpacity < 1)
+    if (settings.terminalBackgroundOpacity === undefined) {
+      pane.container.style.removeProperty('--ra-terminal-opacity')
+    } else {
+      pane.container.style.setProperty(
+        '--ra-terminal-opacity',
+        `${settings.terminalBackgroundOpacity * 100}%`
+      )
+    }
+    pane.terminal.options.allowTransparency = true
     // Why value-gated: writing options.theme rebuilds the palette, discarding TUI OSC 4/10/11/12 mutations; skip on no-op change.
     if (xtermTheme && !composedTerminalThemesEqual(pane.terminal.options.theme, xtermTheme)) {
       pane.terminal.options.theme = xtermTheme

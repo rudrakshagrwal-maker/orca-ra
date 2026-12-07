@@ -26,14 +26,16 @@ export function useSidebarBoardOpen(): boolean {
   return allOpen
 }
 
-export function useSidebarActivity(listNode: RefObject<HTMLDivElement | null>) {
+export function useSidebarActivity(listNode: RefObject<HTMLDivElement | null>, tabsAbove: boolean) {
   const [statusOpen, setStatusOpen] = useState(false)
   const toggleActivity = useCallback(() => {
     showSidebarProjects()
     const state = useAppStore.getState()
-    setStatusOpen((open) => !state.sidebarOpen || !open)
-    state.setSidebarOpen(true)
-  }, [])
+    setStatusOpen((open) => (!tabsAbove && !state.sidebarOpen) || !open)
+    if (!tabsAbove) {
+      state.setSidebarOpen(true)
+    }
+  }, [tabsAbove])
 
   useEffect(() => {
     window.addEventListener('orca:toggle-sidebar-activity', toggleActivity)

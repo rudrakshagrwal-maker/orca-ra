@@ -114,7 +114,8 @@ export function createWebSettingsApi(): Pick<Partial<PreloadApi>, 'agentAwake'> 
             settings.computerAwakeMode,
             settings.keepComputerAwakeWhileAgentsRun
           ),
-          active: false
+          active: false,
+          workingAgentCount: 0
         }
       },
       onChanged: () => noopUnsubscribe

@@ -10,7 +10,6 @@ import type { GitHubRepositoryIdentity } from '../../../../../shared/github/pull
 import type { GlobalSettings } from '../../../../../shared/global-settings-types'
 import { useShortcutKeyComboDetails } from '@/hooks/useShortcutLabel'
 import { ShortcutKeyCombo } from '../../ShortcutKeyCombo'
-import { cn } from '@/lib/class-names'
 import { RepoIconGlyph } from '../../repo/repo-icon'
 import { RepoForkIndicator } from '../../repo/repo-fork-indicator'
 import { Button } from '../../ui/button'
@@ -117,13 +116,6 @@ export function SettingsSidebar({
 }: SettingsSidebarProps): React.JSX.Element {
   const t = useTranslate()
   const leftSidebarStyle = useMemo(() => resolveLeftSidebarStyleVariables(settings), [settings])
-  const navItemClassName = (isActive: boolean): string =>
-    cn(
-      'flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-[13px] outline-none transition-colors duration-150 focus-visible:ring-[3px] focus-visible:ring-worktree-sidebar-ring/50',
-      isActive
-        ? 'bg-worktree-sidebar-accent font-medium text-worktree-sidebar-accent-foreground ring-1 ring-worktree-sidebar-ring/25'
-        : 'text-worktree-sidebar-foreground/60 hover:bg-worktree-sidebar-accent/60 hover:text-worktree-sidebar-foreground'
-    )
   const isFullScreen = useAppStore((state) => state.isFullScreen)
   const installStatusLabel = (status: VisibleInstallStatus): string => {
     switch (status) {
@@ -141,7 +133,7 @@ export function SettingsSidebar({
 
   return (
     <aside
-      className="flex w-[280px] shrink-0 flex-col border-r border-worktree-sidebar-border bg-worktree-sidebar"
+      className="flex w-52 shrink-0 flex-col border-r border-workbench-line bg-workbench"
       style={leftSidebarStyle}
     >
       <div
@@ -169,10 +161,8 @@ export function SettingsSidebar({
         <div className="space-y-5">
           {generalGroups.map((group) => (
             <div key={group.id} className="space-y-2">
-              <p className="px-3 text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
-                {group.title}
-              </p>
-              <div className="space-y-1">
+              <p className="px-2 text-2xs text-ra-meta">{group.title}</p>
+              <div className="space-y-0">
                 {group.sections.map((section) => {
                   const Icon = section.icon
                   const isActive = activeSectionId === section.id
@@ -183,7 +173,7 @@ export function SettingsSidebar({
                       aria-current={isActive ? 'page' : undefined}
                       data-current={isActive ? 'true' : undefined}
                       onClick={() => onSelectSection(section.id)}
-                      className={navItemClassName(isActive)}
+                      className="ra-agent-row ra-settings-nav-row w-full gap-2 px-2 text-left text-[13px] focus-visible:outline focus-visible:outline-ring"
                     >
                       <Icon className="size-4 shrink-0" />
                       <span className="truncate">{section.title}</span>
@@ -205,12 +195,12 @@ export function SettingsSidebar({
           ))}
 
           <div className="space-y-2">
-            <p className="px-3 text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
+            <p className="px-2 text-2xs text-ra-meta">
               {t('auto.components.settings.SettingsSidebar.5c9669ff9c', 'Projects')}
             </p>
 
             {repoSections.length > 0 ? (
-              <div className="space-y-1">
+              <div className="space-y-0">
                 {repoSections.map((section) => {
                   const isActive = activeSectionId === section.id
 
@@ -220,7 +210,7 @@ export function SettingsSidebar({
                       aria-current={isActive ? 'page' : undefined}
                       data-current={isActive ? 'true' : undefined}
                       onClick={() => onSelectSection(section.id)}
-                      className={navItemClassName(isActive)}
+                      className="ra-agent-row ra-settings-nav-row w-full gap-2 px-2 text-left text-[13px] focus-visible:outline focus-visible:outline-ring"
                     >
                       <RepoIconGlyph
                         repoIcon={section.repoIcon}

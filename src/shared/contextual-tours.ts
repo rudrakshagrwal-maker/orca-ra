@@ -96,7 +96,7 @@ export const CONTEXTUAL_TOURS = [
       {
         id: 'agent-sessions-split-chat',
         title: 'Open a pane beside the chat',
-        body: 'Press {terminal.splitRight}, or click the split button at the top of the chat. Each side gets its own tabs.',
+        body: 'Press {terminal.splitRight}, or right-click the pane for split options. Each side gets its own tabs.',
         targetSelector:
           '[data-contextual-tour-target="chat-pane-split-target"], [data-contextual-tour-target="workspace-agent-terminal-tip"][data-active-content-type="agent-session"]',
         requiredForStart: true,

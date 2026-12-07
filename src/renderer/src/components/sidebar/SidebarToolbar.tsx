@@ -1,25 +1,15 @@
 import { Suspense, useEffect, useState } from 'react'
-import { ListFilter, Server } from 'lucide-react'
+import { Monitor } from 'lucide-react'
 import { toast } from 'sonner'
 import { SHOW_KEEP_AWAKE } from '@/app-shell/fork-surface-visibility'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import { useAppStore } from '@/store'
-import {
-  ALL_EXECUTION_HOSTS_SCOPE,
-  LOCAL_EXECUTION_HOST_ID,
-  parseExecutionHostId
-} from '../../../../shared/execution-host'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger
-} from '@/components/ui/dropdown-menu'
+import { LOCAL_EXECUTION_HOST_ID, parseExecutionHostId } from '../../../../shared/execution-host'
 import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
 import { unwrapRuntimeRpcResult } from '@/runtime/rpc/calls/runtime-rpc-result'
 import { SidebarSettingsHelpMenu } from './SidebarSettingsHelpMenu'
-import { SidebarAgentUsage } from './SidebarAgentUsage'
+import { SidebarAgentUsage, SidebarAgentUsageRows } from './SidebarAgentUsage'
+import { useSidebarAgentUsage } from './use-sidebar-agent-usage'
 import { SidebarComputerAwakeMenu } from './SidebarComputerAwakeMenu'
 import type { AddRemoteHostMode } from './host-admission/ssh/AddRemoteHostDialog'
 import {
@@ -71,9 +61,7 @@ export default function SidebarToolbar({
   onHostDialogChange: (mode: AddRemoteHostMode | null) => void
 }): React.JSX.Element {
   const [freeMemory, setFreeMemory] = useState<number | null>(null)
-  const hostScope = useAppStore((s) => s.workspaceHostScope)
-  const setHostScope = useAppStore((s) => s.setWorkspaceHostScope)
-  const visibleHostIds = useAppStore((s) => s.visibleWorkspaceHostIds)
+  const usage = useSidebarAgentUsage()
   const hasLocalHost = hosts.some((host) => host.id === LOCAL_EXECUTION_HOST_ID)
   useEffect(() => {
     const read = window.api?.ui?.localFreeMemory
@@ -115,39 +103,12 @@ export default function SidebarToolbar({
 
   return (
     <div className="ra-side-foot">
-      <SidebarSettingsHelpMenu memoryLabel={memoryLabel} usage={<SidebarAgentUsage />} />
+      <SidebarSettingsHelpMenu
+        memoryLabel={memoryLabel}
+        usage={<SidebarAgentUsageRows usage={usage} />}
+      />
+      <SidebarAgentUsage usage={usage} memoryLabel={memoryLabel} />
       {SHOW_KEEP_AWAKE ? <SidebarComputerAwakeMenu /> : null}
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button
-            type="button"
-            className="ra-machine-button"
-            aria-label="Filter hosts"
-            title="Filter hosts"
-          >
-            <ListFilter size={15} />
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent side="top" align="end">
-          <DropdownMenuRadioGroup
-            value={hostScope === ALL_EXECUTION_HOSTS_SCOPE && visibleHostIds ? '' : hostScope}
-            onValueChange={(value) =>
-              setHostScope(
-                value === LOCAL_EXECUTION_HOST_ID
-                  ? LOCAL_EXECUTION_HOST_ID
-                  : ALL_EXECUTION_HOSTS_SCOPE
-              )
-            }
-          >
-            <DropdownMenuRadioItem value={ALL_EXECUTION_HOSTS_SCOPE}>
-              All hosts
-            </DropdownMenuRadioItem>
-            <DropdownMenuRadioItem value={LOCAL_EXECUTION_HOST_ID}>
-              This laptop
-            </DropdownMenuRadioItem>
-          </DropdownMenuRadioGroup>
-        </DropdownMenuContent>
-      </DropdownMenu>
       <button
         type="button"
         className="ra-machine-button"
@@ -159,7 +120,7 @@ export default function SidebarToolbar({
           state.openSettingsPage()
         }}
       >
-        <Server size={15} />
+        <Monitor size={15} />
       </button>
       {hostDialog ? (
         <Suspense fallback={null}>

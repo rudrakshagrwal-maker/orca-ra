@@ -2,6 +2,7 @@ import type { DashboardAgentRow } from '@/components/dashboard/useDashboardData'
 import { formatShortTimeAgo } from '@/lib/time-format/short-time-ago'
 import { resolveAgentRowPaneLiveTitle } from '@/components/dashboard/agent-row-pane-live-title'
 import type { AppState } from '@/store/types'
+import { basename } from '@/lib/path'
 import {
   LOCAL_EXECUTION_HOST_ID,
   getConnectionExecutionHostId,
@@ -35,6 +36,7 @@ export type SidebarRow = {
   tab: TerminalTab
   agent?: DashboardAgentRow
   agentType?: string
+  shellName?: string
   title: string
   project: string
   sessionName?: string
@@ -91,7 +93,8 @@ export function buildSidebarAgentList(
   projectState: ReturnType<typeof selectRaProjectState>,
   worktrees: ReadonlyMap<string, Worktree>,
   hostOptions: SidebarHostOption[],
-  sleeping: AppState['sleepingAgentSessionsByPaneKey']
+  sleeping: AppState['sleepingAgentSessionsByPaneKey'],
+  windowsShell?: string
 ): SidebarRow[] {
   const repos = new Map(projectState.repos.map((repo) => [repo.id, repo]))
   const folders = new Map<string, (typeof projectState.folders)[number]>(
@@ -141,11 +144,13 @@ export function buildSidebarAgentList(
       )
     const dotState = asleep ? 'idle' : agent && getAgentDotState(agent)
     const needsYou = dotState === 'permission' || dotState === 'waiting' || dotState === 'blocked'
+    const shell = tab.shellOverride ?? (host === LOCAL_EXECUTION_HOST_ID ? windowsShell : undefined)
     return {
       id: agent?.paneKey ?? tab.id,
       tab,
       agent,
       agentType: agent?.agentType ?? sleep?.agent ?? tab.launchAgent,
+      shellName: shell ? basename(shell).replace(/\.exe$/i, '') : undefined,
       title,
       path: tab.startupCwd ?? worktree?.path ?? folder?.folderPath ?? repo?.path,
       project: repo?.displayName ?? folder?.name ?? worktree?.displayName ?? 'Terminals',
@@ -199,18 +204,27 @@ export function sidebarQuestion(row: SidebarRow): string | undefined {
   )
 }
 
+export const SIDEBAR_ACTIVITY_PRIORITY = ['Needs you', 'Failed', 'Working', 'Done', 'Idle'] as const
+export type SidebarActivityStatus = (typeof SIDEBAR_ACTIVITY_PRIORITY)[number]
+
+export function sidebarActivityStatus(row: SidebarRow): SidebarActivityStatus {
+  if (row.state === 'Needs you') {
+    return 'Needs you'
+  }
+  if (row.dotState === 'failed') {
+    return 'Failed'
+  }
+  if (row.state === 'Done') {
+    return 'Done'
+  }
+  return row.dotState === 'working' || row.dotState === 'monitoring' ? 'Working' : 'Idle'
+}
+
 export function sidebarActivityDetails(row: SidebarRow, now: number) {
-  const status =
-    row.state === 'Needs you'
-      ? 'Waiting on you'
-      : row.dotState === 'failed'
-        ? 'Failed'
-        : row.state === 'Done'
-          ? 'Done'
-          : row.dotState === 'working' || row.dotState === 'monitoring'
-            ? 'Working'
-            : 'Idle'
-  return { status, age: formatShortTimeAgo(row.agent?.entry.stateStartedAt || row.timestamp, now) }
+  return {
+    status: sidebarActivityStatus(row),
+    age: formatShortTimeAgo(row.agent?.entry.stateStartedAt || row.timestamp, now)
+  }
 }
 
 export function groupSidebarRows(

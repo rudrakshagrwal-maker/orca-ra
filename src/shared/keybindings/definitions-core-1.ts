@@ -20,6 +20,14 @@ export const KEYBINDING_DEFINITION_CORE_1: readonly KeybindingDefinition[] = [
     defaultBindings: platformBindings(['Mod+.'])
   },
   {
+    id: 'app.toggleWorkspaceTabsLayout',
+    title: 'Toggle tabs layout',
+    group: 'Global',
+    scope: 'global',
+    searchKeywords: ['tabs', 'toolbar', 'sidebar', 'layout'],
+    defaultBindings: platformBindings(['Mod+Shift+S'])
+  },
+  {
     id: 'app.openAgentsBoard',
     title: 'Open All agents',
     group: 'Global',
@@ -41,7 +49,7 @@ export const KEYBINDING_DEFINITION_CORE_1: readonly KeybindingDefinition[] = [
     group: 'Global',
     scope: 'global',
     searchKeywords: ['shortcut', 'commands', 'palette'],
-    defaultBindings: platformBindings(['Mod+Shift+P'])
+    defaultBindings: { ...platformBindings(['Mod+Shift+P']), win32: ['Mod+K', 'Mod+Shift+P'] }
   },
   {
     id: 'worktree.quickOpen',
@@ -191,7 +199,7 @@ export const KEYBINDING_DEFINITION_CORE_1: readonly KeybindingDefinition[] = [
     group: 'Global',
     scope: 'global',
     searchKeywords: ['shortcut', 'sidebar', 'left'],
-    defaultBindings: platformBindings(['Mod+B'])
+    defaultBindings: platformBindings(['Mod+Slash', 'Mod+B'])
   },
 
   {

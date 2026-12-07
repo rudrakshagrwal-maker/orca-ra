@@ -321,7 +321,7 @@ export default function SortableTab({
         />
       ) : !isPinned ? (
         <span
-          className={`${TAB_LABEL_WIDTH_CLASSES} mr-1${isSubagent ? ' border-l border-border pl-1' : ''}`}
+          className={`${TAB_LABEL_WIDTH_CLASSES} ra-tab-label mr-1${isSubagent ? ' border-l border-border pl-1' : ''}`}
         >
           {tab.customTitle?.trim() || nativeChat || isSubagent ? displayTitle : programName}
           {!tab.customTitle?.trim() && !nativeChat && !isSubagent && tabPath ? (

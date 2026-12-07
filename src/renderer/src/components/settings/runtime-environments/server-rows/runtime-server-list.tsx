@@ -78,9 +78,9 @@ export function RuntimeServerList({
   onChanged
 }: RuntimeServerListProps): React.JSX.Element {
   const t = useTranslate()
-  const { api, pending, targets, resumingId, resume, reload } = managedCatalog
+  const { api, emptyTargets, pending, targets, resumingId, resume, reload } = managedCatalog
 
-  if (environments.length === 0 && pending.length === 0) {
+  if (environments.length === 0 && pending.length === 0 && emptyTargets.length === 0) {
     return (
       <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border px-6 py-10 text-center">
         <span className="flex size-10 items-center justify-center rounded-lg bg-accent text-muted-foreground">
@@ -168,6 +168,14 @@ export function RuntimeServerList({
               {t('auto.components.settings.managedServers.pending.resume', 'Resume')}
             </Button>
           }
+        />
+      ))}
+      {emptyTargets.map((host) => (
+        <ServerListRow
+          key={host.id}
+          name={host.label}
+          meta={t('settings.machines.pairThisMachine', 'Pair this machine')}
+          status={null}
         />
       ))}
     </div>

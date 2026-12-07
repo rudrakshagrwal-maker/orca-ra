@@ -1,4 +1,6 @@
 import { createPortal } from 'react-dom'
+import { useContext } from 'react'
+import { WorkspaceTabCreateTarget } from '@/app-shell/chrome/workspace-tabs-chrome'
 import type { TerminalTab } from '../../../shared/workspace-layout/terminal-tab-types'
 import { useAppStore } from '../store'
 import { selectActiveTabForWorktree } from '../store/slices/tabs/active-tab-selection'
@@ -20,6 +22,7 @@ export function TerminalTitlebarTabs({
 }: {
   controller: TerminalController
 }): React.JSX.Element | null {
+  const tabCreateTarget = useContext(WorkspaceTabCreateTarget)
   const {
     activeBrowserTabId,
     activeFileId,
@@ -76,6 +79,7 @@ export function TerminalTitlebarTabs({
       onCloseToRight={handleCloseTabsToRight}
       onCloseToLeft={handleCloseTabsToLeft}
       onNewTerminalTab={() => handleNewTab()}
+      newTabMenuTarget={tabCreateTarget}
       onNewTerminalWithShell={handleNewTab}
       onNewBrowserTab={handleNewBrowserTab}
       onNewSimulatorTab={mobileEmulatorEnabled ? handleNewSimulatorTab : undefined}

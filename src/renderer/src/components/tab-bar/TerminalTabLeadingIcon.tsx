@@ -43,14 +43,14 @@ export function TerminalTabLeadingIcon({
           state={state}
           size="sm"
           title={null}
-          className="ra-agent-glyph"
+          className={state === 'done' ? 'sr-only' : 'ra-agent-glyph'}
           toolName={state === 'working' ? undefined : toolName}
           progress={progress}
         />
       ) : null}
       {showUnreadActivity && activityStatus !== 'permission' ? (
         <span
-          className="ra-tab-unread ra-needs-dot"
+          className="ra-tab-unread ra-needs-dot ra-unread-dot"
           data-testid="tab-activity-bell"
           aria-label="Unread"
         />

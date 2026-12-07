@@ -46,16 +46,18 @@ export class AgentAwakeStatusLease {
     this.scheduleNextExpiry()
   }
 
-  /** Returns whether the renewed row is currently wake-eligible. */
+  /** Returns whether the renewal changed the number of wake-eligible agents. */
   renew(status: AgentAwakeStatus): boolean {
     const now = this.now()
+    const previousExpiry = this.statuses.get(status.paneKey)?.expiresAt
     const expiresAt = this.initialExpiry(status)
     this.statuses.set(status.paneKey, { status, expiresAt })
-    if (expiresAt === null) {
-      return false
+    if (expiresAt !== null) {
+      this.scheduleAt(Math.max(expiresAt, now + 1), now)
     }
-    this.scheduleAt(Math.max(expiresAt, now + 1), now)
-    return expiresAt > now
+    const wasEligible = previousExpiry != null && previousExpiry > now
+    const isEligible = expiresAt !== null && expiresAt > now
+    return wasEligible !== isEligible
   }
 
   countEligible(): number {

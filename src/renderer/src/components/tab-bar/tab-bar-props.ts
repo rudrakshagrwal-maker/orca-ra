@@ -20,6 +20,7 @@ export type TabBarProps = {
   /** Set only when this group is one of several splits. */
   onCloseSplitPane?: () => void
   onNewTerminalTab: () => void
+  newTabMenuTarget?: HTMLElement | null
   onNewTerminalWithShell?: (shell: string) => void
   onNewBrowserTab: () => void
   onNewSimulatorTab?: () => void

@@ -70,6 +70,7 @@ export function SettingsSection({
     <section id={id} data-settings-section={id} className={cn('scroll-mt-8 space-y-6', className)}>
       <div
         hidden={hideHeader}
+        data-settings-section-header=""
         className="flex items-start justify-between gap-4 border-b border-border/60 pb-5"
       >
         <div className="min-w-0 flex-1 space-y-2">
@@ -83,11 +84,17 @@ export function SettingsSection({
             ) : null}
             {badgeAccessory}
           </h2>
-          <p className="max-w-3xl text-sm leading-6 text-muted-foreground">{description}</p>
+          <p
+            data-settings-section-description=""
+            className="max-w-3xl text-sm leading-6 text-muted-foreground"
+          >
+            {description}
+          </p>
         </div>
         {headerAction ? <div className="shrink-0">{headerAction}</div> : null}
       </div>
       <div
+        data-settings-section-body=""
         className={cn(
           grouped
             ? 'flex flex-col gap-8'

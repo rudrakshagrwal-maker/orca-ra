@@ -18,7 +18,7 @@ export function renderServersSettingsSection(
     <RuntimeServersPageProvider>
       <SettingsSection
         id="servers"
-        title={t('auto.components.settings.Settings.022effa46f', 'Remote Orca servers')}
+        title={t('settings.machines.title', 'Machines')}
         description={
           model.isWebClient
             ? t(
@@ -31,11 +31,7 @@ export function renderServersSettingsSection(
               )
         }
         searchEntries={navigation.getSectionSearchEntries('servers')}
-        headerAction={
-          mounted ? (
-            <RuntimeServersHeaderActions />
-          ) : undefined
-        }
+        headerAction={mounted ? <RuntimeServersHeaderActions /> : undefined}
         // Rows/cards already supply surfaces; another frame would nest cards.
         bodyClassName="rounded-none border-0 bg-transparent px-0 py-0 shadow-none"
       >

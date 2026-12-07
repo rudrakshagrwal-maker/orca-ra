@@ -45,10 +45,12 @@ function ExternalMenuItem({
 
 export function SidebarSettingsHelpMenu({
   usage,
-  memoryLabel
+  memoryLabel,
+  asSubmenu = false
 }: {
   usage?: ReactNode
   memoryLabel?: string | null
+  asSubmenu?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   const openSettingsPage = useAppStore((s) => s.openSettingsPage)
@@ -87,6 +89,69 @@ export function SidebarSettingsHelpMenu({
     openSettingsPage()
   }
 
+  const items = (
+    <>
+      <DropdownMenuItem onSelect={openSettingsPage}>
+        <Settings className="size-3.5" />
+        Settings
+        {settingsShortcut.keys.length > 0 ? (
+          <ShortcutKeyCombo
+            keys={settingsShortcut.keys}
+            doubleTap={settingsShortcut.doubleTap}
+            className="ml-auto"
+          />
+        ) : null}
+      </DropdownMenuItem>
+      {usage || memoryLabel ? (
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger>Usage</DropdownMenuSubTrigger>
+          <DropdownMenuSubContent className="min-w-52 p-2">
+            {memoryLabel ? (
+              <div className="px-1 pb-2 text-xs text-muted-foreground">
+                {memoryLabel} free on this laptop
+              </div>
+            ) : null}
+            {usage}
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+      ) : null}
+      <DropdownMenuItem onSelect={openShortcutsSettings}>
+        <Keyboard className="size-3.5" />
+        {t('auto.components.sidebar.SidebarSettingsHelpMenu.e565171a7c', 'Keyboard Shortcuts')}
+      </DropdownMenuItem>
+      {SHOW_HELP_LINKS ? (
+        <>
+          <DropdownMenuSeparator />
+          <ExternalMenuItem
+            label={t('auto.components.sidebar.SidebarSettingsHelpMenu.cdc87f897e', 'Docs')}
+            url={DOCS_URL}
+            icon={<BookOpen className="size-3.5" />}
+          />
+          <ExternalMenuItem
+            label={t('auto.components.sidebar.SidebarSettingsHelpMenu.5f83d86d92', 'Changelog')}
+            url={CHANGELOG_URL}
+            icon={<ScrollText className="size-3.5" />}
+          />
+        </>
+      ) : null}
+      <DropdownMenuSeparator />
+      {/* RA: no update-check entry. */}
+      <DropdownMenuItem onSelect={handleRestartOrca} disabled={isRestartingOrca}>
+        <RotateCw className="size-3.5" />
+        {t('auto.components.sidebar.SidebarSettingsHelpMenu.ad3d3ed7f1', 'Restart Orca')}
+      </DropdownMenuItem>
+    </>
+  )
+
+  if (asSubmenu) {
+    return (
+      <DropdownMenuSub>
+        <DropdownMenuSubTrigger>Settings and help</DropdownMenuSubTrigger>
+        <DropdownMenuSubContent className="w-56">{items}</DropdownMenuSubContent>
+      </DropdownMenuSub>
+    )
+  }
+
   return (
     <DropdownMenu modal={false} open={menuOpen} onOpenChange={handleMenuOpenChange}>
       <Tooltip>
@@ -111,55 +176,7 @@ export function SidebarSettingsHelpMenu({
         </TooltipContent>
       </Tooltip>
       <DropdownMenuContent side="top" align="start" sideOffset={8} className="w-56">
-        <DropdownMenuItem onSelect={openSettingsPage}>
-          <Settings className="size-3.5" />
-          Settings
-          {settingsShortcut.keys.length > 0 ? (
-            <ShortcutKeyCombo
-              keys={settingsShortcut.keys}
-              doubleTap={settingsShortcut.doubleTap}
-              className="ml-auto"
-            />
-          ) : null}
-        </DropdownMenuItem>
-        {usage || memoryLabel ? (
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger>Usage</DropdownMenuSubTrigger>
-            <DropdownMenuSubContent className="min-w-52 p-2">
-              {memoryLabel ? (
-                <div className="px-1 pb-2 text-xs text-muted-foreground">
-                  {memoryLabel} free on this laptop
-                </div>
-              ) : null}
-              {usage}
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
-        ) : null}
-        <DropdownMenuItem onSelect={openShortcutsSettings}>
-          <Keyboard className="size-3.5" />
-          {t('auto.components.sidebar.SidebarSettingsHelpMenu.e565171a7c', 'Keyboard Shortcuts')}
-        </DropdownMenuItem>
-        {SHOW_HELP_LINKS ? (
-          <>
-            <DropdownMenuSeparator />
-            <ExternalMenuItem
-              label={t('auto.components.sidebar.SidebarSettingsHelpMenu.cdc87f897e', 'Docs')}
-              url={DOCS_URL}
-              icon={<BookOpen className="size-3.5" />}
-            />
-            <ExternalMenuItem
-              label={t('auto.components.sidebar.SidebarSettingsHelpMenu.5f83d86d92', 'Changelog')}
-              url={CHANGELOG_URL}
-              icon={<ScrollText className="size-3.5" />}
-            />
-          </>
-        ) : null}
-        <DropdownMenuSeparator />
-        {/* RA: no update-check entry. */}
-        <DropdownMenuItem onSelect={handleRestartOrca} disabled={isRestartingOrca}>
-          <RotateCw className="size-3.5" />
-          {t('auto.components.sidebar.SidebarSettingsHelpMenu.ad3d3ed7f1', 'Restart Orca')}
-        </DropdownMenuItem>
+        {items}
       </DropdownMenuContent>
     </DropdownMenu>
   )

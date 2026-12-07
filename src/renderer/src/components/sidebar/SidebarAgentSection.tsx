@@ -1,16 +1,5 @@
-import {
-  memo,
-  useCallback,
-  useDeferredValue,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode
-} from 'react'
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { closeTerminalTab } from '../terminal/terminal-tab-actions'
 import { terminalTabHasUnreadActivity } from '../tab-bar/terminal-tab-activity-status'
 import { getVisibleSidebarHostIdSet } from '../../../../shared/sidebar-list/host-filtering'
 import { SCROLL_TO_CURRENT_WORKSPACE_REVEAL_REQUEST_EVENT } from '@/lib/workspace/navigation/scroll-to-current-workspace-status'
@@ -18,6 +7,7 @@ import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
 import { useNow } from '@/hooks/use-now'
 import { useAppStore } from '@/store'
+import { getRendererAppPlatform } from '@/app-shell/platform/renderer-app-platform'
 import { useWorktreeMap } from '@/store/slices/worktrees/listing/use-worktree-catalog'
 import { INLINE_ACTION_CLASS_NAMES } from '@/components/ui/sonner'
 import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
@@ -29,17 +19,11 @@ import {
   useSidebarActivity,
   useSidebarBoardOpen
 } from './use-sidebar-agent-shortcuts'
-import { buildSidebarAgentTree, projectSidebarAgentTree } from './sidebar-agent-tree'
-import {
-  buildSidebarAgentList,
-  buildSidebarProjects,
-  sidebarActivityDetails,
-  sidebarQuestion,
-  type SidebarRow
-} from './sidebar-agent-list'
+import { buildSidebarAgentTree } from './sidebar-agent-tree'
+import { buildSidebarAgentList, buildSidebarProjects, type SidebarRow } from './sidebar-agent-list'
 import { selectRaProjectState } from './ra-project-rows'
 import { useSidebarHostScopeOptions } from './worktree-list/controls/use-sidebar-host-scope-options'
-import { SidebarAgentTreeRow } from './SidebarAgentTreeRow'
+import { SidebarAgentRows, sidebarAgentRowMatchesSearch } from './SidebarAgentRows'
 import SidebarToolbar from './SidebarToolbar'
 import { SidebarAgentToolbar } from './SidebarAgentToolbar'
 import { SidebarAgentGroups, type SIDEBAR_AGENT_GROUPS as GROUPS } from './SidebarAgentGroups'
@@ -48,13 +32,18 @@ import type { AddRemoteHostMode } from './host-admission/ssh/AddRemoteHostDialog
 import { activateWorktreeAgentPane } from './workspace-card/activity/use-worktree-agent-activation'
 import { activateRetainedAgentRow } from './workspace-card/activity/activate-retained-agent-row'
 import { getFocusedAgentPaneKeyForWorktree } from './workspace-card/activity/focused-agent-row-highlight'
+import { showWorkspaceTabsInSidebar } from '@/app-shell/chrome/workspace-tabs-chrome'
 
 export default function SidebarAgentSection({
   children,
-  actionsTarget
+  actionsTarget,
+  tabsAbove,
+  gearInToolbar
 }: {
-  children?: ReactNode
+  children?: React.ReactNode
   actionsTarget?: HTMLDivElement | null
+  tabsAbove: boolean
+  gearInToolbar: boolean
 }): React.JSX.Element {
   const agentRows = useSidebarAgentRows()
   const rows = useDeferredValue(agentRows.rows)
@@ -68,6 +57,8 @@ export default function SidebarAgentSection({
       sleeping={sleeping}
       acknowledged={acknowledged}
       actionsTarget={actionsTarget}
+      tabsAbove={tabsAbove}
+      gearInToolbar={gearInToolbar}
     >
       {children}
     </SidebarAgentList>
@@ -80,14 +71,21 @@ const SidebarAgentList = memo(function SidebarAgentList({
   sleeping,
   acknowledged,
   children,
-  actionsTarget
+  actionsTarget,
+  tabsAbove,
+  gearInToolbar
 }: ReturnType<typeof useSidebarAgentRows> & {
   sleeping: ReturnType<typeof useAppStore.getState>['sleepingAgentSessionsByPaneKey']
   acknowledged: ReturnType<typeof useAppStore.getState>['acknowledgedAgentsByPaneKey']
-  children?: ReactNode
+  children?: React.ReactNode
   actionsTarget?: HTMLDivElement | null
+  tabsAbove: boolean
+  gearInToolbar: boolean
 }): React.JSX.Element {
   const worktrees = useWorktreeMap()
+  const windowsShell = useAppStore((state) =>
+    getRendererAppPlatform() === 'win32' ? state.settings?.terminalWindowsShell : undefined
+  )
   const projectState = useAppStore(useShallow(selectRaProjectState))
   const { hostOptions } = useSidebarHostScopeOptions()
   const hosts = useMemo(() => pickerExecutionHosts(hostOptions), [hostOptions])
@@ -101,12 +99,18 @@ const SidebarAgentList = memo(function SidebarAgentList({
   const toggleCollapsed = useAppStore((s) => s.toggleCollapsedGroup)
   const [group, setGroup] = useState<(typeof GROUPS)[number]>('Machine')
   const listNode = useRef<HTMLDivElement>(null)
-  const { statusOpen, setStatusOpen, toggleActivity } = useSidebarActivity(listNode)
+  const { statusOpen, setStatusOpen, toggleActivity } = useSidebarActivity(listNode, tabsAbove)
   const sidebarOpen = useAppStore((s) => s.sidebarOpen)
-  const now = useNow(30_000, sidebarOpen && statusOpen)
+  const activityVisible = statusOpen && (tabsAbove || sidebarOpen)
+  const now = useNow(30_000, activityVisible)
+  const [activityGrouping, setActivityGrouping] = useState<'session' | 'priority'>('session')
   const [query, setQuery] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
   const searchInput = useRef<HTMLInputElement>(null)
+  const closeSearch = (): void => {
+    setSearchOpen(false)
+    setQuery('')
+  }
   const [retired, setRetired] = useState<ReadonlyMap<string, number>>(new Map())
   const [hostDialog, setHostDialog] = useState<AddRemoteHostMode | null>(null)
   const allOpen = useSidebarBoardOpen()
@@ -121,8 +125,17 @@ const SidebarAgentList = memo(function SidebarAgentList({
     [rows, inputs, acknowledged]
   )
   const list = useMemo(
-    () => buildSidebarAgentList(tree, inputs, projectState, worktrees, hostOptions, sleeping),
-    [hostOptions, inputs, projectState, sleeping, tree, worktrees]
+    () =>
+      buildSidebarAgentList(
+        tree,
+        inputs,
+        projectState,
+        worktrees,
+        hostOptions,
+        sleeping,
+        windowsShell
+      ),
+    [hostOptions, inputs, projectState, sleeping, tree, windowsShell, worktrees]
   )
   const activeRepoFilter = projectState.filterRepoIds.filter((id) =>
     projectState.repos.some((repo) => repo.id === id)
@@ -148,7 +161,6 @@ const SidebarAgentList = memo(function SidebarAgentList({
   const projects = allProjects.filter(
     (project) => includesHost(project.hostId) && !excludedProjects.has(project.id)
   )
-  const occupiedProjects = useMemo(() => new Set(list.map((row) => row.companyId)), [list])
   const byId = useMemo(() => new Map(list.map((row) => [row.id, row])), [list])
   const parents = useMemo(
     () =>
@@ -163,21 +175,11 @@ const SidebarAgentList = memo(function SidebarAgentList({
     (row) => row.state !== 'Done' || retired.get(row.id) !== row.agent?.entry.stateStartedAt
   )
   const search = query.trim().toLowerCase()
-  const idleProjects = statusOpen
-    ? []
-    : projects.filter(
-        (project) =>
-          !occupiedProjects.has(project.id) &&
-          (!search || project.label.toLowerCase().includes(search))
-      )
-  const matchesQuery = (row: SidebarRow): boolean =>
-    !search ||
-    row.title.toLowerCase().includes(search) ||
-    row.project.toLowerCase().includes(search) ||
-    !!row.path?.toLowerCase().includes(search) ||
-    !!sidebarQuestion(row)?.toLowerCase().includes(search)
   const matches = available.filter(
-    (row) => includesHost(row.hostId) && !excludedProjects.has(row.companyId) && matchesQuery(row)
+    (row) =>
+      includesHost(row.hostId) &&
+      !excludedProjects.has(row.companyId) &&
+      sidebarAgentRowMatchesSearch(row, search)
   )
   if (projectState.sortBy === 'name') {
     matches.sort((a, b) => a.title.localeCompare(b.title))
@@ -212,21 +214,27 @@ const SidebarAgentList = memo(function SidebarAgentList({
       unreadAgentCompletionPanes
     })
   const hasAttention = needsYou.length > 0 || available.some(hasUnread)
-  const activate = useCallback((row: SidebarRow): void => {
-    showSidebarProjects()
-    const { agent, tab } = row
-    if (!agent) {
-      activateAndRevealWorkspace(tab.worktreeId)
-      activateTabAndFocusPane(tab.id, null)
-      return
-    }
-    const paneKey = agent.activationPaneKey ?? agent.paneKey
-    if (agent.rowSource === 'retained' && row.state !== 'Asleep') {
-      activateRetainedAgentRow(tab.worktreeId, tab.id, paneKey)
-    } else {
-      activateWorktreeAgentPane(tab.worktreeId, tab.id, paneKey)
-    }
-  }, [])
+  const activate = useCallback(
+    (row: SidebarRow): void => {
+      showSidebarProjects()
+      if (tabsAbove) {
+        setStatusOpen(false)
+      }
+      const { agent, tab } = row
+      if (!agent) {
+        activateAndRevealWorkspace(tab.worktreeId)
+        activateTabAndFocusPane(tab.id, null)
+        return
+      }
+      const paneKey = agent.activationPaneKey ?? agent.paneKey
+      if (agent.rowSource === 'retained' && row.state !== 'Asleep') {
+        activateRetainedAgentRow(tab.worktreeId, tab.id, paneKey)
+      } else {
+        activateWorktreeAgentPane(tab.worktreeId, tab.id, paneKey)
+      }
+    },
+    [setStatusOpen, tabsAbove]
+  )
   const retire = (row: SidebarRow): void => {
     const stamp = row.agent?.entry.stateStartedAt
     if (stamp === undefined) {
@@ -260,7 +268,7 @@ const SidebarAgentList = memo(function SidebarAgentList({
       return
     }
     showSidebarProjects()
-    state.setSidebarOpen(true)
+    showWorkspaceTabsInSidebar()
     setStatusOpen(false)
     setQuery('')
     setGroup('Machine')
@@ -293,82 +301,62 @@ const SidebarAgentList = memo(function SidebarAgentList({
       window.removeEventListener(SCROLL_TO_CURRENT_WORKSPACE_REVEAL_REQUEST_EVENT, reveal)
   }, [reveal])
 
-  useLayoutEffect(() => {
-    if (searchOpen) {
-      searchInput.current?.focus()
-    }
-  }, [searchOpen])
-
-  const renderRows = (items: SidebarRow[]) => {
-    const { roots, workersByParent } = projectSidebarAgentTree(items, byId, parents)
-    const matchesHere = new Set(items.map((row) => row.id))
-    const renderRow = (row: SidebarRow): ReactNode => {
-      const workers = workersByParent.get(row.id) ?? []
-      const foldKey = `ra:sidebar-agent:${row.id}`
-      const expanded = !!search || !collapsed.has(foldKey)
-      return (
-        <li key={row.id} data-sidebar-agent-id={row.id}>
-          <SidebarAgentTreeRow
-            agentType={row.agentType}
-            dragTabId={!row.closed && row.agent?.rowSource !== 'subagent' ? row.tab.id : undefined}
-            paneKey={row.agent?.activationPaneKey ?? row.agent?.paneKey}
-            displayLabel={row.title}
-            dotState={row.dotState}
-            isUnvisited={hasUnread(row)}
-            highlighted={
-              !allOpen && (row.agent ? row.id === focusedPane : row.tab.id === activeTabId)
-            }
-            workspaceName={row.project}
-            path={row.path}
-            activity={statusOpen ? sidebarActivityDetails(row, now) : undefined}
-            activationDisabled={row.closed}
-            asleep={row.state === 'Asleep' && !row.closed}
-            question={sidebarQuestion(row)}
-            childAgentCount={workers.length}
-            childAgentsExpanded={expanded}
-            onToggleChildAgents={search ? undefined : () => toggleCollapsed(foldKey)}
-            onRetire={
-              matchesHere.has(row.id) && row.state === 'Done' ? () => retire(row) : undefined
-            }
-            onActivate={() => activate(row)}
-            onClose={
-              row.closed ||
-              row.agent?.rowSource === 'subagent' ||
-              row.agent?.entry.structuredHostOwned
-                ? undefined
-                : () =>
-                    closeTerminalTab(row.tab.id, { reason: 'user', captureRecentlyClosed: true })
-            }
-          />
-          {expanded && workers.length ? (
-            <ul className="ra-agent-workers">{workers.map(renderRow)}</ul>
-          ) : null}
-        </li>
-      )
-    }
-    return <ul>{roots.map(renderRow)}</ul>
-  }
+  const renderRows = (items: SidebarRow[]) => (
+    <SidebarAgentRows
+      items={items}
+      byId={byId}
+      parents={parents}
+      byPriority={statusOpen && activityGrouping === 'priority'}
+      statusOpen={statusOpen}
+      search={search}
+      now={now}
+      collapsed={collapsed}
+      toggleCollapsed={toggleCollapsed}
+      hasUnread={hasUnread}
+      isHighlighted={(row) =>
+        !allOpen && (row.agent ? row.id === focusedPane : row.tab.id === activeTabId)
+      }
+      onActivate={activate}
+      onRetire={retire}
+    />
+  )
 
   const toolbar = (
     <SidebarAgentToolbar
-      statusOpen={statusOpen && sidebarOpen}
+      statusOpen={activityVisible}
+      gearInToolbar={gearInToolbar}
       attentionCount={needsYou.length}
       hasAttention={hasAttention}
       group={group}
+      activityGrouping={activityGrouping}
+      onActivityGroupingChange={setActivityGrouping}
       onGroupChange={(next) => {
-        useAppStore.getState().setSidebarOpen(true)
+        showWorkspaceTabsInSidebar()
         setStatusOpen(false)
         setGroup(next)
       }}
-      onToggleStatus={toggleActivity}
+      onToggleStatus={() => {
+        if (activityVisible) {
+          closeSearch()
+        }
+        toggleActivity()
+      }}
       onOldestRequest={() => activate(needsYou[0])}
       onSearch={() => {
-        useAppStore.getState().setSidebarOpen(true)
+        if (tabsAbove) {
+          setStatusOpen(true)
+        } else {
+          useAppStore.getState().setSidebarOpen(true)
+        }
         setSearchOpen(true)
       }}
       onFocusSearch={() => searchInput.current?.focus()}
     />
   )
+
+  const activityRows = statusOpen
+    ? matches.filter((row) => row.agentType !== 'shell' && (row.agent || row.agentType))
+    : matches
 
   return (
     <>
@@ -378,25 +366,30 @@ const SidebarAgentList = memo(function SidebarAgentList({
           inputRef={searchInput}
           query={query}
           onChange={setQuery}
-          onClose={() => {
-            setQuery('')
-            setSearchOpen(false)
-          }}
+          onClose={closeSearch}
         />
       ) : null}
-      <div ref={listNode} className="ra-side-list worktree-sidebar-scrollbar">
-        {children}
+      <div
+        ref={listNode}
+        className="ra-side-list worktree-sidebar-scrollbar"
+        data-ra-activity-view={activityVisible || undefined}
+        onKeyDown={(event) => {
+          if (tabsAbove && activityVisible && event.key === 'Escape' && !event.defaultPrevented) {
+            event.preventDefault()
+            setStatusOpen(false)
+            closeSearch()
+            actionsTarget?.querySelector<HTMLElement>('button[aria-pressed]')?.focus()
+          }
+        }}
+      >
+        {!tabsAbove ? children : null}
         <SidebarAgentGroups
-          group={group}
+          group={statusOpen ? 'Machine' : group}
           search={search}
           activityOnly={statusOpen}
-          matches={
-            statusOpen
-              ? matches.filter((row) => row.agentType !== 'shell' && (row.agent || row.agentType))
-              : matches
-          }
+          activityGrouping={activityVisible ? activityGrouping : undefined}
+          matches={activityRows}
           projects={projects}
-          idleProjects={idleProjects}
           hosts={hosts.filter((host) => includesHost(host.id))}
           renderRows={renderRows}
           onHostDialogChange={setHostDialog}

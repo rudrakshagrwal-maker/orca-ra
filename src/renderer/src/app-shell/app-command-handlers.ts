@@ -4,6 +4,10 @@ import { requestScrollToCurrentWorkspaceRevealAndRename } from '@/lib/workspace/
 import { requestVirtualizedScrollAnchorRecord } from '@/hooks/requestVirtualizedScrollAnchorRecord'
 import { showTerminalShortcutCaptureNotification } from '@/lib/notifications/terminal-shortcut-capture-notification'
 import { shouldShowWorktreeHistoryControls } from './chrome/titlebar-worktree-history-controls'
+import {
+  showWorkspaceTabsInSidebar,
+  toggleWorkspaceTabsLayout
+} from './chrome/workspace-tabs-chrome'
 
 import {
   getRenderedLineageChipKeys,
@@ -130,6 +134,13 @@ export function createAppCommandHandlers(
         )
     ],
     [
+      'app.toggleWorkspaceTabsLayout',
+      () =>
+        !creationLayoutActive &&
+        activeView === 'terminal' &&
+        claim('app.toggleWorkspaceTabsLayout', toggleWorkspaceTabsLayout)
+    ],
+    [
       'app.openAgentsBoard',
       () =>
         keybindingContext === 'app' &&
@@ -173,7 +184,18 @@ export function createAppCommandHandlers(
         return claim('worktree.history.forward', () => useAppStore.getState().goForwardWorktree())
       }
     ],
-    ['sidebar.left.toggle', () => claim('sidebar.left.toggle', () => actions.toggleSidebar())],
+    [
+      'sidebar.left.toggle',
+      () =>
+        claim(
+          'sidebar.left.toggle',
+          activeView === 'terminal' &&
+            !creationLayoutActive &&
+            useAppStore.getState().settings?.workspaceTabsLayout === 'above'
+            ? showWorkspaceTabsInSidebar
+            : actions.toggleSidebar
+        )
+    ],
     [
       'sidebar.explorer.toggle',
       () =>

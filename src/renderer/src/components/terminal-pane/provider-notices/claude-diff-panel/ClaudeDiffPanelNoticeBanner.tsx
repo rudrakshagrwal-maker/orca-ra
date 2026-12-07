@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Button } from '@/components/ui/button'
+import { X } from 'lucide-react'
+import { focusTerminalTabSurface } from '../../input/focus/focus-terminal-tab-surface'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
 import { makePaneKey } from '../../../../../../shared/workspace-layout/stable-pane-id'
 import { paneClaudeTarget } from '../../host-state/terminal-pane-claude-target'
-import { PaneTopWarningBanner } from '../../appearance/pane-top-banner/PaneTopWarningBanner'
 
 const RESIZE_RECHECK_MS = 300
 
@@ -84,21 +84,23 @@ export function ClaudeDiffPanelNoticeBanner({
   if (seen || !mayAutoOpen) {
     return null
   }
+  const note = t(
+    'terminal.claudeDiffPanelNotice.compact',
+    'Claude Code may open a diff panel in wide terminals. Type /diff to hide it.'
+  )
   return (
-    <PaneTopWarningBanner
-      title={t(
-        'terminal.claudeDiffPanelNotice.title',
-        "Claude Code can open its own diff panel beside the chat in wide terminals. That panel is Claude's, not Orca's."
-      )}
-      body={t(
-        'terminal.claudeDiffPanelNotice.body',
-        'To hide it, type /diff in Claude Code. Claude remembers that choice for later sessions.'
-      )}
-      primaryAction={
-        <Button type="button" variant="outline" size="xs" onClick={markSeen}>
-          {t('terminal.claudeDiffPanelNotice.gotIt', 'Got it')}
-        </Button>
-      }
-    />
+    <div className="ra-pane-note">
+      <span title={note}>{note}</span>
+      <button
+        type="button"
+        aria-label={t('terminal.claudeDiffPanelNotice.dismiss', 'Dismiss diff panel notice')}
+        onClick={() => {
+          markSeen()
+          focusTerminalTabSurface(tabId, leafId)
+        }}
+      >
+        <X size={13} aria-hidden />
+      </button>
+    </div>
   )
 }
