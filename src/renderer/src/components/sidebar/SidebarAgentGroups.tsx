@@ -125,7 +125,8 @@ export function SidebarAgentGroups({
         continue
       }
       const rows = grouped.get(project.id) ?? []
-      if (rows.length) {
+      // RA 7 Dec: every project shows in the tree, with or without agents (not while searching or in activity view).
+      if (rows.length || (!search && !activityOnly)) {
         groups.set(project.id, { label: project.label, items: rows, target: project.target })
       }
     }
@@ -151,7 +152,10 @@ export function SidebarAgentGroups({
   }
   const companiesForMachine = (rows: SidebarRow[], hostId: string) =>
     [...catalogFor(rows, hostId)].flatMap(([id, { label, items, target }]) => {
-      return [...Map.groupBy(items, (item) => item.tab.worktreeId)].map(
+      const sessions: [string | undefined, SidebarRow[]][] = items.length
+        ? [...Map.groupBy(items, (item) => item.tab.worktreeId)]
+        : [[target, items]]
+      return sessions.map(
         ([workspaceId, workspaceRows]) => {
           const key = `ra:sidebar-group:mc:${hostId}:${id}${workspaceId === target ? '' : `:${workspaceId}`}`
           const open = !!search || !collapsed.has(key)
@@ -163,8 +167,16 @@ export function SidebarAgentGroups({
                   type="button"
                   className="ra-company-label"
                   data-ra-project-id={id}
-                  aria-expanded={open}
-                  onClick={search ? undefined : () => toggleCollapsed(key)}
+                  aria-expanded={workspaceRows.length ? open : undefined}
+                  onClick={
+                    search
+                      ? undefined
+                      : workspaceRows.length
+                        ? () => toggleCollapsed(key)
+                        : workspaceId
+                          ? () => newTab(workspaceId, null)
+                          : undefined
+                  }
                 >
                   <span className="truncate">{sessionName}</span>
                   <ChevronDown className="ra-fold ml-auto" size={12} aria-hidden="true" />
