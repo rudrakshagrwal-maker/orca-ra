@@ -26,6 +26,7 @@ export type AddRemoteHostMode = 'ssh' | 'server' | 'wsl'
 
 type AddRemoteHostDialogProps = {
   mode: AddRemoteHostMode | null
+  initialAddress?: string
   onOpenChange: (mode: AddRemoteHostMode | null) => void
 }
 
@@ -33,6 +34,7 @@ type SshDialogView = 'form' | 'config-picker'
 
 export function AddRemoteHostDialog({
   mode,
+  initialAddress = '',
   onOpenChange
 }: AddRemoteHostDialogProps): React.JSX.Element {
   const t = useTranslate()
@@ -42,7 +44,9 @@ export function AddRemoteHostDialog({
   if (mode !== null && mode !== renderMode) {
     setRenderMode(mode)
   }
-  const [sshForm, setSshForm] = useState<EditingTarget>(EMPTY_FORM)
+  const [sshForm, setSshForm] = useState<EditingTarget>(() =>
+    mode === 'ssh' && initialAddress ? { ...EMPTY_FORM, host: initialAddress } : EMPTY_FORM
+  )
   const [sshView, setSshView] = useState<SshDialogView>('form')
   const [configHosts, setConfigHosts] = useState<SshConfigHostSummary[]>([])
   const [configHostCount, setConfigHostCount] = useState(0)
@@ -55,7 +59,7 @@ export function AddRemoteHostDialog({
   const [preferAdvancedOpen, setPreferAdvancedOpen] = useState(false)
   const [configFilledAlias, setConfigFilledAlias] = useState<string | null>(null)
   const [serverName, setServerName] = useState('')
-  const [pairingCode, setPairingCode] = useState('')
+  const [pairingCode, setPairingCode] = useState(mode === 'server' ? initialAddress : '')
   const [allowLoopback, setAllowLoopback] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const configSearchGeneration = useRef(0)

@@ -360,11 +360,11 @@ export default React.memo(function AddRepoDialog({ hosted }: AddRepoDialogProps)
           setStep('clone')
         }}
         onOpenCreateStep={() => {
-          if (!hostSelection.selectedHostId) {
-            return
+          if (hostSelection.selectedHostId) {
+            setCreateError(null)
+            setCreateName(createName || modalPaths.sessionName)
+            setStep('create')
           }
-          setCreateError(null)
-          setStep('create')
         }}
         onOpenRemoteStep={handleOpenRemoteStep}
         onStopNestedScan={handleStopNestedScan}

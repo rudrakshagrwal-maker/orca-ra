@@ -12,6 +12,14 @@ export const KEYBINDING_DEFINITION_CORE_1: readonly KeybindingDefinition[] = [
     defaultBindings: platformBindings(['Mod+Shift+K'])
   },
   {
+    id: 'app.toggleSidebarActivity',
+    title: 'Show activity',
+    group: 'Global',
+    scope: 'global',
+    searchKeywords: ['sidebar', 'agent', 'activity'],
+    defaultBindings: platformBindings(['Mod+.'])
+  },
+  {
     id: 'app.openAgentsBoard',
     title: 'Open All agents',
     group: 'Global',

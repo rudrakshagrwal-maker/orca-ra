@@ -30,6 +30,7 @@ export const desktopSettingSchemas = {
   agentWorkspaceTrustEnabled: bool,
   aiVaultSearch: AiVaultSearchSettingsSchema,
   appFontFamily: text,
+  sidebarTextSize: z.literal([13, 14, 15]),
   appIcon: z.enum([...APP_ICON_OPTIONS.map(({ id }) => id), CUSTOM_APP_ICON_ID]),
   autoRenameBranchFromWork: bool,
   branchPrefix: z.enum(['git-username', 'custom', 'none']),
@@ -157,16 +158,18 @@ export const desktopSettingSchemas = {
   terminalCursorBlink: bool,
   terminalCursorOpacity: unit,
   terminalCursorStyle: z.enum(['bar', 'block', 'underline']),
-  terminalCustomThemes: z.array(z.strictObject({
-    id: text,
-    name: text,
-    source: z.enum(['warp', 'ghostty', 'manual']),
-    mode: z.enum(['dark', 'light', 'unknown']),
-    terminal: terminalPalette,
-    importedAt: text,
-    sourceLabel: text.optional(),
-    unsupportedFeatures: strings.optional()
-  })),
+  terminalCustomThemes: z.array(
+    z.strictObject({
+      id: text,
+      name: text,
+      source: z.enum(['warp', 'ghostty', 'manual']),
+      mode: z.enum(['dark', 'light', 'unknown']),
+      terminal: terminalPalette,
+      importedAt: text,
+      sourceLabel: text.optional(),
+      unsupportedFeatures: strings.optional()
+    })
+  ),
   terminalDefaultShell: text,
   terminalDefaultShellArgs: strings,
   terminalDividerColorDark: text,
@@ -215,14 +218,18 @@ export const desktopSettingSchemas = {
   worktreeVisibilityDefaults: z.strictObject({
     external: visibility.optional(),
     customSources: z.array(z.strictObject({ id: text, rootPath: text })).optional(),
-    sourcePreferences: z.strictObject({
-      builtIn: z.partialRecord(z.enum(['claude', 'gsd']), visibility).optional(),
-      custom: z.record(z.string(), visibility).optional()
-    }).optional()
+    sourcePreferences: z
+      .strictObject({
+        builtIn: z.partialRecord(z.enum(['claude', 'gsd']), visibility).optional(),
+        custom: z.record(z.string(), visibility).optional()
+      })
+      .optional()
   })
 } satisfies { [K in keyof GlobalSettings]?: z.ZodType<GlobalSettings[K]> }
 
-const DesktopSettingKey = z.enum(Object.keys(desktopSettingSchemas) as (keyof typeof desktopSettingSchemas)[])
+const DesktopSettingKey = z.enum(
+  Object.keys(desktopSettingSchemas) as (keyof typeof desktopSettingSchemas)[]
+)
 
 export const DesktopSettingsGet = z.strictObject({ key: DesktopSettingKey.optional() }).default({})
 export const DesktopSettingsSet = z

@@ -29,10 +29,8 @@ import { useTabStripSlotProps } from './use-tab-strip-slot-props'
 import { useTabStripPointerActivation } from './tab-strip-pointer-activation'
 import { useTabContextMenuOpening } from './tab-context-menu-opening'
 import { TerminalTabLeadingIcon } from './TerminalTabLeadingIcon'
-import {
-  isTerminalTabActivityLive,
-  terminalTabHasUnreadActivity
-} from './terminal-tab-activity-status'
+import { AgentStateDot } from '@/components/AgentStateDot'
+import { terminalTabHasUnreadActivity } from './terminal-tab-activity-status'
 import { useTerminalTabActivity } from './use-terminal-tab-activity'
 import { CLOSE_ALL_CONTEXT_MENUS_EVENT } from '@/lib/overlay-interaction/close-all-context-menus'
 import type { NativeChatTabSession } from './tab-session-history-switch'
@@ -130,7 +128,6 @@ export default function SortableTab({
     })
   )
   const { activityStatus, programProgress } = useTerminalTabActivity(tab)
-  const shellForIcon = tab.shellOverride
   const toolName = useAppStore((s) => {
     const leafId = s.terminalLayoutsByTabId[tab.id]?.activeLeafId
     return leafId ? s.agentStatusByPaneKey[`${tab.id}:${leafId}`]?.toolName : undefined
@@ -210,12 +207,12 @@ export default function SortableTab({
     isNativeChat: nativeChat !== undefined
   })
   // Why: a live working/needs-input state is newer than a prior-turn unread, so it owns the icon until the turn ends.
-  const showUnreadActivity =
-    hasUnreadActivity && !isEditing && !isTerminalTabActivityLive(activityStatus)
+  const showUnreadActivity = hasUnreadActivity && !isEditing && activityStatus !== 'permission'
   const iconProps = {
+    tabId: tab.id,
     agent: tabAgent,
     activityStatus,
-    shell: shellForIcon,
+    shell: tab.shellOverride,
     progress: programProgress,
     toolName
   }
@@ -292,7 +289,11 @@ export default function SortableTab({
       }}
     >
       {isActive && <span className={ACTIVE_TAB_INDICATOR_CLASSES} aria-hidden />}
-      <TerminalTabLeadingIcon {...iconProps} showUnreadActivity={showUnreadActivity} />
+      <TerminalTabLeadingIcon
+        {...iconProps}
+        showUnreadActivity={showUnreadActivity}
+        trailingWorking={!isPinned}
+      />
       {isEditing ? (
         <Input
           ref={setRenameInputElement}
@@ -327,6 +328,9 @@ export default function SortableTab({
             <span className="ra-tab-path"> {raShortPath(tabPath)}</span>
           ) : null}
         </span>
+      ) : null}
+      {activityStatus === 'working' && !isPinned && !isEditing ? (
+        <AgentStateDot state="working" progress={programProgress} />
       ) : null}
       {tab.color && !isEditing && !isPinned && (
         <span
@@ -372,8 +376,8 @@ export default function SortableTab({
               programName={
                 tabAgent
                   ? getAgentLabel(tabAgent)
-                  : shellForIcon
-                    ? basename(shellForIcon)
+                  : tab.shellOverride
+                    ? basename(tab.shellOverride)
                     : t('tabHoverCard.terminal', 'Terminal')
               }
               icon={<TerminalTabLeadingIcon {...iconProps} showUnreadActivity={false} />}

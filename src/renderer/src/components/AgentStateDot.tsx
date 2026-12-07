@@ -129,6 +129,7 @@ const glyphs = {
     )
   },
   done: { label: 'Done', shape: <path d="M3 7.2l2.6 2.6L11 4.4" strokeWidth="1.4" /> },
+  error: { label: 'Failed', shape: <path d="M4 4l6 6M10 4l-6 6" strokeWidth="1.4" /> },
   sleep: { label: 'Asleep, wakes on focus', shape: <path d="M4 4h4L4 9h4M9 2.5h2.5L9 5h2.5" /> },
   quiet: { label: '', shape: <circle cx="7" cy="7" r="1.3" fill="currentColor" stroke="none" /> }
 }
@@ -161,9 +162,11 @@ export const AgentStateDot = React.memo(function AgentStateDot({
       ? 'sleep'
       : state === 'done'
         ? 'done'
-        : state === 'working' || state === 'monitoring'
-          ? workingGlyph(toolName)
-          : 'quiet'
+        : state === 'failed'
+          ? 'error'
+          : state === 'working' || state === 'monitoring'
+            ? workingGlyph(toolName)
+            : 'quiet'
   const { label: action, shape } = glyphs[glyph]
   const label = agentStateProgressLabel(state, progress, action || agentStateLabel(state))
   return (

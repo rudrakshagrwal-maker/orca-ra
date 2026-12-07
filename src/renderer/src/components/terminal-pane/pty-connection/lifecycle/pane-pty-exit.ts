@@ -117,6 +117,7 @@ export function bindPanePtyExit(session: ConnectPanePtySession): void {
     const endedNotice =
       !isSuppressedExit && !isUnverifiedExit ? getTerminalNoticeLifetime(ptyId) : undefined
     if (!isSuppressedExit && !isUnverifiedExit) {
+      session.pane.container.dataset.ptyExited = String(exitCode)
       session.clearExitedPanePtyLayoutBinding(ptyId)
     }
     session.deps.clearRuntimePaneTitle(session.deps.tabId, session.pane.id)

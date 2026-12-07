@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react'
 import { Command, Eye, Plus } from 'lucide-react'
 import { useAppStore } from '@/store'
-import { useOptionalShortcutLabel } from '@/hooks/useShortcutLabel'
+import { useOptionalShortcutLabel, useShortcutKeyDetails } from '@/hooks/useShortcutLabel'
+import { ShortcutKeyCombo } from '@/components/ShortcutKeyCombo'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { hasCustomTitleBar } from '@/app-shell/app-window-chrome'
 import { requestScrollToCurrentWorkspaceReveal } from '@/lib/workspace/navigation/scroll-to-current-workspace-status'
@@ -23,6 +25,7 @@ import { SIDEBAR_AGENT_GROUPS as GROUPS } from './SidebarAgentGroups'
 export function SidebarAgentToolbar({
   statusOpen,
   attentionCount,
+  hasAttention,
   group,
   onGroupChange,
   onToggleStatus,
@@ -32,6 +35,7 @@ export function SidebarAgentToolbar({
 }: {
   statusOpen: boolean
   attentionCount: number
+  hasAttention: boolean
   group: (typeof GROUPS)[number]
   onGroupChange: (group: (typeof GROUPS)[number]) => void
   onToggleStatus: () => void
@@ -44,43 +48,54 @@ export function SidebarAgentToolbar({
   const focusSearchAfterMenu = useRef(false)
   const launchShortcut = useOptionalShortcutLabel('app.newAgentBar')
   const paletteShortcut = useOptionalShortcutLabel('app.commandPalette')
+  const activityShortcut = useShortcutKeyDetails('app.toggleSidebarActivity')
   return (
     <div className="ra-side-head">
       <DropdownMenu modal={false} open={sidebarMenuOpen} onOpenChange={setSidebarMenuOpen}>
-        <DropdownMenuTrigger asChild>
-          <button
-            type="button"
-            className="ra-side-icon"
-            aria-label={
-              attentionCount ? `Agent status, ${attentionCount} need you` : 'Agent status'
-            }
-            aria-pressed={statusOpen}
-            onClick={onToggleStatus}
-            onPointerDown={(event) => {
-              if (event.button === 0 && !event.ctrlKey) {
-                event.preventDefault()
-                event.currentTarget.focus()
-              }
-            }}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault()
-                onToggleStatus()
-              } else if ((event.shiftKey && event.key === 'F10') || event.key === 'ContextMenu') {
-                event.preventDefault()
-                setSidebarMenuOpen(true)
-              }
-            }}
-            onContextMenu={(event) => {
-              event.preventDefault()
-              setSidebarMenuOpen(true)
-            }}
-            title="Agent status. Right-click for sidebar options."
-          >
-            <Eye size={16} />
-            {attentionCount ? <span className="ra-needs-dot" aria-hidden="true" /> : null}
-          </button>
-        </DropdownMenuTrigger>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className="ra-side-icon"
+                aria-label={
+                  attentionCount ? `Show activity, ${attentionCount} need you` : 'Show activity'
+                }
+                aria-pressed={statusOpen}
+                onClick={onToggleStatus}
+                onPointerDown={(event) => {
+                  if (event.button === 0 && !event.ctrlKey) {
+                    event.preventDefault()
+                    event.currentTarget.focus()
+                  }
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault()
+                    onToggleStatus()
+                  } else if (
+                    (event.shiftKey && event.key === 'F10') ||
+                    event.key === 'ContextMenu'
+                  ) {
+                    event.preventDefault()
+                    setSidebarMenuOpen(true)
+                  }
+                }}
+                onContextMenu={(event) => {
+                  event.preventDefault()
+                  setSidebarMenuOpen(true)
+                }}
+              >
+                <Eye size={16} />
+                {hasAttention ? <span className="ra-needs-dot" aria-hidden="true" /> : null}
+              </button>
+            </DropdownMenuTrigger>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" sideOffset={4}>
+            Show activity
+            <ShortcutKeyCombo {...activityShortcut} />
+          </TooltipContent>
+        </Tooltip>
         <DropdownMenuContent
           align="end"
           onCloseAutoFocus={(event) => {

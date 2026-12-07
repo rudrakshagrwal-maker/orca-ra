@@ -247,6 +247,7 @@ export default function TabGroupPanel({
   return (
     <div
       data-slot="workspace-tab-group"
+      data-ra-group-focused={hasSplitGroups ? isFocused : undefined}
       data-ra-browser-zoom={browserZoomed || undefined}
       // Dim unfocused splits only when siblings exist; keep vertical seams neutral and change only the bottom focus border.
       className={`group/tab-group relative flex flex-col flex-1 min-w-0 min-h-0 overflow-hidden${
@@ -337,6 +338,7 @@ export default function TabGroupPanel({
               type="button"
               title="Close pane"
               aria-label="Close pane"
+              className="ra-pane-close"
               onClick={() => commands.closeItem(browser.id)}
             >
               <X />

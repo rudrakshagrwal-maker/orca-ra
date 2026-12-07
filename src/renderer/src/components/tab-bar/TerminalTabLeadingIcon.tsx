@@ -1,5 +1,5 @@
 import { AgentStateDot } from '@/components/AgentStateDot'
-import { RaAgentTile } from '../ra-board/RaAgentMark'
+import { RaAgentTile, RaPaneIconStack } from '../ra-board/RaAgentMark'
 import { ShellIcon } from './shell-icons'
 import type { TerminalAgent } from '../../../../shared/agent-status/identity/terminal-agent'
 import {
@@ -13,7 +13,9 @@ export function TerminalTabLeadingIcon({
   showUnreadActivity,
   shell,
   progress,
-  toolName
+  toolName,
+  tabId,
+  trailingWorking = false
 }: {
   agent: TerminalAgent | null
   activityStatus: TerminalTabActivityStatus
@@ -21,6 +23,8 @@ export function TerminalTabLeadingIcon({
   shell?: string
   progress?: number
   toolName?: string
+  tabId?: string
+  trailingWorking?: boolean
 }): React.JSX.Element {
   const state = terminalTabActivityToAgentDotState(activityStatus) ?? (agent ? 'idle' : null)
   return (
@@ -29,21 +33,27 @@ export function TerminalTabLeadingIcon({
       data-testid={state ? 'tab-agent-activity-indicator' : undefined}
       data-agent-activity-status={activityStatus}
     >
-      {agent ? <RaAgentTile agent={agent} size={14} /> : <ShellIcon shell={shell} size={13} />}
+      <RaPaneIconStack tabId={tabId}>
+        {agent ? <RaAgentTile agent={agent} size={14} /> : <ShellIcon shell={shell} size={14} />}
+      </RaPaneIconStack>
       {activityStatus === 'permission' ? (
         <span className="ra-needs-dot" aria-label="Needs you" />
-      ) : state && state !== 'idle' ? (
+      ) : state && state !== 'idle' && !(trailingWorking && state === 'working') ? (
         <AgentStateDot
           state={state}
           size="sm"
           title={null}
           className="ra-agent-glyph"
-          toolName={toolName}
+          toolName={state === 'working' ? undefined : toolName}
           progress={progress}
         />
       ) : null}
-      {showUnreadActivity ? (
-        <span className="ra-tab-unread" data-testid="tab-activity-bell" aria-label="Unread" />
+      {showUnreadActivity && activityStatus !== 'permission' ? (
+        <span
+          className="ra-tab-unread ra-needs-dot"
+          data-testid="tab-activity-bell"
+          aria-label="Unread"
+        />
       ) : null}
     </span>
   )

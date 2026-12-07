@@ -9,6 +9,7 @@ import { AppearanceInterfaceSection } from './AppearanceInterfaceSection'
 import { AppearanceWindowSidebarSection } from './AppearanceWindowSidebarSection'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
+import { SettingsRow, SettingsSegmentedControl } from '../form-controls/SettingsFormControls'
 import { matchesSettingsSearch, normalizeSettingsSearchQuery } from '../search/settings-search'
 import { useAppStore } from '../../../store/index'
 import { USAGE_PERCENTAGE_DISPLAY_SETTING_ID } from './appearance-usage-percentage-search'
@@ -112,6 +113,10 @@ export function AppearancePane({
     }
   }, [appearanceAccordionDeepLink, clearAppearanceAccordionDeepLink])
   const interfaceTitle = t('auto.components.settings.AppearancePane.interfaceTitle', 'Interface')
+  const sidebarTextSize = {
+    title: t('settings.appearance.sidebarTextSize', 'Sidebar text size'),
+    keywords: ['sidebar', 'font', 'size']
+  }
   const terminalTitle = t('auto.components.settings.AppearancePane.terminalTitle', 'Terminal')
   const windowSidebarTitle = t(
     'auto.components.settings.AppearancePane.e90c5d745a',
@@ -124,6 +129,7 @@ export function AppearancePane({
 
   const interfaceSearchEntries = [
     { title: interfaceTitle },
+    sidebarTextSize,
     ...(isWebClient ? [] : [getIdleAgentSleepEntry(t)]),
     ...(window.api?.ui?.windowPaintings ? [getPaintedBackgroundEntry(t)] : []),
     ...(SHOW_APP_THEME_SETTINGS ? getThemeEntries() : []),
@@ -208,6 +214,22 @@ export function AppearancePane({
             isDesktopWindows={isDesktopWindows}
             forceVisiblePrimary={interfaceLabelMatches}
           />
+          <SearchableSetting {...sidebarTextSize} forceVisible={interfaceLabelMatches}>
+            <SettingsRow
+              label={sidebarTextSize.title}
+              control={
+                <SettingsSegmentedControl
+                  ariaLabel={sidebarTextSize.title}
+                  value={settings.sidebarTextSize ?? 13}
+                  options={([13, 14, 15] as const).map((value) => ({
+                    value,
+                    label: String(value)
+                  }))}
+                  onChange={(value) => updateSettings({ sidebarTextSize: value })}
+                />
+              }
+            />
+          </SearchableSetting>
         </AppearanceSection>
       ) : null}
 
@@ -244,10 +266,7 @@ export function AppearancePane({
           onToggle={() => toggleSection('window')}
           toggleDisabled={isSearching}
         >
-          <AppearanceWindowSidebarSection
-            settings={settings}
-            updateSettings={updateSettings}
-          />
+          <AppearanceWindowSidebarSection settings={settings} updateSettings={updateSettings} />
         </AppearanceSection>
       ) : null}
 

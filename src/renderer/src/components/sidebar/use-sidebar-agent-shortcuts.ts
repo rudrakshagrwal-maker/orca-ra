@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { useAppStore } from '@/store'
 
 const OPEN_BOARD = 'ra:open-all-agents'
 const CLOSE_BOARD = 'ra:close-all-agents'
@@ -23,4 +24,36 @@ export function useSidebarBoardOpen(): boolean {
   }, [])
 
   return allOpen
+}
+
+export function useSidebarActivity(listNode: RefObject<HTMLDivElement | null>) {
+  const [statusOpen, setStatusOpen] = useState(false)
+  const toggleActivity = useCallback(() => {
+    showSidebarProjects()
+    const state = useAppStore.getState()
+    setStatusOpen((open) => !state.sidebarOpen || !open)
+    state.setSidebarOpen(true)
+  }, [])
+
+  useEffect(() => {
+    window.addEventListener('orca:toggle-sidebar-activity', toggleActivity)
+    return () => window.removeEventListener('orca:toggle-sidebar-activity', toggleActivity)
+  }, [toggleActivity])
+
+  const previousStatus = useRef(statusOpen)
+  useLayoutEffect(() => {
+    if (previousStatus.current === statusOpen) {
+      return undefined
+    }
+    previousStatus.current = statusOpen
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return undefined
+    }
+    const animation = listNode.current?.animate?.([{ opacity: 0.55 }, { opacity: 1 }], {
+      duration: 250,
+      easing: 'cubic-bezier(0.23, 1, 0.32, 1)'
+    })
+    return () => animation?.cancel()
+  }, [listNode, statusOpen])
+  return { statusOpen, setStatusOpen, toggleActivity }
 }

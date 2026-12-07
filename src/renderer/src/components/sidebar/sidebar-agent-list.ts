@@ -1,10 +1,12 @@
 import type { DashboardAgentRow } from '@/components/dashboard/useDashboardData'
+import { formatShortTimeAgo } from '@/lib/time-format/short-time-ago'
 import { resolveAgentRowPaneLiveTitle } from '@/components/dashboard/agent-row-pane-live-title'
 import type { AppState } from '@/store/types'
 import {
   LOCAL_EXECUTION_HOST_ID,
   getConnectionExecutionHostId,
-  getRepoExecutionHostId
+  getRepoExecutionHostId,
+  type ExecutionHostId
 } from '../../../../shared/execution-host'
 import { getFolderWorkspaceHostId } from '../../../../shared/folder-workspaces/folder-workspace-host-id'
 import { getPtyExecutionHost } from '../../../../shared/terminal/pty/lifecycle/terminal-execution-host'
@@ -35,9 +37,11 @@ export type SidebarRow = {
   agentType?: string
   title: string
   project: string
+  sessionName?: string
   path?: string
   companyId: string
-  hostId: string | null
+  hostId: ExecutionHostId | null
+  ownerHostId?: ExecutionHostId | null
   state: (typeof SIDEBAR_STATES)[number]
   dotState?: ReturnType<typeof getAgentDotState>
   timestamp: number
@@ -145,8 +149,12 @@ export function buildSidebarAgentList(
       title,
       path: tab.startupCwd ?? worktree?.path ?? folder?.folderPath ?? repo?.path,
       project: repo?.displayName ?? folder?.name ?? worktree?.displayName ?? 'Terminals',
+      sessionName: worktree?.isMainWorktree
+        ? repo?.displayName
+        : (worktree?.displayName ?? folder?.name),
       companyId: repo?.id ?? tab.worktreeId,
       hostId: host && (aliasHosts.get(host) ?? host),
+      ownerHostId: host,
       dotState,
       state: needsYou
         ? 'Needs you'
@@ -189,6 +197,20 @@ export function sidebarQuestion(row: SidebarRow): string | undefined {
   return (
     asks?.questions[0]?.question ?? approval?.summary ?? (approval ? entry.toolInput : undefined)
   )
+}
+
+export function sidebarActivityDetails(row: SidebarRow, now: number) {
+  const status =
+    row.state === 'Needs you'
+      ? 'Waiting on you'
+      : row.dotState === 'failed'
+        ? 'Failed'
+        : row.state === 'Done'
+          ? 'Done'
+          : row.dotState === 'working' || row.dotState === 'monitoring'
+            ? 'Working'
+            : 'Idle'
+  return { status, age: formatShortTimeAgo(row.agent?.entry.stateStartedAt || row.timestamp, now) }
 }
 
 export function groupSidebarRows(

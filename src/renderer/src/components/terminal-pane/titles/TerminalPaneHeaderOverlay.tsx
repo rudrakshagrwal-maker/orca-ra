@@ -1,6 +1,6 @@
 import type { PaneTitleOverlayRect } from './pane-title-overlay-rects'
 import { ImeInput } from '@/lib/text-input/ime/ime-text-field'
-import { useLayoutEffect, type CSSProperties, type RefObject } from 'react'
+import type { CSSProperties, RefObject } from 'react'
 import {
   Copy,
   Maximize2,
@@ -27,13 +27,10 @@ import { TerminalPaneHeaderDropSurface } from '../input/file-drop/TerminalPaneHe
 import { makePaneKey } from '../../../../../shared/workspace-layout/stable-pane-id'
 import { useAppStore } from '@/store'
 import { useWorktreeMap } from '@/store/slices/worktrees/listing/use-worktree-catalog'
-import { agentRowDisplayDotState } from '@/lib/agent-status/presentation/agent-row-dot-state'
-import { RaAgentTile, raNeedsYou, raProgramName, raShortPath } from '../../ra-board/RaAgentMark'
 import { NativeChatSettingsButton } from '../../native-chat/appearance/NativeChatSettingsButton'
 import { copyTerminalPaneMenuSelection } from '../clipboard/terminal-pane-menu-copy-actions'
-import { resolveAgentRowState } from '../../../../../shared/agent-status/presentation/agent-row-decay-state'
-import { useNow } from '@/hooks/use-now'
 import type { PaneCwdMap } from '../layout/split/resolve-split-cwd'
+import { TerminalPaneIdentity } from './TerminalPaneIdentity'
 
 type TerminalPaneHeaderOverlayProps = {
   tabId: string
@@ -202,7 +199,7 @@ export default function TerminalPaneHeaderOverlay({
                     }}
                   />
                 )}
-                <PaneIdentity
+                <TerminalPaneIdentity
                   pane={pane}
                   tabId={tabId}
                   worktreeId={worktreeId}
@@ -309,6 +306,7 @@ export default function TerminalPaneHeaderOverlay({
                       type="button"
                       title={closeLabel}
                       aria-label={closeLabel}
+                      className="ra-pane-close"
                       onClick={() => onClosePane(pane.id)}
                     >
                       <X />
@@ -321,100 +319,5 @@ export default function TerminalPaneHeaderOverlay({
         )
       })}
     </div>
-  )
-}
-
-function PaneIdentity({
-  pane,
-  tabId,
-  worktreeId,
-  cwd,
-  homePath,
-  paneCwdRef,
-  branch,
-  diff,
-  title,
-  onRename
-}: {
-  pane: ManagedPane
-  tabId: string
-  worktreeId: string
-  cwd: string
-  homePath?: string | null
-  paneCwdRef: RefObject<PaneCwdMap>
-  branch?: string
-  diff?: { added: number; removed: number } | null
-  title?: string
-  onRename: () => void
-}): React.JSX.Element {
-  const key = makePaneKey(tabId, pane.leafId)
-  const entry = useAppStore((s) => s.agentStatusByPaneKey[key])
-  const foreground = useAppStore((s) => s.paneForegroundAgentByPaneKey[key])
-  const tab = useAppStore((s) =>
-    s.tabsByWorktree[worktreeId]?.find((candidate) => candidate.id === tabId)
-  )
-  const now = useNow(15_000)
-  const path = paneCwdRef.current.get(pane.id)?.cwd ?? cwd
-  const agent = foreground?.shellForeground
-    ? null
-    : (foreground?.agent ??
-      entry?.agentType ??
-      (tab?.agentLaunchPane?.leafId === pane.leafId && !tab.agentLaunchPane.outcome
-        ? tab.launchAgent
-        : null))
-  const state =
-    entry && agent
-      ? agentRowDisplayDotState({ entry, state: resolveAgentRowState(entry, now, true) })
-      : 'idle'
-  const name = raProgramName(agent)
-  const needs = raNeedsYou(state)
-  const pathTooltip = [
-    path,
-    branch,
-    diff && (diff.added || diff.removed) ? '+' + diff.added + ' / -' + diff.removed : null
-  ]
-    .filter(Boolean)
-    .join('\n')
-  useLayoutEffect(() => {
-    const setHovered = (hovered: boolean): void => {
-      pane.container
-        .closest('.pane-manager-root')
-        ?.parentElement?.querySelector(`.ra-pane-header[data-ra-pane-id="${pane.id}"]`)
-        ?.toggleAttribute('data-ra-hovered', hovered)
-    }
-    const enter = (): void => setHovered(true)
-    const leave = (): void => setHovered(false)
-    pane.container.addEventListener('pointerenter', enter)
-    pane.container.addEventListener('pointerleave', leave)
-    return () => {
-      leave()
-      pane.container.removeEventListener('pointerenter', enter)
-      pane.container.removeEventListener('pointerleave', leave)
-    }
-  }, [pane.container, pane.id])
-  return (
-    <>
-      <RaAgentTile agent={agent} size={16} />
-      {title ? (
-        <button
-          className="ra-pane-program"
-          type="button"
-          title={title}
-          aria-label={'Edit pane title: ' + title}
-          onClick={onRename}
-        >
-          {name}
-        </button>
-      ) : (
-        <span className="ra-pane-program">{name}</span>
-      )}
-      {path ? (
-        <span className="ra-pane-path" title={pathTooltip}>
-          {raShortPath(path, homePath)}
-        </span>
-      ) : null}
-      {needs ? <span className="ra-needs-dot" role="img" aria-label="Needs you" /> : null}
-      <span className="ra-pane-spacer" />
-    </>
   )
 }

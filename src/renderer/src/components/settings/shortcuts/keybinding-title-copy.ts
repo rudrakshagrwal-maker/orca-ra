@@ -20,6 +20,8 @@ type StaticKeybindingActionId = Exclude<
 // Literal keys keep extraction and coverage gates aware of every shortcut title.
 const STATIC_TITLE_COPY = {
   'app.newAgentBar': () => translate('keybindings.title.newAgentBar', 'Open new agent bar'),
+  'app.toggleSidebarActivity': () =>
+    translate('keybindings.title.toggleSidebarActivity', 'Show activity'),
   'app.openAgentsBoard': () => translate('keybindings.title.openAgentsBoard', 'Open All agents'),
   'app.commandPalette': () => translate('keybindings.title.commandPalette', 'Command palette'),
   'worktree.quickOpen': () => translate('keybindings.title.1d1d2ec47b', 'Go to file'),

@@ -34,6 +34,7 @@ export type KeybindingActionId =
   | 'app.settings'
   | 'app.commandPalette'
   | 'app.newAgentBar'
+  | 'app.toggleSidebarActivity'
   | 'app.openAgentsBoard'
   | 'app.forceReload'
   | 'workspace.create'

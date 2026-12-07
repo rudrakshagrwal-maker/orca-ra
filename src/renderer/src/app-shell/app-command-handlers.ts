@@ -119,6 +119,17 @@ export function createAppCommandHandlers(
       }
     ],
     [
+      'app.toggleSidebarActivity',
+      () =>
+        !creationLayoutActive &&
+        activeView === 'terminal' &&
+        useAppStore.getState().activeModal === 'none' &&
+        !hasVisibleOverlay() &&
+        claim('app.toggleSidebarActivity', () =>
+          window.dispatchEvent(new Event('orca:toggle-sidebar-activity'))
+        )
+    ],
+    [
       'app.openAgentsBoard',
       () =>
         keybindingContext === 'app' &&

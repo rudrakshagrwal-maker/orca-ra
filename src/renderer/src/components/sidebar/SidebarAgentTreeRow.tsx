@@ -1,7 +1,12 @@
 import { memo, useState } from 'react'
-import { Ellipsis } from 'lucide-react'
-import type { AgentDotState } from '@/components/AgentStateDot'
-import { RaAgentTile, raProgramName, raShortPath } from '@/components/ra-board/RaAgentMark'
+import { Ellipsis, X } from 'lucide-react'
+import { AgentStateDot, type AgentDotState } from '@/components/AgentStateDot'
+import {
+  RaAgentTile,
+  RaPaneIconStack,
+  raNeedsYou,
+  raShortPath
+} from '@/components/ra-board/RaAgentMark'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,8 +31,9 @@ type Props = {
   asleep?: boolean
   question?: string
   dragTabId?: string
+  paneKey?: string
   agentType?: string
-  statusCard?: { age: string; action?: string }
+  activity?: { status: string; age: string }
 }
 
 export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
@@ -48,19 +54,19 @@ export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
   asleep,
   question,
   dragTabId,
-  statusCard
+  paneKey,
+  activity
 }: Props): React.JSX.Element {
-  const needsYou = dotState === 'blocked' || dotState === 'waiting' || dotState === 'permission'
+  const needsYou = dotState !== undefined && raNeedsYou(dotState)
   const [menuOpen, setMenuOpen] = useState(false)
-  const name = needsYou && question ? question : raProgramName(agentType)
-  const tooltip = [displayLabel, workspaceName, path].filter(Boolean).join(' / ')
+  const tooltip = [displayLabel, workspaceName, path, question].filter(Boolean).join('\n')
   const canToggleWorkers = Boolean(childAgentCount && onToggleChildAgents)
   return (
     <div
       className="ra-agent-row"
       data-current={highlighted || undefined}
       data-muted={asleep || dotState === 'done' || activationDisabled || undefined}
-      data-status-card={statusCard ? '' : undefined}
+      data-activity={activity ? '' : undefined}
       onContextMenu={(event) => {
         event.preventDefault()
         setMenuOpen(true)
@@ -83,29 +89,44 @@ export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
         aria-current={highlighted || undefined}
         title={tooltip}
       >
-        <RaAgentTile agent={agentType} size={18} />
-        {statusCard ? (
-          <span className="ra-status-copy">
+        <span className="ra-agent-icon">
+          <RaPaneIconStack tabId={dragTabId} paneKey={paneKey}>
+            <RaAgentTile agent={agentType} size={15} />
+          </RaPaneIconStack>
+          {needsYou || (!activity && isUnvisited) ? (
+            <span
+              className="ra-needs-dot"
+              role="img"
+              aria-label={needsYou ? 'Needs you' : 'Unread'}
+            />
+          ) : null}
+        </span>
+        <span className="ra-agent-copy">
+          <span className="ra-agent-line">
             <span className="ra-agent-title">{displayLabel}</span>
-            <span className="ra-agent-path">{workspaceName}</span>
-            {statusCard.action ? (
-              <span className="ra-status-action" title={statusCard.action}>
-                {statusCard.action}
-              </span>
-            ) : null}
+            {!activity && path ? <span className="ra-agent-path">{raShortPath(path)}</span> : null}
           </span>
-        ) : (
-          <>
-            <span className="ra-agent-title">{name}</span>
-            {path && name !== question ? (
-              <span className="ra-agent-path">{raShortPath(path)}</span>
-            ) : null}
-          </>
-        )}
-        {isUnvisited && !needsYou ? <span className="sr-only">Unread</span> : null}
-        {needsYou ? <span className="ra-needs-dot" role="img" aria-label="Needs you" /> : null}
+          {activity ? (
+            <span className="ra-activity-meta">
+              <span>{activity.status}</span>
+              <span>{activity.age}</span>
+            </span>
+          ) : null}
+        </span>
       </button>
-      {statusCard ? <span className="ra-status-age">{statusCard.age}</span> : null}
+      {!activity && dotState && !needsYou && dotState !== 'idle' ? (
+        <AgentStateDot state={dotState} className="ra-row-state" />
+      ) : null}
+      {onClose ? (
+        <button
+          type="button"
+          className="ra-agent-close"
+          onClick={onClose}
+          aria-label={`Close ${displayLabel}`}
+        >
+          <X size={13} />
+        </button>
+      ) : null}
       <DropdownMenu modal={false} open={menuOpen} onOpenChange={setMenuOpen}>
         <DropdownMenuTrigger asChild>
           <button

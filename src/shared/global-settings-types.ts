@@ -467,8 +467,6 @@ export type GlobalSettings = GlobalSettingsBase & {
   experimentalActivityDefaultedOffForAllUsers?: boolean
   /** Experimental: persistent terminal-pane attention ring for bell + agent-completion events. Opt-in while tuning signal/noise. */
   experimentalTerminalAttention: boolean
-  /** Minutes of quiet before sleeping a resumable background agent. Zero disables sleep. */
-  sleepIdleAgentsAfter?: import('./agent-session/lifecycle/agent-hibernation-settings').IdleAgentSleepMinutes
   /** Experimental: opt-in preview of the updated worktree-card layout and metadata behavior. */
   experimentalNewWorktreeCardStyle?: boolean
   /** Plugin frames as isolated guests (default on); main-only kill switch, see plugin-frame-isolation.ts. */

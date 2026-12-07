@@ -43,7 +43,7 @@
 
 .ra-pane-manager,
 .pane-title-overlay-layer:has(.ra-pane-header) {
-  --orca-pane-title-height: 34px;
+  --orca-pane-title-height: 28px;
 }
 
 .ra-main [data-workspace-surface-id] {
@@ -107,10 +107,18 @@
   align-items: center;
   gap: 7px;
   margin-inline: 5px;
+  padding: 4px 7px;
+  border-radius: var(--radius-md);
+  text-align: left;
   color: var(--foreground);
   font-size: 12px;
   font-weight: 500;
   line-height: 1.1;
+  -webkit-app-region: no-drag;
+}
+
+.ra-machine-chip:is(:hover, :focus-visible, [aria-expanded='true']) {
+  background: var(--accent);
 }
 
 .ra-machine-chip > svg {
@@ -169,6 +177,29 @@
   border-radius: 0 0 10px 10px;
 }
 
+.ra-main .pane-manager-root .pane.ra-terminal-card {
+  /* RA 7 Dec: every pane stays a rounded box; only brightness marks focus. */
+  border-color: var(--ra-hairline);
+  background: color-mix(in srgb, var(--ra-pane) 68%, var(--background));
+}
+
+.ra-main
+  .pane-manager-root
+  .pane.ra-terminal-card[data-ra-active]:not([data-ra-group-focused='false'] *) {
+  border-color: color-mix(in srgb, var(--foreground) 12%, transparent);
+  background: var(--ra-pane);
+}
+
+.ra-main
+  .pane.ra-terminal-card[data-ra-active]:not([data-ra-group-focused='false'] *)
+  .xterm-container::after {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--foreground) 1.5%, transparent);
+  pointer-events: none;
+  content: '';
+}
+
 .ra-main
   .ra-tab-split:has([data-ra-browser-zoom='true'])
   > :not(:has([data-ra-browser-zoom='true'])) {
@@ -209,7 +240,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  height: var(--orca-pane-title-height, 34px);
+  height: var(--orca-pane-title-height, 28px);
   padding: 0 8px 0 10px;
   overflow: hidden;
   border: 0;
@@ -217,6 +248,19 @@
   background: var(--ra-pane);
   color: var(--ra-main-text);
   -webkit-app-region: drag;
+}
+
+.ra-pane-header.pane-title-bar {
+  background: transparent;
+  font-size: 12px;
+}
+
+.ra-pane-header.pane-title-bar:not([data-active-pane])
+  :is(.ra-pane-program, .ra-pane-path, .ra-agent-mark),
+[data-ra-group-focused='false']
+  .ra-pane-header
+  :is(.ra-pane-program, .ra-pane-path, .ra-agent-mark) {
+  opacity: 0.62;
 }
 
 .ra-browser-header {
@@ -231,8 +275,20 @@
 }
 
 .ra-pane-program {
-  flex: none;
+  min-width: 0;
+  overflow: hidden;
   font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ra-pane-exited {
+  flex: none;
+  padding: 1px 5px;
+  border-radius: 9999px;
+  background: var(--accent);
+  color: var(--muted-foreground);
+  font-size: 10px;
 }
 
 .ra-pane-path,
@@ -257,13 +313,17 @@
   display: flex;
   flex: none;
   gap: 2px;
-  opacity: 0;
   -webkit-app-region: no-drag;
 }
 
-.ra-pane-header:is(:hover, :focus-within) .ra-pane-actions,
-.ra-pane-header[data-ra-hovered] .ra-pane-actions {
+.ra-pane-actions > :not(.ra-pane-close) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ra-pane-header:is(:hover, :focus-within, [data-ra-hovered]) .ra-pane-actions > * {
   opacity: 1;
+  pointer-events: auto;
 }
 
 .ra-pane-actions button {
@@ -283,8 +343,8 @@
 
 .ra-pane-actions svg,
 .ra-tab-add svg {
-  width: 13px;
-  height: 13px;
+  width: 12px;
+  height: 12px;
 }
 
 .ra-agent-mark {
@@ -309,9 +369,8 @@
 }
 
 .ra-tabbar [data-tab-strip-slot]:not(:has([data-pinned='true'])) {
-  width: max-content;
+  width: 210px;
   min-width: 0;
-  max-width: 230px;
   flex: none;
 }
 
@@ -384,23 +443,45 @@
   gap: 3px;
 }
 
-.ra-tab-glyph > .ra-agent-mark {
+.ra-pane-icon-stack {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  isolation: isolate;
+  align-items: center;
+}
+
+.ra-pane-icon-stack:has(.ra-pane-icon-behind) {
+  margin-inline-end: 4px;
+}
+
+.ra-pane-icon-stack > span {
   display: grid;
-  width: 19px;
-  height: 19px;
+  width: 16px;
+  height: 16px;
   place-items: center;
   border-radius: var(--radius-sm);
   background: var(--accent);
 }
 
-.ra-tab-unread {
+.ra-pane-icon-stack > .ra-pane-icon-behind {
   position: absolute;
-  top: 0;
-  right: -2px;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--ra-main-text);
+  inset: -3px -4px auto auto;
+  box-shadow: inset 0 0 0 1px var(--workbench-line);
+}
+
+.ra-pane-icon-stack > .ra-pane-icon-behind:nth-last-child(2) {
+  inset: -2px -2px auto auto;
+}
+
+.ra-pane-icon-front {
+  position: relative;
+}
+
+.ra-tab-glyph > .ra-needs-dot {
+  position: absolute;
+  inset: -1px auto auto 12px;
+  box-shadow: 0 0 0 1px var(--ra-window);
 }
 
 .ra-all-agents {

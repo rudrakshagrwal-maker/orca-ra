@@ -1,8 +1,13 @@
 import { useState, type ReactNode } from 'react'
-import { ChevronDown, Laptop, Server } from 'lucide-react'
+import { ChevronDown, Globe, Laptop, Plus } from 'lucide-react'
+import { toast } from 'sonner'
 import { useAppStore } from '@/store'
 import { useNowSnapshot } from '@/hooks/use-now'
-import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
+import {
+  activateAndRevealWorkspace,
+  activateAndRevealWorkspaceWithOutcome
+} from '@/lib/workspace/activation/worktree-activation'
+import { openNewTerminalTabInWorkspace } from '@/store/terminals/terminal-active-workspace-creation'
 import { showSidebarProjects } from './use-sidebar-agent-shortcuts'
 import { groupSidebarRows, type SidebarRow, type buildSidebarProjects } from './sidebar-agent-list'
 import { pairSidebarMachine, sidebarMachineName } from './SidebarToolbar'
@@ -16,6 +21,7 @@ const startOfDay = (now: number): number => new Date(now).setHours(0, 0, 0, 0)
 export function SidebarAgentGroups({
   group,
   search,
+  activityOnly,
   matches,
   projects,
   idleProjects,
@@ -25,6 +31,7 @@ export function SidebarAgentGroups({
 }: {
   group: (typeof SIDEBAR_AGENT_GROUPS)[number]
   search: string
+  activityOnly: boolean
   matches: SidebarRow[]
   projects: ReturnType<typeof buildSidebarProjects>
   idleProjects: ReturnType<typeof buildSidebarProjects>
@@ -53,26 +60,44 @@ export function SidebarAgentGroups({
     const key = `ra:sidebar-group:${id}`
     const open = !!search || !collapsed.has(key)
     const idleTarget = idleProject?.target
-    const Icon = machine ? (machine.kind === 'local' ? Laptop : Server) : ChevronDown
+    const Icon = machine ? (machine.kind === 'local' ? Laptop : Globe) : ChevronDown
     return (
       <section key={id} className={machine ? 'ra-machine' : 'ra-company'}>
-        <button
-          type="button"
-          className="ra-group-heading"
-          aria-expanded={idleProject ? undefined : open}
-          disabled={idleProject && !idleProject.target}
-          aria-disabled={!!search && !idleProject}
-          onClick={
-            idleTarget
-              ? () => openProject(idleTarget)
-              : search
-                ? undefined
-                : () => toggleCollapsed(key)
-          }
-        >
-          {idleProject ? null : <Icon size={machine ? 14 : 9} aria-hidden="true" />}
-          <span className="ra-agent-title">{label}</span>
-        </button>
+        <div className="ra-heading-line">
+          <button
+            type="button"
+            className="ra-group-heading"
+            aria-expanded={idleProject ? undefined : open}
+            disabled={idleProject && !idleProject.target}
+            aria-disabled={!!search && !idleProject}
+            onClick={
+              idleTarget
+                ? () => openProject(idleTarget)
+                : search
+                  ? undefined
+                  : () => toggleCollapsed(key)
+            }
+          >
+            {idleProject ? null : <Icon size={machine ? 14 : 9} aria-hidden="true" />}
+            <span className="ra-agent-title">{label}</span>
+            {machine ? (
+              <ChevronDown className="ra-fold ml-auto" size={12} aria-hidden="true" />
+            ) : null}
+          </button>
+          {machine ? (
+            <button
+              type="button"
+              className="ra-heading-action"
+              aria-label={`New session on ${label}`}
+              title={`New session on ${label}`}
+              onClick={() =>
+                useAppStore.getState().openModal('add-repo', { sessionHostId: machine.id })
+              }
+            >
+              <Plus size={13} />
+            </button>
+          ) : null}
+        </div>
         {open ? content : null}
       </section>
     )
@@ -101,33 +126,66 @@ export function SidebarAgentGroups({
     return groups
   }
   const unlisted = matches.filter((row) => !row.hostId || !listedHosts.has(row.hostId))
-  const companiesForMachine = (rows: SidebarRow[], hostId: string) =>
-    [...catalogFor(rows, hostId)].map(([id, { label, items, target }]) => {
-      const key = `ra:sidebar-group:mc:${hostId}:${id}`
-      const open = !!search || !collapsed.has(key)
-      const idleTarget = !items.length ? target : undefined
-      return (
-        <div key={id}>
-          <button
-            type="button"
-            className="ra-company-label"
-            data-ra-project-id={id}
-            aria-expanded={items.length ? open : undefined}
-            disabled={!items.length && !idleTarget}
-            onClick={
-              idleTarget
-                ? () => openProject(idleTarget)
-                : search
-                  ? undefined
-                  : () => toggleCollapsed(key)
-            }
-          >
-            {items.length ? <ChevronDown className="ra-fold" size={9} aria-hidden="true" /> : null}
-            {label}
-          </button>
-          {open && items.length ? renderRows(items) : null}
-        </div>
+  function newTab(target: string, hostId: SidebarRow['hostId']): void {
+    const outcome = activateAndRevealWorkspaceWithOutcome(target, {
+      navigationIntent: 'user-open',
+      providesInitialSurface: true,
+      executionHostId: hostId ?? undefined
+    })
+    if ('opened' in outcome) {
+      void openNewTerminalTabInWorkspace(useAppStore.getState, target).catch((error: unknown) =>
+        toast.error(error instanceof Error ? error.message : 'Could not open a terminal')
       )
+    }
+  }
+  const companiesForMachine = (rows: SidebarRow[], hostId: string) =>
+    [...catalogFor(rows, hostId)].flatMap(([id, { label, items, target }]) => {
+      const sessions = items.length
+        ? [...Map.groupBy(items, (item) => item.tab.worktreeId)]
+        : [[target, items] as const]
+      return sessions.map(([workspaceId, workspaceRows]) => {
+        const key = `ra:sidebar-group:mc:${hostId}:${id}${workspaceId === target ? '' : `:${workspaceId}`}`
+        const open = !!search || !collapsed.has(key)
+        const idleTarget = !workspaceRows.length ? workspaceId : undefined
+        const sessionName = workspaceRows[0]?.sessionName ?? label
+        return (
+          <div key={key}>
+            <div className="ra-heading-line">
+              <button
+                type="button"
+                className="ra-company-label"
+                data-ra-project-id={id}
+                aria-expanded={workspaceRows.length ? open : undefined}
+                disabled={!workspaceRows.length && !idleTarget}
+                onClick={
+                  idleTarget
+                    ? () => openProject(idleTarget)
+                    : search
+                      ? undefined
+                      : () => toggleCollapsed(key)
+                }
+              >
+                <span className="truncate">{sessionName}</span>
+                {workspaceRows.length ? (
+                  <ChevronDown className="ra-fold ml-auto" size={12} aria-hidden="true" />
+                ) : null}
+              </button>
+              {workspaceId ? (
+                <button
+                  type="button"
+                  className="ra-heading-action"
+                  title={`New tab in ${sessionName}`}
+                  aria-label={`New tab in ${sessionName}`}
+                  onClick={() => newTab(workspaceId, workspaceRows[0]?.ownerHostId ?? null)}
+                >
+                  <Plus size={13} />
+                </button>
+              ) : null}
+            </div>
+            {open && workspaceRows.length ? renderRows(workspaceRows) : null}
+          </div>
+        )
+      })
     })
   const flatGroups =
     group === 'State' || group === 'Time'
@@ -139,7 +197,7 @@ export function SidebarAgentGroups({
         {hosts.map((host) => {
           const items = matches.filter((row) => row.hostId === host.id)
           if (
-            search &&
+            (search || activityOnly) &&
             !items.length &&
             !idleProjects.some((project) => project.hostId === host.id)
           ) {

@@ -45,12 +45,11 @@ import {
   agentChildRowMessageLine,
   agentChildRowNoUpdateLabel
 } from '@/components/agent-child-row-text'
-import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import { SidebarAgentTreeRow } from '../sidebar/SidebarAgentTreeRow'
 
-function formatTimeAgo(ts: number, now: number, t: Translate = translate): string {
+function formatTimeAgo(ts: number, now: number, t: Translate): string {
   const delta = now - ts
   if (delta < 60_000) {
     return t('auto.components.dashboard.DashboardAgentRow.justNow', 'just now')
@@ -141,10 +140,7 @@ const DashboardAgentRow = React.memo(function DashboardAgentRow({
   useUiLanguageRevision()
   const view = useClaudeAgentRowView(agent)
   const highlighted = view ? view.current && view.focused : isFocusedPane
-  const hasChildDisclosure =
-    typeof childAgentCount === 'number' &&
-    childAgentCount > 0 &&
-    typeof onToggleChildAgents === 'function'
+  const hasChildDisclosure = (childAgentCount ?? 0) > 0 && !!onToggleChildAgents
   const [expanded, setExpanded] = useState(false)
   const handleToggleExpanded = useCallback(() => {
     setExpanded((prev) => !prev)
@@ -153,9 +149,10 @@ const DashboardAgentRow = React.memo(function DashboardAgentRow({
   const handleActivate = useCallback(
     (e?: React.MouseEvent) => {
       e?.stopPropagation()
-      if (activationDisabled) return // RA: never focus a child's tab through a closed parent.
-      onActivate(agent.tab.id, agent.activationPaneKey ?? agent.paneKey)
-      void viewClaudeAgentFromRow(agent)
+      if (!activationDisabled) {
+        onActivate(agent.tab.id, agent.activationPaneKey ?? agent.paneKey)
+        void viewClaudeAgentFromRow(agent)
+      }
     },
     [onActivate, agent, activationDisabled]
   )
@@ -225,8 +222,8 @@ const DashboardAgentRow = React.memo(function DashboardAgentRow({
   // Surface failed main-agent outcomes even while subagents continue running.
   // RA: the sidebar parent's light includes the most urgent descendant in its whole tree.
   const ownDotState = dotStateOverride ?? agentRowDisplayDotState(agent)
-  const dotState: AgentDotState = sidebarTreeRow && collapsedChildAgentsState
-    ? collapsedChildAgentsState : ownDotState
+  const dotState: AgentDotState =
+    sidebarTreeRow && collapsedChildAgentsState ? collapsedChildAgentsState : ownDotState
   const dotTooltipLabel = agentStateProgressLabel(
     dotState,
     presentation.progress,
@@ -237,8 +234,7 @@ const DashboardAgentRow = React.memo(function DashboardAgentRow({
 
   const startedTimeAgo = startedAt !== null ? formatTimeAgo(startedAt, now, t) : null
   const doneTimeAgo = doneAt !== null ? formatTimeAgo(doneAt, now, t) : null
-  const relativeTimestamp = noUpdateLabel ?? doneTimeAgo ?? startedTimeAgo
-  const tsParts: string[] = noUpdateLabel ? [noUpdateLabel] : []
+  const tsParts = [sendTargetDisabledReason, noUpdateLabel].filter(Boolean)
   if (startedTimeAgo !== null) {
     tsParts.push(
       t('auto.components.dashboard.DashboardAgentRow.startedAgo', 'started {{time}}', {
@@ -254,20 +250,17 @@ const DashboardAgentRow = React.memo(function DashboardAgentRow({
     )
   }
 
-  const titleParts = sendTargetDisabledReason ? [sendTargetDisabledReason, ...tsParts] : tsParts
-
   // RA: keep sidebar presentation within its own component and the renderer file budget.
   if (sidebarTreeRow) {
     return (
       <SidebarAgentTreeRow
-        agent={agent}
+        agentType={agent.agentType}
         displayLabel={displayLabel}
         dotState={dotState}
-        dotTooltipLabel={dotTooltipLabel}
         highlighted={highlighted}
         isUnvisited={isUnvisited}
-        now={now}
         workspaceName={sidebarWorkspaceName}
+        path={agent.tab.startupCwd}
         activationDisabled={activationDisabled}
         childAgentCount={childAgentCount}
         childAgentsExpanded={childAgentsExpanded}
@@ -302,7 +295,7 @@ const DashboardAgentRow = React.memo(function DashboardAgentRow({
           : undefined
       }
       data-agent-send-target={sendTargetStatus}
-      title={titleParts.length > 0 ? titleParts.join(' • ') : undefined}
+      title={tsParts.length > 0 ? tsParts.join(' • ') : undefined}
       role={participatesInLineage ? 'treeitem' : undefined}
       aria-level={participatesInLineage ? (lineage?.depth ?? 0) + 1 : undefined}
     >
@@ -399,7 +392,7 @@ const DashboardAgentRow = React.memo(function DashboardAgentRow({
         )}
         <DashboardAgentRowTrailingControls
           paneKey={agent.paneKey}
-          relativeTimestamp={relativeTimestamp}
+          relativeTimestamp={noUpdateLabel ?? doneTimeAgo ?? startedTimeAgo}
           childAgentCount={childAgentCount}
           childAgentsExpanded={childAgentsExpanded}
           onToggleChildAgents={onToggleChildAgents}

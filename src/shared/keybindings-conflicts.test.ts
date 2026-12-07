@@ -76,6 +76,34 @@ describe('keybindings', () => {
     ).toBe(false)
   })
 
+  it('routes Ctrl+period to activity under the Orca-first terminal policy', () => {
+    const chord = { key: '.', code: 'Period', control: true }
+    expect(
+      keybindingMatchesAction(
+        'app.toggleSidebarActivity',
+        chord,
+        'win32',
+        {},
+        {
+          context: 'terminal',
+          terminalShortcutPolicy: 'orca-first'
+        }
+      )
+    ).toBe(true)
+    expect(
+      keybindingMatchesAction(
+        'app.toggleSidebarActivity',
+        chord,
+        'win32',
+        {},
+        {
+          context: 'terminal',
+          terminalShortcutPolicy: 'terminal-first'
+        }
+      )
+    ).toBe(false)
+  })
+
   it('reports quick-command menu conflicts with global shortcuts and digit ranges', () => {
     expect(
       findKeybindingConflicts('darwin', {

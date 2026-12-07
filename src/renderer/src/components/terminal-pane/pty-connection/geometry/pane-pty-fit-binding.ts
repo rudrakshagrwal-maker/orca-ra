@@ -13,6 +13,7 @@ export function bindPanePtyFit(session: ConnectPanePtySession): void {
   session.setPanePtyFitBinding = (ptyId: string): void => {
     bindPanePtyId(session.pane.id, ptyId, session.deps.tabId)
     session.pane.container.dataset.ptyId = ptyId
+    delete session.pane.container.dataset.ptyExited
     if (
       session.deps.isVisibleRef.current &&
       isRemoteRuntimePtyId(ptyId) &&

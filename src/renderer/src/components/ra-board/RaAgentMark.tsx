@@ -1,4 +1,7 @@
 import { Globe, SquareTerminal } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { useShallow } from 'zustand/react/shallow'
+import { useAppStore } from '@/store'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import { AgentStateDot, type AgentDotState } from '../AgentStateDot'
 import type { AgentStatusEntry } from '../../../../shared/agent-status/contracts/agent-status-types'
@@ -9,6 +12,8 @@ import { parseNativeChatApprovalEnvelope } from '../../../../shared/native-chat/
 import { formatAgentTypeLabel } from '../../../../shared/agent-status/presentation/agent-type-label'
 import { collapseHomePath } from '../../../../shared/bundled-skill-locations'
 import { resolveTildePath } from '../../../../shared/file-links/file-link-path-normalization'
+import { collectLeafIds } from '../../../../shared/workspace-layout/terminal-pane-layout-tree'
+import { isTerminalLeafId, makePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import './ra-main.css'
 
 export function raProgramName(agent?: string | null): string {
@@ -50,6 +55,52 @@ export function RaAgentTile({
 
 export function raNeedsYou(state: AgentDotState): boolean {
   return state === 'blocked' || state === 'waiting' || state === 'permission'
+}
+
+export function RaPaneIconStack({
+  tabId,
+  paneKey,
+  children
+}: {
+  tabId?: string
+  paneKey?: string
+  children: ReactNode
+}): React.JSX.Element {
+  const siblings = useAppStore(
+    useShallow((s) => {
+      const layout = tabId ? s.terminalLayoutsByTabId?.[tabId] : undefined
+      if (!layout || !tabId) {
+        return []
+      }
+      const leaves = collectLeafIds(layout.root).filter(isTerminalLeafId)
+      if (leaves.length < 2) {
+        return []
+      }
+      const primary =
+        paneKey ??
+        makePaneKey(tabId, leaves.find((leaf) => leaf === layout.activeLeafId) ?? leaves[0])
+      return leaves
+        .map((leaf) => makePaneKey(tabId, leaf))
+        .filter((key) => key !== primary)
+        .slice(0, 2)
+        .map((key) => {
+          const process = s.paneForegroundAgentByPaneKey?.[key]
+          return process?.shellForeground
+            ? null
+            : (process?.agent ?? s.agentStatusByPaneKey?.[key]?.agentType ?? null)
+        })
+    })
+  )
+  return (
+    <span className="ra-pane-icon-stack" aria-hidden="true">
+      {siblings.toReversed().map((agent, index) => (
+        <span className="ra-pane-icon-behind" key={siblings.length - index}>
+          <RaAgentTile agent={agent} size={12} />
+        </span>
+      ))}
+      <span className="ra-pane-icon-front">{children}</span>
+    </span>
+  )
 }
 
 export function raAgentAction(entry: AgentStatusEntry | undefined, state: AgentDotState): string {

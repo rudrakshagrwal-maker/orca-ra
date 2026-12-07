@@ -155,6 +155,7 @@ function Sidebar({ actionsTarget }: { actionsTarget?: HTMLDivElement | null }): 
           data-open={sidebarOpen}
           inert={!sidebarOpen || undefined}
           data-resizing={isResizing || undefined}
+          data-text-size={settings?.sidebarTextSize}
           {...dropHandlers}
         >
           <SidebarViews>
