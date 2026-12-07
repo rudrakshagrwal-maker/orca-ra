@@ -8,6 +8,9 @@ import {
   raNeedsYou,
   raShortPath
 } from '@/components/ra-board/RaAgentMark'
+import { CopyTabIdMenuItem } from '../tab-bar/CopyTabIdMenuItem'
+import { parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
+import { useAppStore } from '@/store'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -167,6 +170,8 @@ export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
               Copy path
             </DropdownMenuItem>
           ) : null}
+          {/* RA 7 Dec: same Copy Tab ID as the tab bar, so a sidebar row can be handed to the CLI or Hermes. */}
+          {dragTabId ? <CopyTabIdMenuItem unifiedTabId={resolveUnifiedTabId(dragTabId)} /> : null}
           {canToggleWorkers ? (
             <DropdownMenuItem onSelect={onToggleChildAgents}>
               {childAgentsExpanded ? 'Hide workers' : 'Show workers'}
@@ -179,3 +184,15 @@ export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
     </div>
   )
 })
+
+// Sidebar rows carry a pane key or terminal id; Copy Tab ID wants the unified tab id the tab bar uses.
+function resolveUnifiedTabId(id: string): string {
+  const terminalId = parsePaneKey(id)?.tabId ?? id
+  for (const tabs of Object.values(useAppStore.getState().unifiedTabsByWorktree)) {
+    const hit = tabs?.find((tab) => tab.id === terminalId || tab.entityId === terminalId)
+    if (hit) {
+      return hit.id
+    }
+  }
+  return terminalId
+}

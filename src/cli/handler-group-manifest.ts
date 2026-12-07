@@ -3,6 +3,7 @@ import { BROWSER_HANDLER_GROUPS } from './browser/browser-handler-groups'
 
 import { HOST_HANDLER_GROUPS } from './host-handler-groups'
 import { WORKTREE_HANDLER_GROUPS } from './worktree-handler-groups'
+import { DESKTOP_PARITY_COMMANDS } from './specs/desktop-parity'
 
 export type HandlerGroup = {
   name: string
@@ -13,6 +14,11 @@ export type HandlerGroup = {
 
 // handler-group-manifest.test.ts checks keys against the real exports to prevent drift.
 export const HANDLER_GROUPS: readonly HandlerGroup[] = [
+  {
+    name: 'desktop-parity',
+    keys: Object.keys(DESKTOP_PARITY_COMMANDS),
+    load: async () => (await import('./handlers/desktop-parity.js')).DESKTOP_PARITY_HANDLERS
+  },
   {
     name: 'core',
     keys: ['open', 'serve', 'status'],
@@ -67,7 +73,14 @@ export const HANDLER_GROUPS: readonly HandlerGroup[] = [
   ...WORKTREE_HANDLER_GROUPS,
   {
     name: 'settings',
-    keys: ['settings get', 'settings set', 'settings open', 'sidebar toggle', 'sidebar fold', 'sidebar unfold'],
+    keys: [
+      'settings get',
+      'settings set',
+      'settings open',
+      'sidebar toggle',
+      'sidebar fold',
+      'sidebar unfold'
+    ],
     load: async () => (await import('./handlers/settings.js')).SETTINGS_HANDLERS
   },
   {
@@ -96,6 +109,8 @@ export const HANDLER_GROUPS: readonly HandlerGroup[] = [
       'terminal restore-pane',
       'terminal reopen-tab',
       'terminal close-other-tabs',
+      'terminal close-tabs-to-right',
+      'terminal move-tab',
       'terminal set-parent', // RA: post-launch lineage attachment.
       'terminal create',
       'terminal switch',

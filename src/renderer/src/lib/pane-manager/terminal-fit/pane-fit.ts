@@ -39,6 +39,7 @@ import {
 import type { PendingSafeFitContinuation } from './pane-fit-continuation-registry'
 import { notifyPaneFitSucceeded } from './pane-fit-webgl-attach-signal'
 import { recordPaneFitClientSize } from './pane-fit-client-size'
+import { deferPaneFitIfHeld } from './pane-fit-hold'
 
 export type SafeFitContinuationHandle = {
   completion: Promise<boolean>
@@ -156,6 +157,9 @@ function performSafeFit(pane: ManagedPane): boolean {
 }
 
 export function safeFit(pane: ManagedPane): boolean {
+  if (deferPaneFitIfHeld(pane.container, pane, () => safeFit(pane))) {
+    return false
+  }
   const completed = performSafeFit(pane)
   if (completed) {
     // Successful fit is a recovery opportunity for DOM-stuck panes.

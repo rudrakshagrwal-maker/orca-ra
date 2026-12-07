@@ -68,6 +68,23 @@ export function removeLayoutLeaf(
 
 export type PaneSide = 'left' | 'right' | 'top' | 'bottom'
 
+export function swapLayoutLeaves(
+  node: TerminalPaneLayoutNode,
+  firstId: string,
+  secondId: string
+): TerminalPaneLayoutNode {
+  if (node.type === 'leaf') {
+    if (node.leafId === firstId) return { ...node, leafId: secondId }
+    if (node.leafId === secondId) return { ...node, leafId: firstId }
+    return node
+  }
+  return {
+    ...node,
+    first: swapLayoutLeaves(node.first, firstId, secondId),
+    second: swapLayoutLeaves(node.second, firstId, secondId)
+  }
+}
+
 export function insertLeafBeside(
   node: TerminalPaneLayoutNode,
   targetLeafId: string,

@@ -3,6 +3,7 @@ import { GLOBAL_FLAGS } from '../args'
 
 export const TERMINAL_CLOSE_COMMAND_SPEC: CommandSpec = {
   path: ['terminal', 'close'],
+  aliases: [['panes', 'close']],
   destructive: true,
   summary: 'Close one terminal, its whole tab, or every terminal in a workspace',
   usage:

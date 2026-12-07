@@ -6,6 +6,10 @@ import type {
 import type { HooksApi } from './api/agent-hook-api'
 import type { SkillsApi } from './api/agent-skill-api'
 import type { AgentAwakeApi, AgentStatusApi } from './api/agent-status-api'
+import type {
+  DesktopCommandReply,
+  DesktopCommandRequest
+} from '../shared/rpc-contract/desktop-command-params'
 
 import type { AiVaultApi } from './api/ai-vault-api'
 import type { RaTasksApi } from '../shared/ra-tasks'
@@ -130,6 +134,8 @@ export type PreloadApi = {
   ui: Merged<
     UiCommandEventApi &
       UiWindowApi & {
+        onDesktopCommand?: (callback: (request: DesktopCommandRequest) => void) => () => void
+        replyDesktopCommand?: (reply: DesktopCommandReply) => void
         onTerminalTabCommand?: (callback: (request: DesktopTabCommandRequest) => void) => () => void
         replyTerminalTabCommand?: (reply: DesktopTabCommandReply) => void
       }

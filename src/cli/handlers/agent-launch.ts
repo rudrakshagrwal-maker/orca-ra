@@ -6,27 +6,36 @@ import {
   parseCliAgent,
   readCliAgentLaunch
 } from '../agent-launch-request'
-import { getRequiredStringFlag } from '../flags'
+import { getPresentStringFlag, getRequiredStringFlag } from '../flags'
 import { printResult } from '../format'
 import { RuntimeClientError } from '../runtime-client'
 import { getRequiredWorktreeSelector, resolveCurrentWorktreeSelector } from '../selectors'
+import { resolveProjectCreateTarget } from '../worktree-project-target'
+import type { RuntimeWorktreeListResult } from '../../shared/runtime-worktree-contracts'
 
 export const AGENT_LAUNCH_HANDLERS: Record<string, CommandHandler> = {
   'agent launch': async ({ flags, client, cwd, json, rawArgs }) => {
     const launch = readCliAgentLaunch(flags, parseCliAgent(getRequiredStringFlag(flags, 'agent')), {
       createsWorktree: false
     })
-    if (client.isRemote && !flags.has('worktree')) {
+    const project = getPresentStringFlag(flags, 'project')
+    if (project && flags.has('worktree'))
+      throw new RuntimeClientError('invalid_argument', 'Choose either --project or --worktree.')
+    if (!project && flags.has('host'))
+      throw new RuntimeClientError('invalid_argument', '--host requires --project.')
+    if (client.isRemote && !project && !flags.has('worktree')) {
       throw new RuntimeClientError(
         'invalid_argument',
-        'Remote agent launch requires --worktree because the client cwd cannot identify a server worktree.'
+        'Remote agent launch requires --worktree or --project because the client cwd cannot identify a server worktree.'
       )
     }
     const selector = flags.get('worktree')
     const current = selector === undefined || selector === 'active' || selector === 'current'
-    const worktree = current
-      ? await resolveCurrentWorktreeSelector(cwd, client, { agent: launch.agent })
-      : await getRequiredWorktreeSelector(flags, 'worktree', cwd, client)
+    const worktree = project
+      ? await resolveLaunchProject(flags, client)
+      : current
+        ? await resolveCurrentWorktreeSelector(cwd, client, { agent: launch.agent })
+        : await getRequiredWorktreeSelector(flags, 'worktree', cwd, client)
     const capabilities = await getAgentLaunchCapabilities(client)
     if (!capabilities) {
       if (launch.operationId) {
@@ -52,4 +61,28 @@ export const AGENT_LAUNCH_HANDLERS: Record<string, CommandHandler> = {
     )
     printResult(result, json, formatAgentLaunch)
   }
+}
+
+async function resolveLaunchProject(
+  flags: Map<string, string | boolean>,
+  client: Parameters<typeof resolveProjectCreateTarget>[1]
+): Promise<string> {
+  const setup = await resolveProjectCreateTarget(flags, client)
+  const { result } = await client.call<RuntimeWorktreeListResult>('worktree.list', {
+    limit: Number.MAX_SAFE_INTEGER
+  })
+  const mains = result.worktrees.filter(
+    (worktree) =>
+      worktree.isMainWorktree && !worktree.isArchived && worktree.repoId === setup?.setup.repoId
+  )
+  const main =
+    mains.find((worktree) => worktree.projectHostSetupId === setup?.setup.id) ??
+    mains.find((worktree) => (worktree.hostId ?? 'local') === setup?.repoHostId) ??
+    (mains.length === 1 && client.isRemote && !mains[0]?.hostId ? mains[0] : undefined)
+  if (!main)
+    throw new RuntimeClientError(
+      'invalid_argument',
+      'The project has no main workspace on that host. Pass --worktree to choose a workspace directly.'
+    )
+  return main.identity ? `identity:${main.identity.key}` : `id:${main.id}`
 }

@@ -107,10 +107,38 @@ const SidebarAgentList = memo(function SidebarAgentList({
   const [query, setQuery] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
   const searchInput = useRef<HTMLInputElement>(null)
-  const closeSearch = (): void => {
+  const closeSearch = useCallback((): void => {
     setSearchOpen(false)
     setQuery('')
-  }
+  }, [])
+  const changeGroup = useCallback(
+    (next: (typeof GROUPS)[number]): void => {
+      showWorkspaceTabsInSidebar()
+      setStatusOpen(false)
+      setGroup(next)
+    },
+    [setStatusOpen]
+  )
+  useEffect(() => {
+    const change = (event: Event): void => {
+      const { detail } = event as CustomEvent<{
+        enabled?: boolean
+        grouping?: 'session' | 'priority'
+        group?: (typeof GROUPS)[number]
+      }>
+      if (detail.group) changeGroup(detail.group)
+      if (detail.grouping) setActivityGrouping(detail.grouping)
+      if (detail.enabled !== undefined) {
+        showSidebarProjects()
+        if (detail.enabled && !tabsAbove) useAppStore.getState().setSidebarOpen(true)
+        if (!detail.enabled) closeSearch()
+        setStatusOpen(detail.enabled)
+      }
+      event.preventDefault()
+    }
+    window.addEventListener('orca:set-sidebar-display', change)
+    return () => window.removeEventListener('orca:set-sidebar-display', change)
+  }, [changeGroup, closeSearch, setStatusOpen, tabsAbove])
   const [retired, setRetired] = useState<ReadonlyMap<string, number>>(new Map())
   const [hostDialog, setHostDialog] = useState<AddRemoteHostMode | null>(null)
   const allOpen = useSidebarBoardOpen()
@@ -330,11 +358,7 @@ const SidebarAgentList = memo(function SidebarAgentList({
       group={group}
       activityGrouping={activityGrouping}
       onActivityGroupingChange={setActivityGrouping}
-      onGroupChange={(next) => {
-        showWorkspaceTabsInSidebar()
-        setStatusOpen(false)
-        setGroup(next)
-      }}
+      onGroupChange={changeGroup}
       onToggleStatus={() => {
         if (activityVisible) {
           closeSearch()

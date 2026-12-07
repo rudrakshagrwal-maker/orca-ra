@@ -36,8 +36,8 @@ export const CORE_COMMAND_SPECS: CommandSpec[] = [
   {
     path: ['worktree', 'list'],
     summary: 'List Orca-managed worktrees',
-    usage: 'orca worktree list [--repo <selector>] [--limit <n>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'repo', 'limit'],
+    usage: 'orca worktree list [--repo <selector>] [--limit <n>] [--quiet] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'repo', 'limit', 'quiet'],
     notes: [...WORKTREE_LISTING_SCOPE_NOTES]
   },
   {
@@ -110,13 +110,14 @@ export const CORE_COMMAND_SPECS: CommandSpec[] = [
     path: ['terminal', 'list'],
     summary: 'List live Orca-managed terminals',
     usage:
-      'orca terminal list [--worktree <selector>] [--limit <n>] [--layout] [--preview] [--include-visual-layouts] [--json]',
+      'orca terminal list [--worktree <selector>] [--limit <n>] [--layout] [--preview] [--include-visual-layouts] [--quiet] [--json]',
     // RA: small saved-state text list; machine-readable behaviour remains compatible.
     allowedFlags: [
       ...GLOBAL_FLAGS,
       'worktree',
       'limit',
       'include-visual-layouts',
+      'quiet',
       'layout',
       'preview'
     ],
@@ -162,8 +163,11 @@ export const CORE_COMMAND_SPECS: CommandSpec[] = [
     path: ['terminal', 'wait'],
     summary: 'Wait for a terminal condition',
     usage:
-      'orca terminal wait [--terminal <handle>] --for exit|tui-idle [--timeout-ms <ms>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'terminal', 'for', 'timeout-ms']
+      'orca terminal wait [--terminal <handle>] (--for exit|tui-idle | --match <regex>) [--timeout-ms <ms>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'terminal', 'for', 'match', 'timeout-ms'],
+    notes: [
+      '--match searches the recent output tail, including output already present at invocation.'
+    ]
   },
   {
     path: ['terminal', 'stop'],
@@ -231,6 +235,7 @@ export const CORE_COMMAND_SPECS: CommandSpec[] = [
   },
   {
     path: ['terminal', 'split'],
+    aliases: [['panes', 'split']],
     summary: 'Split an existing terminal pane',
     usage:
       'orca terminal split [--terminal <handle>] [--direction horizontal|vertical] [--command <text>] [--retry-split <leafId>] [--json]',

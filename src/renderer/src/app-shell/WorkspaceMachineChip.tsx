@@ -72,7 +72,14 @@ export function WorkspaceMachineChip(): React.JSX.Element {
         .filter((workspace) => !workspace.isArchived)
         .map((workspace) => ({
           id: workspace.id,
-          name: workspace.displayName,
+          // RA 7 Dec: list sessions by project name, never by git branch.
+          name: (() => {
+            const project = repos.find((repo) => repo.id === workspace.repoId)?.displayName
+            if (!project) {
+              return workspace.displayName
+            }
+            return project
+          })(),
           path: workspace.path,
           hostId: workspace.hostId ?? getResourceExecutionHostIdForWorktree(state, workspace.id)
         })),
@@ -98,7 +105,7 @@ export function WorkspaceMachineChip(): React.JSX.Element {
           a.name.localeCompare(b.name)
       )
       .map((entry, index) => ({ ...entry, shortcut: index + 1 }))
-  }, [folders, hosts, hostsById, projectGroups, worktrees])
+  }, [folders, hosts, hostsById, projectGroups, repos, worktrees])
   const session =
     sessions.find(
       (item) =>

@@ -1,4 +1,5 @@
 import { holdPtyResizesForPaneSubtrees } from './pane-pty-resize-hold'
+import { holdPaneFits } from '../terminal-fit/pane-fit-hold'
 
 export type DividerCallbacks = {
   refitPanesUnder: (el: HTMLElement) => void
@@ -81,6 +82,7 @@ export function attachDividerDrag(
   let activePointerId: number | null = null
   let activePointerType: string | null = null
   let releasePtyResizeHold: { flush: () => void; cancel: () => void } | null = null
+  let releaseFitHold: (() => void) | null = null
   let windowListenersAttached = false
   const flexScheduler = createDividerFlexFrameScheduler({
     apply: (newPrev, newNext) => {
@@ -165,6 +167,8 @@ export function attachDividerDrag(
     if (shouldRefit && nextEl) {
       callbacks.refitPanesUnder(nextEl)
     }
+    releaseFitHold?.()
+    releaseFitHold = null
     if (commitLayout && shouldRefit) {
       releasePtyResizeHold?.flush()
     } else {
@@ -217,7 +221,8 @@ export function attachDividerDrag(
     prevInitialFlex = prevEl.style.flex
     nextInitialFlex = nextEl.style.flex
 
-    // Fit xterm during drag but send only final PTY size; each SIGWINCH makes shells redraw prompts.
+    // Keep the existing cell grid clipped while flex changes; commit the PTY size after the final fit.
+    releaseFitHold = holdPaneFits(prevEl, nextEl)
     releasePtyResizeHold = holdPtyResizesForPaneSubtrees([prevEl, nextEl])
 
     totalSize = measuredTotalSize

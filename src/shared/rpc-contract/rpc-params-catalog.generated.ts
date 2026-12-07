@@ -126,6 +126,7 @@ import {
   StartImageUpload
 } from './clipboard-params'
 import { DesktopAction } from './desktop-action-params'
+import { DesktopCommand, DesktopNotification } from './desktop-command-params'
 import { DesktopSettingsGet, DesktopSettingsSet } from './desktop-settings-params'
 
 import {
@@ -843,6 +844,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'ssh.updateTarget': SshTargetUpdate,
   'stats.summary': null,
   'status.get': StatusGetParams,
+  'status.snapshot': null,
   'terminal.ackOutput': TerminalAckOutput,
   'terminal.adoptOrphans': TerminalAdoptOrphans,
   'terminal.agentStatus': TerminalHandle,
@@ -900,7 +902,9 @@ export const RPC_PARAMS_BY_METHOD = {
   'ui.getJiraQuickFilters': null,
   'ui.getJiraSavedFilters': null,
   'ui.mutateJiraSavedFilters': JiraSavedFilterMutationParam,
+  'ui.notify': DesktopNotification,
   'ui.recordFeatureInteraction': FeatureInteractionIdParam,
+  'ui.runCommand': DesktopCommand,
   'ui.set': UiUpdate,
   'ui.setCollapsed': SetCollapsedParams,
   'ui.setJiraQuickFilters': JiraQuickFilterStateParam,

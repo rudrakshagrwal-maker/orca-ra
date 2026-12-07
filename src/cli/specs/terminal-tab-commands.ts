@@ -10,10 +10,18 @@ export const TERMINAL_TAB_COMMANDS = {
   'maximize-pane': 'Maximize the addressed pane within its tab',
   'restore-pane': 'Restore the terminal tab’s split layout',
   'reopen-tab': 'Reopen the last closed tab in the workspace',
-  'close-other-tabs': 'Close unpinned sibling tabs in the terminal’s tab group'
+  'close-other-tabs': 'Close unpinned sibling tabs in the terminal’s tab group',
+  'close-tabs-to-right': 'Close unpinned tabs to the right in the terminal’s tab group',
+  'move-tab': 'Move a terminal tab to another group in its workspace'
 } as const
 
 export type TerminalTabAction = keyof typeof TERMINAL_TAB_COMMANDS
+
+export function acceptsUnifiedTab(action: TerminalTabAction): boolean {
+  return ['pin-tab', 'unpin-tab', 'close-other-tabs', 'close-tabs-to-right', 'move-tab'].includes(
+    action
+  )
+}
 
 export function usesTabCommandWorkspace(action: TerminalTabAction): boolean {
   return (
@@ -34,17 +42,26 @@ export const TERMINAL_TAB_COMMAND_SPECS: CommandSpec[] = Object.entries(TERMINAL
         ? ' --index <n>'
         : action === 'set-tab-color'
           ? ' --color <#hex|none>'
-          : ''
+          : action === 'move-tab'
+            ? ' --group <id>'
+            : ''
     return {
       path: ['terminal', action],
       summary,
-      usage: `orca terminal ${action} [--${target} <${workspace ? 'selector' : 'handle'}>]${extra} [--json]`,
+      usage: `orca terminal ${action} [--${target} <${workspace ? 'selector' : 'handle'}>${acceptsUnifiedTab(action) ? ' | --tab-id <id> --worktree <selector>' : ''}]${extra} [--json]`,
       allowedFlags: [
         ...LOCAL_COMMAND_FLAGS,
         target,
-        ...(action === 'focus-tab' ? ['index'] : action === 'set-tab-color' ? ['color'] : [])
+        ...(acceptsUnifiedTab(action) ? ['tab-id', 'worktree'] : []),
+        ...(action === 'focus-tab'
+          ? ['index']
+          : action === 'set-tab-color'
+            ? ['color']
+            : action === 'move-tab'
+              ? ['group']
+              : [])
       ],
-      destructive: action === 'close-other-tabs',
+      destructive: action === 'close-other-tabs' || action === 'close-tabs-to-right',
       notes: [
         'Requires a local Orca desktop.',
         ...(action === 'close-other-tabs'

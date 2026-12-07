@@ -184,7 +184,7 @@ describe('--environment local and workspace addresses', () => {
       }
       return okFixture('accepted', { marker: 'accepted' })
     })
-    const { exitCode, output } = await run(['snapshot', '--json'], '/tmp/hub/repo/src')
+    const { exitCode, output } = await run(['browser', 'snapshot', '--json'], '/tmp/hub/repo/src')
     expect(exitCode).toBe(1)
     expect(JSON.parse(output).error.code).toBe('runtime_unavailable')
     expect(callMock).not.toHaveBeenCalledWith('browser.snapshot', expect.anything())
@@ -205,7 +205,10 @@ describe('--environment local and workspace addresses', () => {
       }
       return okFixture('accepted', { marker: 'accepted' })
     })
-    for (const args of [['snapshot'], ['worktree', 'current']]) {
+    for (const args of [
+      ['browser', 'snapshot'],
+      ['worktree', 'current']
+    ]) {
       const { exitCode, output } = await run([...args, '--json'], '/tmp/hub/notes')
       expect(exitCode).toBe(1)
       expect(JSON.parse(output).error.code).toBe('selector_ambiguous')
@@ -224,7 +227,7 @@ describe('--environment local and workspace addresses', () => {
       }
       return okFixture('accepted', { folderWorkspaces: [], marker: 'accepted' })
     })
-    const { exitCode, output } = await run(['snapshot', '--json'], '/tmp/hub/repo/src')
+    const { exitCode, output } = await run(['browser', 'snapshot', '--json'], '/tmp/hub/repo/src')
     expect(exitCode).toBe(1)
     expect(JSON.parse(output).error.code).toBe('method_not_found')
     expect(callMock).not.toHaveBeenCalledWith('browser.snapshot', expect.anything())

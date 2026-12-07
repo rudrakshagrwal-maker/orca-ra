@@ -243,7 +243,7 @@ export const ACCOUNT_HANDLERS: Record<string, CommandHandler> = {
       await listAgentAccounts(ctx, provider)
       return
     }
-    const { client, json } = ctx
+    const { client, flags, json } = ctx
     // JSON carries usage: refresh stale windows within throttles; a forced refresh bypasses Retry-After.
     const response = await client.call<AccountsListSnapshot>('accounts.list', {})
     // Why separate: Antigravity accounts live in their own native vault, not in the
@@ -251,10 +251,12 @@ export const ACCOUNT_HANDLERS: Record<string, CommandHandler> = {
     // RA: account listings contain supported authentication only.
     const result = response.result
     printResult({ ...response, result }, json, (snapshot) =>
-      [
-        formatAccountsBlock('Claude', snapshot.claude),
-        formatAccountsBlock('Codex', snapshot.codex)
-      ].join('\n\n')
+      flags.has('quiet')
+        ? [...snapshot.claude.accounts, ...snapshot.codex.accounts].map(({ id }) => id).join('\n')
+        : [
+            formatAccountsBlock('Claude', snapshot.claude),
+            formatAccountsBlock('Codex', snapshot.codex)
+          ].join('\n\n')
     )
   },
   'account select': async (ctx) => {

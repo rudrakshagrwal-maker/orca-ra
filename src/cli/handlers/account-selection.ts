@@ -44,7 +44,7 @@ function emailChoices(state: { accounts: readonly { id: string; email: string }[
   return state.accounts.map((account) => ({ id: account.id, names: [account.email] }))
 }
 
-function claudeAccounts({ client, json }: HandlerContext): ProviderAccounts {
+function claudeAccounts({ client, flags, json }: HandlerContext): ProviderAccounts {
   const read = () => client.call<ClaudeCodexSnapshot>('accounts.list', { refreshUsage: false })
   const print = async (method: string, accountId: string | null) =>
     printResult(
@@ -59,7 +59,9 @@ function claudeAccounts({ client, json }: HandlerContext): ProviderAccounts {
     list: async () => {
       const response = await read()
       printResult({ ...response, result: response.result.claude }, json, (state) =>
-        formatAccountsBlock('Claude', state)
+        flags.has('quiet')
+          ? state.accounts.map(({ id }) => id).join('\n')
+          : formatAccountsBlock('Claude', state)
       )
     },
     select: (accountId) => print('accounts.selectClaude', accountId),
@@ -67,7 +69,7 @@ function claudeAccounts({ client, json }: HandlerContext): ProviderAccounts {
   }
 }
 
-function codexAccounts({ client, cwd, json }: HandlerContext): ProviderAccounts {
+function codexAccounts({ client, cwd, flags, json }: HandlerContext): ProviderAccounts {
   const read = () => client.call<ClaudeCodexSnapshot>('accounts.list', { refreshUsage: false })
   const format = (state: CodexRateLimitAccountsState) => formatAccountsBlock('Codex', state)
   const wslTarget = getWslAccountTarget(cwd)
@@ -77,7 +79,11 @@ function codexAccounts({ client, cwd, json }: HandlerContext): ProviderAccounts 
     choices: async () => emailChoices((await read()).result.codex),
     list: async () => {
       const response = await read()
-      printResult({ ...response, result: response.result.codex }, json, format)
+      printResult(
+        { ...response, result: response.result.codex },
+        json,
+        flags.has('quiet') ? (state) => state.accounts.map(({ id }) => id).join('\n') : format
+      )
     },
     // Why ForTarget from WSL: plain selectCodex always writes the Windows host slot.
     select: async (accountId) =>

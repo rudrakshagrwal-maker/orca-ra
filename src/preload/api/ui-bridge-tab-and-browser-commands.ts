@@ -1,4 +1,8 @@
 import { ipcRenderer } from 'electron'
+import type {
+  DesktopCommandReply,
+  DesktopCommandRequest
+} from '../../shared/rpc-contract/desktop-command-params'
 import { admitCloseActiveTabPayload } from '../close-active-tab-payload-admission'
 import type { CloseActiveTabPayload } from '../api/ui-command-event-api'
 import type {
@@ -19,6 +23,15 @@ import type {
 } from '../../shared/terminal-tab-command'
 
 export const uiTabAndBrowserCommandsApi = {
+  onDesktopCommand: (callback: (request: DesktopCommandRequest) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, request: DesktopCommandRequest) =>
+      callback(request)
+    ipcRenderer.on('ui:runCommand', listener)
+    return () => ipcRenderer.removeListener('ui:runCommand', listener)
+  },
+  replyDesktopCommand: (reply: DesktopCommandReply): void => {
+    ipcRenderer.send('ui:runCommandReply', reply)
+  },
   onTerminalTabCommand: (callback: (request: DesktopTabCommandRequest) => void): (() => void) => {
     const listener = (_event: Electron.IpcRendererEvent, request: DesktopTabCommandRequest) =>
       callback(request)

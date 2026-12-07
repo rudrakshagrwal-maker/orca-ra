@@ -26,7 +26,10 @@ function isVisibleTerminalPane(container: HTMLElement): boolean {
 }
 
 // RA: Search the window's rendered panes, since each manager owns only one terminal tab.
-export function focusTerminalPaneInDirection(manager: PaneManager, direction: PaneDirection): void {
+export function focusTerminalPaneInDirection(
+  manager: PaneManager,
+  direction: PaneDirection
+): { tabId: string; leafId: string } | undefined {
   const current = manager.getActivePane() ?? manager.getPanes()[0]
   if (!current) {
     return
@@ -85,4 +88,5 @@ export function focusTerminalPaneInDirection(manager: PaneManager, direction: Pa
   } else {
     activateTabAndFocusPane(tabId, leafId)
   }
+  return { tabId, leafId }
 }

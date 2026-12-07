@@ -12,6 +12,8 @@ import type {
   DesktopTabCommandResult
 } from '../../../../shared/terminal-tab-command'
 import { hasUnsentBrowserNotes } from '@/store/slices/browser/annotations/browser-page-annotation'
+import { moveTabToGroup } from '@/components/tab-bar/tab-move-to-pane-column'
+import { isDesktopPaneCommand, runDesktopPaneCommand } from './desktop-pane-command'
 
 export async function runTerminalTabCommand(
   command: DesktopTabCommand
@@ -56,11 +58,13 @@ export async function runTerminalTabCommand(
   }
 
   const tabs = store.unifiedTabsByWorktree[worktreeId] ?? []
-  const tab = tabs.find(
-    (item) => item.contentType === 'terminal' && item.entityId === command.tabId
+  const tab = tabs.find((item) =>
+    'unified' in command && command.unified
+      ? item.id === command.tabId
+      : item.contentType === 'terminal' && item.entityId === command.tabId
   )
   if (!tab) {
-    throw new Error('The terminal tab is unavailable in the Orca window.')
+    throw new Error('The tab is unavailable in the Orca window.')
   }
   result.tabId = tab.id
   if (command.action === 'pin-tab') {
@@ -69,8 +73,40 @@ export async function runTerminalTabCommand(
     store.unpinTab(tab.id)
   } else if (command.action === 'set-tab-color') {
     store.setTabColor(tab.entityId, command.color)
-  } else if (command.action === 'close-other-tabs') {
+  } else if (
+    command.action === 'move-tab' ||
+    (command.action === 'move-pane' &&
+      'groupId' in command &&
+      store.terminalLayoutsByTabId[tab.entityId]?.root?.type === 'leaf')
+  ) {
+    if (!store.groupsByWorktree[worktreeId]?.some(({ id }) => id === command.groupId)) {
+      throw new Error('The target tab group was not found in this workspace.')
+    }
+    if (tab.groupId !== command.groupId) {
+      await new Promise<void>((resolve, reject) => {
+        const moved = moveTabToGroup(
+          { worktreeId, unifiedTabId: tab.id, groupId: command.groupId },
+          undefined,
+          {
+            applied: () => resolve(),
+            moveHere: (move) => {
+              move()
+              resolve()
+            },
+            refused: () => reject(new Error('The tab could not be moved.'))
+          }
+        )
+        if (moved === 'moved') resolve()
+        if (!moved) reject(new Error('The tab could not be moved.'))
+      })
+    }
+  } else if (command.action === 'close-other-tabs' || command.action === 'close-tabs-to-right') {
+    const order =
+      store.groupsByWorktree[worktreeId]?.find(({ id }) => id === tab.groupId)?.tabOrder ?? []
+    const index = order.indexOf(tab.id)
+    const right = new Set(index < 0 ? [] : order.slice(index + 1))
     result.requestedCloseTabIds = otherUnpinnedTabs(tabs, tab)
+      .filter((sibling) => command.action === 'close-other-tabs' || right.has(sibling.id))
       .filter(
         (sibling) =>
           sibling.contentType !== 'browser' || !hasUnsentBrowserNotes(store, sibling.entityId)
@@ -96,6 +132,10 @@ export async function runTerminalTabCommand(
       current.getActiveTab(worktreeId)?.id !== tab.id
     ) {
       throw new Error('The target terminal is no longer active.')
+    }
+    if (isDesktopPaneCommand(command)) {
+      const pane = await runDesktopPaneCommand(command)
+      return { ...result, ...pane }
     }
     const applied = !window.dispatchEvent(
       new CustomEvent(TOGGLE_TERMINAL_PANE_EXPAND_EVENT, {

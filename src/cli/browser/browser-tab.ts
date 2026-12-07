@@ -40,7 +40,11 @@ export const BROWSER_TAB_HANDLERS: Record<string, CommandHandler> = {
     const result = await client.call<BrowserTabListResult>('browser.tabList', { worktree })
     const showProfile = flags.has('show-profile')
     printResult(result, json, (value) =>
-      showProfile ? formatTabListWithProfiles(value, true) : formatTabList(value)
+      flags.has('quiet')
+        ? value.tabs.map(({ browserPageId }) => browserPageId).join('\n')
+        : showProfile
+          ? formatTabListWithProfiles(value, true)
+          : formatTabList(value)
     )
   },
   'tab show': async ({ flags, client, cwd, json }) => {

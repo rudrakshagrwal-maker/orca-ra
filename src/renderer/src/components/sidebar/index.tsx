@@ -131,9 +131,9 @@ function Sidebar({
     }
   }, [repoCount, startupWorktreeRefreshCompleted, fetchAllWorktrees])
 
-  // RA: content stays mounted while closed (inert, width 0) so folded projects, usage and scroll survive a toggle.
-  const { containerRef, onResizeStart, isResizing } = useSidebarResize<HTMLElement>({
-    isOpen: sidebarOpen,
+  // The column clips this full-width sidebar so rows and scroll position survive a toggle.
+  const { containerRef, onResizeStart, isResizing } = useSidebarResize<HTMLDivElement>({
+    isOpen: true,
     width: sidebarWidth,
     renderedExtraWidth: SIDEBAR_WIDTH_OFFSET,
     minWidth: MIN_WIDTH,
@@ -146,16 +146,18 @@ function Sidebar({
   // A collapsed sidebar takes no drops.
   const sidebarRef = React.useCallback(
     (node: HTMLElement | null) => {
-      containerRef.current = node
       dropOwnerRef(sidebarOpen && !tabsAbove ? node : null)
     },
-    [containerRef, dropOwnerRef, sidebarOpen, tabsAbove]
+    [dropOwnerRef, sidebarOpen, tabsAbove]
   )
 
   return (
     <TooltipProvider>
       {/* Why: the handle lives outside the clipped sidebar so its outer half isn't cut off. */}
-      <div className="relative flex min-h-0 flex-shrink-0 scrollbar-sleek-parent">
+      <div
+        ref={containerRef}
+        className="relative flex min-h-0 flex-shrink-0 scrollbar-sleek-parent"
+      >
         <aside
           ref={sidebarRef}
           className="ra-sidebar relative min-h-0 flex-shrink-0 flex flex-col overflow-hidden"

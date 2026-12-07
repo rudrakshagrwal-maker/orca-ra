@@ -10,6 +10,7 @@ import type {
 import type { SplitPaneAroundLeafIdsOptions } from './pane-layout/pane-subtree-split'
 import type { PaneManagerHost } from './pane-manager-host'
 import { isManagedPaneDisplayNone } from './terminal-fit/pane-display-visibility'
+import { requestStablePaneFit } from './terminal-fit/pane-fit-resize-observer'
 import { disposeDividersIn } from './pane-layout/pane-divider'
 import {
   cancelActivePaneDrag,
@@ -164,6 +165,12 @@ export class PaneManager {
 
   fitAllPanes(): void {
     fitAllPanesInternal(this.panes)
+  }
+
+  requestFitAllPanes(): void {
+    for (const pane of this.panes.values()) {
+      requestStablePaneFit(pane)
+    }
   }
 
   fitAllRevealedPanes(): void {

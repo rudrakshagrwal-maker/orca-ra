@@ -29,7 +29,13 @@ it('routes tab commands to the desktop with one-based indexes, explicit pane tar
     ],
     ['maximize-pane', ['--terminal', 'term_a'], { terminal: 'term_a' }],
     ['restore-pane', ['--terminal', 'term_a'], { terminal: 'term_a' }],
-    ['close-other-tabs', ['--terminal', 'term_a'], { terminal: 'term_a' }]
+    ['close-other-tabs', ['--terminal', 'term_a'], { terminal: 'term_a' }],
+    ['close-tabs-to-right', ['--terminal', 'term_a'], { terminal: 'term_a' }],
+    [
+      'move-tab',
+      ['--tab-id', 'editor-1', '--worktree', 'id:repo::worktree', '--group', 'group-2'],
+      { tabId: 'editor-1', worktree: 'id:repo::worktree', groupId: 'group-2' }
+    ]
   ]
   try {
     const specs = TERMINAL_TAB_COMMAND_SPECS

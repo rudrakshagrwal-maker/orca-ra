@@ -3,6 +3,7 @@
 import { showTerminalShortcutCaptureNotification } from '@/lib/notifications/terminal-shortcut-capture-notification'
 
 import { useAppStore } from '../../store/index'
+import { runDesktopCommand } from './desktop-command'
 
 function getShortcutPlatform(): NodeJS.Platform {
   if (navigator.userAgent.includes('Mac')) {
@@ -15,6 +16,21 @@ function getShortcutPlatform(): NodeJS.Platform {
 }
 
 export function registerSettingsAndSidebarIpcBridge(unsubs: (() => void)[]): void {
+  const { onDesktopCommand, replyDesktopCommand } = window.api.ui
+  if (onDesktopCommand && replyDesktopCommand) {
+    unsubs.push(
+      onDesktopCommand(({ requestId, ...command }) => {
+        void runDesktopCommand(command).then(
+          (result) => replyDesktopCommand({ requestId, result }),
+          (error: unknown) =>
+            replyDesktopCommand({
+              requestId,
+              error: error instanceof Error ? error.message : String(error)
+            })
+        )
+      })
+    )
+  }
   unsubs.push(
     window.api.ui.onOpenSettings((target) => {
       const store = useAppStore.getState()
@@ -36,8 +52,6 @@ export function registerSettingsAndSidebarIpcBridge(unsubs: (() => void)[]): voi
     .catch(() => {})
 
   // Lost-registry auth loops need a visible remedy on either end; main throttles this notice once per session.
-
-  
 
   // Why: View > Appearance toggles settings in main and broadcasts; merge into the store for an immediate re-render.
   unsubs.push(

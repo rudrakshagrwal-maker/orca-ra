@@ -31,7 +31,7 @@
   isolation: isolate;
   background: var(--ra-window);
   /* RA 4 Dec: terminal reads first; glass from a faint top sheen, never a glowing rim. */
-  --ra-painted-pane: rgb(8 8 8 / 86%);
+  --ra-painted-pane: rgb(8 8 8 / 76%); /* RA 7 Dec: 10% clearer */
 }
 
 .app-layout:has(> .ra-painted-background img)
@@ -84,7 +84,7 @@
 .app-layout:has(> .ra-painted-background img) .ra-main .pane-manager-root .pane.ra-terminal-card {
   --ra-painted-pane: color-mix(
     in srgb,
-    var(--ra-terminal-color, var(--background)) var(--ra-terminal-opacity, 86%),
+    var(--ra-terminal-color, var(--background)) var(--ra-terminal-opacity, 76%),
     transparent
   );
 }

@@ -23,7 +23,7 @@ export function TerminalWorkbenchContainer({
 }): React.JSX.Element {
   const retainBrowserGuestPaint = useAnyBrowserGuestNeedsPaint(!isVisible)
   const [boardOpen, setBoardOpen] = useState(false)
-  const [launch, setLaunch] = useState<{ groupId: string | null } | null>(null)
+  const [launch, setLaunch] = useState<{ groupId: string | null; workspaceId?: string } | null>(null)
 
   useEffect(() => {
     if (!document.fonts) {
@@ -60,7 +60,8 @@ export function TerminalWorkbenchContainer({
     const closeBoard = (): void => setBoardOpen(false)
     const openLaunch = (event: Event): void => {
       if (canOpen()) {
-        setLaunch({ groupId: (event as CustomEvent<{ groupId?: string }>).detail?.groupId ?? null })
+        const detail = (event as CustomEvent<{ groupId?: string; workspaceId?: string }>).detail
+        setLaunch({ groupId: detail?.groupId ?? null, workspaceId: detail?.workspaceId })
       }
     }
     const onKey = (event: KeyboardEvent): void => {
@@ -127,6 +128,7 @@ export function TerminalWorkbenchContainer({
       {launch && canOpenTools ? (
         <RaNewAgentBar
           targetGroupId={launch.groupId}
+          initialWorkspaceId={launch.workspaceId}
           onClose={(launched) => {
             setLaunch(null)
             if (launched) {

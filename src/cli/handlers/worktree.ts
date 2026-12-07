@@ -94,7 +94,13 @@ export const WORKTREE_HANDLERS: Record<string, CommandHandler> = {
       }
     )
     await annotateOmittedHostScope(result.result)
-    printResult(result, json, formatWorktreeList)
+    printResult(
+      result,
+      json,
+      flags.has('quiet')
+        ? ({ worktrees }) => worktrees.map(({ id }) => id).join('\n')
+        : formatWorktreeList
+    )
   },
   'worktree show': async ({ flags, client, cwd, json }) => {
     const result = await client.call<{ worktree: RuntimeWorktreeRecord }>('worktree.show', {

@@ -2,6 +2,7 @@ import { isRemoteRuntimePtyId } from '../../../../../../shared/remote-runtime/re
 import type { ManagedPaneInternal } from '@/lib/pane-manager/pane-manager-types'
 import { safeFit } from '@/lib/pane-manager/terminal-fit/pane-fit'
 import { requestStablePaneFit } from '@/lib/pane-manager/terminal-fit/pane-fit-resize-observer'
+import { deferPaneFitIfHeld } from '@/lib/pane-manager/terminal-fit/pane-fit-hold'
 import { getFitOverrideForPty } from '@/lib/pane-manager/terminal-fit/mobile-fit-overrides'
 import { isPtyLocked } from '@/lib/pane-manager/mobile-driver-state'
 import { reconcilePtySizeAcrossFrames } from '../../viewport/pty-size-reconcile'
@@ -14,6 +15,9 @@ export function installPtyResizeGeometry(session: ConnectPanePtySession): void {
   session.handleObservedPaneGeometry = (): void => {
     session.pendingGeometryReportRaf = null
     if (session.disposed) {
+      return
+    }
+    if (deferPaneFitIfHeld(session.pane.container, session, session.handleObservedPaneGeometry)) {
       return
     }
     if (

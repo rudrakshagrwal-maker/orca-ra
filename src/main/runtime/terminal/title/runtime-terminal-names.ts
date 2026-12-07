@@ -16,20 +16,68 @@ export abstract class RuntimeTerminalNames extends RuntimeNestedWorktreeRemoval 
     if (!run || !this.getAvailableAuthoritativeWindow()) {
       throw new Error('Tab commands require a running Orca desktop.')
     }
-    if ('terminal' in params) {
+    if ('tabId' in params && params.tabId && params.worktree) {
+      const worktreeId = (await this.resolveWorkspaceSelector(params.worktree)).id
+      const target = { worktreeId, tabId: params.tabId, unified: true } as const
+      return params.action === 'move-tab'
+        ? run({ ...target, action: params.action, groupId: params.groupId })
+        : run({ ...target, action: params.action })
+    }
+    if ('terminal' in params && params.terminal) {
       const {
         leaf: { worktreeId, tabId, leafId }
       } = this.getLiveLeafForHandle(params.terminal)
-      return params.action === 'set-tab-color'
-        ? run({ action: params.action, worktreeId, tabId, color: params.color })
-        : run({ action: params.action, worktreeId, tabId, leafId })
+      const identity = { worktreeId, tabId, leafId }
+      switch (params.action) {
+        case 'set-tab-color':
+          return run({ ...identity, action: params.action, color: params.color })
+        case 'move-tab':
+          return run({ ...identity, action: params.action, groupId: params.groupId })
+        case 'focus-pane':
+          return run({ ...identity, action: params.action, direction: params.direction })
+        case 'resize-pane':
+          return run({ ...identity, action: params.action, ratio: params.ratio })
+        case 'move-pane':
+        case 'swap-panes': {
+          if (params.action === 'move-pane' && params.groupId) {
+            return run({ ...identity, action: params.action, groupId: params.groupId })
+          }
+          const target = params.target && this.getLiveLeafForHandle(params.target).leaf
+          if (
+            !target ||
+            target.worktreeId !== worktreeId ||
+            target.tabId !== tabId ||
+            target.leafId === leafId
+          ) {
+            throw new Error('Choose a different pane in the same terminal tab.')
+          }
+          if (params.action === 'swap-panes') {
+            return run({ ...identity, action: params.action, targetLeafId: target.leafId })
+          }
+          if (!params.direction) throw new Error('A move to a pane requires a direction.')
+          return run({
+            ...identity,
+            action: params.action,
+            direction: params.direction,
+            targetLeafId: target.leafId
+          })
+        }
+        default:
+          return run({ ...identity, action: params.action })
+      }
     }
-    const worktreeId = params.worktree
-      ? (await this.resolveWorkspaceSelector(params.worktree)).id
-      : undefined
-    return params.action === 'focus-tab'
-      ? run({ action: params.action, worktreeId, index: params.index })
-      : run({ action: params.action, worktreeId })
+    const worktree = 'worktree' in params ? params.worktree : undefined
+    const worktreeId = worktree ? (await this.resolveWorkspaceSelector(worktree)).id : undefined
+    switch (params.action) {
+      case 'focus-tab':
+        return run({ action: params.action, worktreeId, index: params.index })
+      case 'next-tab':
+      case 'previous-tab':
+      case 'reopen-tab':
+        return run({ action: params.action, worktreeId })
+      default:
+        throw new Error('Missing a target tab or terminal.')
+    }
   }
 
   async renameTerminal(handle: string, title: string | null): Promise<RuntimeTerminalRename> {

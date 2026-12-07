@@ -1,7 +1,6 @@
 import { useEffect } from 'react'
 import { SYNC_FIT_PANES_EVENT } from '@/constants/terminal'
 import type { PaneManager } from '@/lib/pane-manager/pane-manager'
-import { fitPanes } from './mounted-pane-fit'
 
 type UseTerminalContainerFitSyncArgs = {
   isVisible: boolean
@@ -16,7 +15,7 @@ export function useTerminalContainerFitSync({
   managerRef,
   containerRef
 }: UseTerminalContainerFitSyncArgs): void {
-  // Fit synchronously with pre-paint sidebar size changes to avoid a one-frame grid flash; hidden panes defer until reveal and later observers no-op on unchanged dimensions.
+  // Explicit chrome changes can fit before paint unless the pane is held by a transition.
   useEffect(() => {
     if (!isSyncFitEnabled) {
       return
@@ -47,10 +46,7 @@ export function useTerminalContainerFitSync({
       }
       timerId = setTimeout(() => {
         timerId = null
-        const manager = managerRef.current
-        if (manager) {
-          fitPanes(manager)
-        }
+        managerRef.current?.requestFitAllPanes()
       }, RESIZE_DEBOUNCE_MS)
     })
     resizeObserver.observe(container)

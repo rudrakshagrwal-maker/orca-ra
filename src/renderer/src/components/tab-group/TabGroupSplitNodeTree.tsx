@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { holdPaneFits } from '@/lib/pane-manager/terminal-fit/pane-fit-hold'
 import type { TabGroupLayoutNode } from '../../../../shared/tab-types'
 import { useAppStore } from '../../store'
 import TabGroupPanel, { type TabGroupPanelTabStrip } from './TabGroupPanel'
@@ -11,11 +12,13 @@ const MAX_RATIO = 0.85
 
 export function ResizeHandle({
   direction,
+  holdTerminalFits = false,
   onResizeStart,
   onResizeEnd,
   onRatioChange
 }: {
   direction: 'horizontal' | 'vertical'
+  holdTerminalFits?: boolean
   onResizeStart: () => void
   onResizeEnd?: () => void
   onRatioChange: (ratio: number) => void
@@ -51,6 +54,11 @@ export function ResizeHandle({
       onResizeStart()
       setDragging(true)
       handle.setPointerCapture(event.pointerId)
+      // Retained terminals are siblings of the group tree and follow its body anchors.
+      const fitRoot = holdTerminalFits
+        ? handle.closest<HTMLElement>('[data-workspace-surface-id]')
+        : null
+      const releaseFitHold = fitRoot ? holdPaneFits(fitRoot) : undefined
       // Why: measure outside pointermove so pane writes never force a readback.
       let rect = container.getBoundingClientRect()
       const resizeObserver = new ResizeObserver(() => {
@@ -84,6 +92,7 @@ export function ResizeHandle({
         if (draggedRatio !== null) {
           onRatioChange(draggedRatio)
         }
+        releaseFitHold?.()
         if (updateDragging) {
           setDragging(false)
         }
@@ -127,7 +136,7 @@ export function ResizeHandle({
       handle.addEventListener('lostpointercapture', onLostPointerCapture)
       activeResizeCleanupRef.current = cleanup
     },
-    [isHorizontal, onRatioChange, onResizeStart, onResizeEnd]
+    [holdTerminalFits, isHorizontal, onRatioChange, onResizeStart, onResizeEnd]
   )
 
   return (
@@ -239,6 +248,7 @@ function SplitNode({
       </div>
       <ResizeHandle
         direction={node.direction}
+        holdTerminalFits
         onResizeStart={() => recordFeatureInteraction('terminal-panes')}
         onRatioChange={(nextRatio) =>
           ORCA_LAYOUT_OWNER_IS_MAIN

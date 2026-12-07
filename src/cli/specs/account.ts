@@ -21,8 +21,8 @@ export const ACCOUNT_COMMAND_SPECS: CommandSpec[] = [
   {
     path: ['account', 'list'],
     summary: 'List managed agent accounts on this Orca host',
-    usage: 'orca account list [--agent claude|codex] [--json]',
-    allowedFlags: [...LOCAL_COMMAND_FLAGS, 'agent'],
+    usage: 'orca account list [--agent claude|codex] [--quiet] [--json]',
+    allowedFlags: [...LOCAL_COMMAND_FLAGS, 'agent', 'quiet'],
     notes: [
       "Lists the accounts on this machine with the ids `orca account select` and `orca account rm` accept. `system` is the provider's own sign-in outside Orca.",
       '`--environment` / `--pairing-code` are rejected rather than ignored; run it on the host whose accounts you want to see.'

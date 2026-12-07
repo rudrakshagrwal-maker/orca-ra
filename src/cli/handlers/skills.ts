@@ -5,7 +5,7 @@ import { SKILL_GUIDE_GET_HANDLER } from './skill-guide-get'
 import { createSkillMutationHandler } from './bundled-skill-install-command'
 
 export const SKILL_HANDLERS: Record<string, CommandHandler> = {
-  'skills list': async ({ json }) => {
+  'skills list': async ({ flags, json }) => {
     // Canonical sorting keeps output stable across generated-registry changes.
     const topics = (await loadCanonicalGuides()).map((guide) => ({
       name: guide.name,
@@ -14,7 +14,11 @@ export const SKILL_HANDLERS: Record<string, CommandHandler> = {
     writeStdoutLine(
       json
         ? JSON.stringify({ topics }, null, 2)
-        : topics.map((topic) => `${topic.name}: ${topic.description}`).join('\n')
+        : topics
+            .map((topic) =>
+              flags.has('quiet') ? topic.name : `${topic.name}: ${topic.description}`
+            )
+            .join('\n')
     )
   },
   ...SKILL_GUIDE_GET_HANDLER,

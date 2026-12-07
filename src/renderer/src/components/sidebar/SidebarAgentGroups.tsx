@@ -1,10 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { ChevronDown, Globe, Laptop, Plus } from 'lucide-react'
-import { toast } from 'sonner'
 import { useAppStore } from '@/store'
 import { useNowSnapshot } from '@/hooks/use-now'
-import { activateAndRevealWorkspaceWithOutcome } from '@/lib/workspace/activation/worktree-activation'
-import { openNewTerminalTabInWorkspace } from '@/store/terminals/terminal-active-workspace-creation'
 import {
   groupSidebarRows,
   sidebarActivityStatus,
@@ -138,17 +135,8 @@ export function SidebarAgentGroups({
     return groups
   }
   const unlisted = matches.filter((row) => !row.hostId || !listedHosts.has(row.hostId))
-  function newTab(target: string, hostId: SidebarRow['hostId']): void {
-    const outcome = activateAndRevealWorkspaceWithOutcome(target, {
-      navigationIntent: 'user-open',
-      providesInitialSurface: true,
-      executionHostId: hostId ?? undefined
-    })
-    if ('opened' in outcome) {
-      void openNewTerminalTabInWorkspace(useAppStore.getState, target).catch((error: unknown) =>
-        toast.error(error instanceof Error ? error.message : 'Could not open a terminal')
-      )
-    }
+  function openAgentBar(workspaceId: string): void {
+    window.dispatchEvent(new CustomEvent('ra:open-new-agent', { detail: { workspaceId } }))
   }
   const companiesForMachine = (rows: SidebarRow[], hostId: string) =>
     [...catalogFor(rows, hostId)].flatMap(([id, { label, items, target }]) => {
@@ -167,6 +155,14 @@ export function SidebarAgentGroups({
                   type="button"
                   className="ra-company-label"
                   data-ra-project-id={id}
+                  title="Right-click for project settings (rename, remove)"
+                  onContextMenu={(event) => {
+                    // RA 7 Dec: right-click a project for its settings, where Remove project lives.
+                    event.preventDefault()
+                    const store = useAppStore.getState()
+                    store.openSettingsTarget({ pane: 'repo', repoId: id, hostId: hostId as never })
+                    store.openSettingsPage()
+                  }}
                   aria-expanded={workspaceRows.length ? open : undefined}
                   onClick={
                     search
@@ -174,7 +170,7 @@ export function SidebarAgentGroups({
                       : workspaceRows.length
                         ? () => toggleCollapsed(key)
                         : workspaceId
-                          ? () => newTab(workspaceId, null)
+                          ? () => openAgentBar(workspaceId)
                           : undefined
                   }
                 >
@@ -185,9 +181,9 @@ export function SidebarAgentGroups({
                   <button
                     type="button"
                     className="ra-heading-action"
-                    title={`New tab in ${sessionName}`}
-                    aria-label={`New tab in ${sessionName}`}
-                    onClick={() => newTab(workspaceId, workspaceRows[0]?.ownerHostId ?? null)}
+                    title={`New agent in ${sessionName}`}
+                    aria-label={`New agent in ${sessionName}`}
+                    onClick={() => openAgentBar(workspaceId)}
                   >
                     <Plus size={13} />
                   </button>

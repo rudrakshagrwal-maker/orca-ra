@@ -50,6 +50,9 @@ import type {
 } from '../../../../shared/terminal-tab-command'
 
 export type RuntimeNotifier = {
+  runDesktopCommand?(
+    command: import('../../../../shared/rpc-contract/desktop-command-params').DesktopCommand
+  ): Promise<unknown>
   runTabCommand?(command: DesktopTabCommand): Promise<DesktopTabCommandResult>
   openSettings?(target?: DesktopSettingsTarget): boolean
   toggleLeftSidebar?(): boolean

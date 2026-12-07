@@ -6,7 +6,8 @@ import {
   insertLeafBeside,
   layoutContainsLeafId,
   removeLayoutLeaf,
-  samePanesIgnoringRatios
+  samePanesIgnoringRatios,
+  swapLayoutLeaves
 } from './terminal-pane-tree'
 import {
   applied,
@@ -95,8 +96,15 @@ export function movePane(model: WorkspaceLayoutModel, command: CommandOf<'movePa
   ) {
     return refuse('pane_not_found')
   }
-  const without = removeLayoutLeaf(root, command.leafId)!
-  const moved = insertLeafBeside(without, command.targetLeafId, command.leafId, command.side)
+  const moved =
+    command.side === 'swap'
+      ? swapLayoutLeaves(root!, command.leafId, command.targetLeafId)
+      : insertLeafBeside(
+          removeLayoutLeaf(root, command.leafId)!,
+          command.targetLeafId,
+          command.leafId,
+          command.side
+        )
   return updateTab(model, command.workspace, { ...tab, panes: { ...tab.panes, root: moved } })
 }
 

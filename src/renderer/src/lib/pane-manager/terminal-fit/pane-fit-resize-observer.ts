@@ -2,6 +2,7 @@ import type { ManagedPane, ManagedPaneInternal } from '../pane-manager-types'
 import '../pane-layout/pane-tree-ops'
 import { cancelPendingSafeFitContinuations } from './pane-fit-continuation-registry'
 import { safeFitAndThen } from './pane-fit'
+import { isPaneFitHeld } from './pane-fit-hold'
 
 type ProposedDimensions = {
   cols: number
@@ -91,6 +92,10 @@ export function requestStablePaneFit(pane: StableFitPane, onSettled?: () => void
     stableFitCallbacks.delete(pane)
     return
   }
+  if (isPaneFitHeld(pane.container)) {
+    finishStableFit(pane)
+    return
+  }
   // Coalesce divider fits off pointermove; require a stable grid to avoid Windows sidebar/scrollbar wobble causing Codex SIGWINCH loops.
   let previous = getProposedDimensions(pane)
   let frameCount = 0
@@ -101,6 +106,10 @@ export function requestStablePaneFit(pane: StableFitPane, onSettled?: () => void
         if (!hasVisibleFitGeometry(pane)) {
           setPendingObservedFitRafId(pane, null)
           stableFitCallbacks.delete(pane)
+          return
+        }
+        if (isPaneFitHeld(pane.container)) {
+          finishStableFit(pane)
           return
         }
         const next = getProposedDimensions(pane)

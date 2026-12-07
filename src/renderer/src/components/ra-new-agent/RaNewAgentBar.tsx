@@ -29,9 +29,12 @@ const KEY_CAP = 'ra-launch-key'
 
 export function RaNewAgentBar({
   targetGroupId,
+  initialWorkspaceId,
   onClose
 }: {
   targetGroupId: string | null
+  // RA 7 Dec: a project's + in the sidebar opens the bar on that project.
+  initialWorkspaceId?: string
   onClose: (launched?: boolean) => void
 }): React.JSX.Element {
   const [prompt, setPrompt] = useState('')
@@ -58,6 +61,7 @@ export function RaNewAgentBar({
   )
   const company =
     projects.find((item) => item.id === companyId) ??
+    (initialWorkspaceId ? projects.find((item) => item.owns(initialWorkspaceId)) : undefined) ??
     projects.find((item) => activeId && item.owns(activeId)) ??
     projects[0]
   const registry = new Map(hostOptions.map((host) => [host.id, sidebarMachineName(host)]))

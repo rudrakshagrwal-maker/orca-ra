@@ -1,8 +1,12 @@
-import { Suspense, useState } from 'react'
+import { Suspense, useLayoutEffect, useRef, useState } from 'react'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
+import { SYNC_FIT_PANES_EVENT } from '@/constants/terminal'
+import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion'
 import { useTranslate } from '@/i18n/use-translate'
+import { holdPaneFitsUntilWidthTransitionEnds } from '@/lib/pane-manager/terminal-fit/pane-fit-hold'
 
 import Sidebar from '../components/Sidebar'
+import { trackSidebarLiveWidth } from '../components/sidebar/sidebar-live-width'
 import { RecoverableRenderErrorBoundary } from '../components/error-boundaries/RecoverableRenderErrorBoundary'
 
 import { TerminalWorkbenchContainer } from '../components/TerminalWorkbenchContainer'
@@ -23,10 +27,12 @@ const Terminal = lazy(() => import('../components/Terminal'))
 
 function WorktreeSidebar({
   layout,
-  actionsTarget
+  actionsTarget,
+  tabsAbove
 }: {
   layout: AppChromeLayout
   actionsTarget: HTMLDivElement | null
+  tabsAbove: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   return (
@@ -49,7 +55,7 @@ function WorktreeSidebar({
     >
       <Sidebar
         actionsTarget={actionsTarget}
-        tabsAbove={layout.workspaceTopbar}
+        tabsAbove={tabsAbove}
         gearInToolbar={layout.workspaceTopbar}
       />
     </RecoverableRenderErrorBoundary>
@@ -76,8 +82,47 @@ export function AppWorkspaceShell(props: { layout: AppChromeLayout }): React.JSX
   const { layout } = props
   const [sidebarActionsTarget, setSidebarActionsTarget] = useState<HTMLDivElement | null>(null)
   const [tabCreateTarget, setTabCreateTarget] = useState<HTMLDivElement | null>(null)
+  const [sidebarCollapsing, setSidebarCollapsing] = useState(false)
+  const prefersReducedMotion = usePrefersReducedMotion()
+  const sidebarColumnRef = useRef<HTMLDivElement>(null)
+  const mainPanelRef = useRef<HTMLDivElement>(null)
+  const sidebarTransitionCleanup = useRef<(() => void) | undefined>(undefined)
   const tabsAbove = layout.workspaceTabsLayout === 'above'
+  const sidebarOpen = layout.showSidebar && layout.sidebarOpen && !tabsAbove
+  const previousSidebar = useRef({ column: null as HTMLDivElement | null, open: sidebarOpen })
   const { workspaceTopbar } = layout
+
+  useLayoutEffect(() => trackSidebarLiveWidth(sidebarColumnRef.current), [layout.showSidebar])
+  useLayoutEffect(() => {
+    const column = sidebarColumnRef.current
+    const mainPanel = mainPanelRef.current
+    const previous = previousSidebar.current
+    previousSidebar.current = { column, open: sidebarOpen }
+
+    if (
+      column &&
+      mainPanel &&
+      column === previous.column &&
+      sidebarOpen !== previous.open &&
+      !prefersReducedMotion
+    ) {
+      const release = holdPaneFitsUntilWidthTransitionEnds(column, mainPanel, () => {
+        sidebarTransitionCleanup.current = undefined
+        setSidebarCollapsing(false)
+      })
+      // Acquire the new hold before releasing the old one when the toggle reverses direction.
+      sidebarTransitionCleanup.current?.()
+      sidebarTransitionCleanup.current = release
+      setSidebarCollapsing(!sidebarOpen)
+    } else if (prefersReducedMotion || column !== previous.column) {
+      sidebarTransitionCleanup.current?.()
+      sidebarTransitionCleanup.current = undefined
+      setSidebarCollapsing(false)
+    }
+    window.dispatchEvent(new CustomEvent(SYNC_FIT_PANES_EVENT))
+  }, [layout.showSidebar, layout.workspaceTabsLayout, prefersReducedMotion, sidebarOpen])
+  useLayoutEffect(() => () => sidebarTransitionCleanup.current?.(), [])
+
   const actions = (
     <div className="ra-topbar-actions">
       <div ref={setSidebarActionsTarget} />
@@ -121,12 +166,13 @@ export function AppWorkspaceShell(props: { layout: AppChromeLayout }): React.JSX
           ) : null}
           <div className="workspace-panels flex flex-row flex-1 min-w-0 min-h-0 overflow-hidden">
             {layout.showSidebar ? (
-              layout.leftTitlebarChromeLayout.shouldMount ? (
-                /* Remove the collapsed header from flex layout so panes reclaim the left edge. */
-                <div
-                  className={`workspace-sidebar-column flex min-h-0 flex-col shrink-0${layout.sidebarOpen && !tabsAbove ? '' : ' relative overflow-visible'}`}
-                  data-open={layout.sidebarOpen && !tabsAbove}
-                >
+              <div
+                ref={sidebarColumnRef}
+                className="workspace-sidebar-column relative flex min-h-0 flex-col shrink-0"
+                data-open={sidebarOpen}
+                data-collapsing={sidebarCollapsing || undefined}
+              >
+                {layout.leftTitlebarChromeLayout.shouldMount ? (
                   <div
                     // The floating header covers the center border; restore the seam and size to its own controls.
                     className={`titlebar-left${
@@ -136,29 +182,26 @@ export function AppWorkspaceShell(props: { layout: AppChromeLayout }): React.JSX
                     }`}
                     style={{
                       // Why: custom sidebar appearances are scoped to the sidebar root; mirror those vars onto the header in the same left-column panel.
-                      ...(layout.sidebarOpen && !tabsAbove ? layout.leftSidebarStyle : undefined),
+                      ...(sidebarOpen ? layout.leftSidebarStyle : undefined),
                       // Why: size from the wrapper's live width so the header tracks in-flight drag resizes (persisted to Zustand only on mouseup).
-                      width: layout.sidebarOpen && !tabsAbove ? '100%' : undefined
+                      width: sidebarOpen ? '100%' : undefined
                     }}
                   >
                     {titlebarLeftControls}
                     {layout.workspaceTabsLayout === 'left' && !workspaceTopbar ? actions : null}
                   </div>
-                  {/* Keep a shrinkable flex viewport below the fixed header so the sidebar can scroll. */}
-                  <div className="flex min-h-0 flex-1">
-                    <WorktreeSidebar layout={layout} actionsTarget={sidebarActionsTarget} />
-                  </div>
+                ) : null}
+                <div className="workspace-sidebar-content flex min-h-0 flex-1">
+                  <WorktreeSidebar
+                    layout={layout}
+                    actionsTarget={sidebarActionsTarget}
+                    tabsAbove={workspaceTopbar && !sidebarCollapsing}
+                  />
                 </div>
-              ) : (
-                <div
-                  className="workspace-sidebar-column flex min-h-0 shrink-0"
-                  data-open={layout.sidebarOpen && !tabsAbove}
-                >
-                  <WorktreeSidebar layout={layout} actionsTarget={sidebarActionsTarget} />
-                </div>
-              )
+              </div>
             ) : null}
             <div
+              ref={mainPanelRef}
               className="workspace-main-panel flex flex-col flex-1 min-w-0 min-h-0 overflow-hidden"
               data-workspace-chrome={layout.workspaceChromeActive}
             >

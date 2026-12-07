@@ -10,6 +10,8 @@ import { runWorktreeChangeInvalidators } from '../ipc/worktrees/listing/worktree
 import { requestAgentLaunchTabPublishFromRenderer } from './agent-launch-tab-publish-relay'
 import { requestAgentPaneActivityFromRenderer } from './agent-pane-activity-relay'
 import { requestTerminalTabCommand } from './terminal-tab-command-relay'
+import { requestRendererReply } from './renderer-reply-request'
+import type { DesktopCommandReply } from '../../shared/rpc-contract/desktop-command-params'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { registerRendererDocumentNavigation } from './renderer-document-navigation'
 import { createRuntimeRendererNotificationSender } from './runtime-renderer-notification-sender'
@@ -39,6 +41,19 @@ export function registerRuntimeWindowLifecycle(
   })
   const send = rendererNotifications.send
   runtime.setNotifier({
+    runDesktopCommand: async (payload) => {
+      const reply = await requestRendererReply<DesktopCommandReply>(mainWindow, {
+        requestChannel: 'ui:runCommand',
+        replyChannel: 'ui:runCommandReply',
+        payload,
+        timeoutMs: 10_000,
+        timeoutError: 'The Orca window did not answer the command.'
+      })
+      if ('error' in reply) {
+        throw new Error(reply.error)
+      }
+      return reply.result
+    },
     openSettings: (target) => send('ui:openSettings', target),
     toggleLeftSidebar: () => send('ui:toggleLeftSidebar'),
     setProjectFold: (fold) => send('ui:setProjectFold', fold),

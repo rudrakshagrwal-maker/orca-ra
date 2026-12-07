@@ -29,7 +29,9 @@ async function readPngIcon(filePath: string): Promise<{ dataUrl: string; fileNam
   const bytes = await readFile(filePath)
   if (!bytes.subarray(0, 8).equals(PNG_SIGNATURE)) fail('Project icon must be a PNG file.')
   const dataUrl = buildImageDataUri('image/png', bytes.toString('base64'))
-  return dataUrl ? { dataUrl, fileName: basename(filePath) } : fail('Project icon PNG is too large.')
+  return dataUrl
+    ? { dataUrl, fileName: basename(filePath) }
+    : fail('Project icon PNG is too large.')
 }
 
 const REPO_EMOJI_PATTERN = new RegExp('^(?:\\p{RGI_Emoji}|\\p{Extended_Pictographic})$', 'v')
@@ -51,9 +53,13 @@ function setAppearance(
 }
 
 export const REPO_HANDLERS: Record<string, CommandHandler> = {
-  'repo list': async ({ client, json }) => {
+  'repo list': async ({ client, flags, json }) => {
     const result = await client.call<RuntimeRepoList>('repo.list')
-    printResult(result, json, formatRepoList)
+    printResult(
+      result,
+      json,
+      flags.has('quiet') ? ({ repos }) => repos.map(({ id }) => id).join('\n') : formatRepoList
+    )
   },
   'repo add': async ({ flags, client, cwd, json }) => {
     const repoPath = getRequiredStringFlag(flags, 'path')

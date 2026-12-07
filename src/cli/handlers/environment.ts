@@ -117,7 +117,11 @@ export const ENVIRONMENT_HANDLERS: Record<string, CommandHandler> = {
       ...sshTargets,
       ...environments
     ]
-    printResult(localSuccess({ hosts }), json, formatHostList)
+    printResult(
+      localSuccess({ hosts }),
+      json,
+      flags.has('quiet') ? (value) => value.hosts.map(({ id }) => id).join('\n') : formatHostList
+    )
   },
   'host rm': async ({ client, flags, json }) => {
     rejectLocalPairingStoreRetargeting(
@@ -156,7 +160,13 @@ export const ENVIRONMENT_HANDLERS: Record<string, CommandHandler> = {
       'Run `orca environment list` on that machine to see the servers paired with it.'
     )
     const environments = listEnvironments(getDefaultUserDataPath()).map(redactRuntimeEnvironment)
-    printResult(localSuccess({ environments }), json, formatEnvironmentList)
+    printResult(
+      localSuccess({ environments }),
+      json,
+      flags.has('quiet')
+        ? (value) => value.environments.map(({ id }) => id).join('\n')
+        : formatEnvironmentList
+    )
   },
   'environment show': async ({ flags, json }) => {
     const selector = getRequiredStringFlag(flags, 'environment')

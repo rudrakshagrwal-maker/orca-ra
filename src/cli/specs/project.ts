@@ -5,15 +5,15 @@ export const PROJECT_COMMAND_SPECS: CommandSpec[] = [
   {
     path: ['project', 'list'],
     summary: 'List durable projects known to Orca',
-    usage: 'orca project list [--json]',
-    allowedFlags: [...GLOBAL_FLAGS],
+    usage: 'orca project list [--quiet] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'quiet'],
     examples: ['orca project list', 'orca project list --json']
   },
   {
     path: ['project', 'setups'],
     summary: 'List project host setups',
-    usage: 'orca project setups [--project <id>] [--host <host>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'project', 'host'],
+    usage: 'orca project setups [--project <id>] [--host <host>] [--quiet] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'project', 'host', 'quiet'],
     notes: [
       'A setup means a project is available on a host at a concrete filesystem path.',
       '--host runtime:<environment-id> runs the command on that paired Orca server instead of filtering this runtime; unknown environment ids are rejected rather than answered with an empty list.',

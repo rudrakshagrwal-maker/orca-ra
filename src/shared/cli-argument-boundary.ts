@@ -9,6 +9,7 @@ export const CLI_BOOLEAN_FLAGS = new Set([
   'allow-public',
   'annotate',
   'attachments',
+  'cached',
   'check',
   'children',
   'comments',
@@ -41,6 +42,7 @@ export const CLI_BOOLEAN_FLAGS = new Set([
   'json',
   'latest-json',
   'layout', // RA: terminal list text details are explicit.
+  'list',
   'local',
   'messages',
   'me',
@@ -51,6 +53,8 @@ export const CLI_BOOLEAN_FLAGS = new Set([
   'parent-current',
   'provision',
   'preview', // RA: terminal output tails are opt-in for text lists.
+  'projects',
+  'quiet',
   'ready',
   'recipe-json',
   'refuse-public',

@@ -1,6 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { SYNC_FIT_PANES_EVENT } from '@/constants/terminal'
 import { resolveLeftSidebarStyleVariables } from '@/app-shell/appearance/left-sidebar-appearance'
 import { resolveLeftTitlebarChromeLayout } from '@/app-shell/chrome/titlebar-left-chrome'
 import { selectWorktreeCreationSurfaceShown } from '@/lib/workspace/creation/worktree-creation-surface'
@@ -78,11 +77,6 @@ export function useAppChromeLayout() {
     creationLayoutActive,
     sidebarOpen: sidebarOpen && !tabsAbove
   })
-
-  // Fit terminals before paint in the width-change frame to avoid transient wrong sizes.
-  useLayoutEffect(() => {
-    window.dispatchEvent(new CustomEvent(SYNC_FIT_PANES_EVENT))
-  }, [sidebarOpen, workspaceTabsLayout])
 
   const titlebarLeftControlsRef = useRef<HTMLDivElement | null>(null)
   const [collapsedSidebarHeaderWidth, setCollapsedSidebarHeaderWidth] = useState(0)

@@ -10,6 +10,7 @@ import {
 } from '../selectors'
 import {
   TERMINAL_TAB_COMMANDS,
+  acceptsUnifiedTab,
   usesTabCommandWorkspace,
   type TerminalTabAction
 } from '../specs/terminal-tab-commands'
@@ -29,18 +30,32 @@ export const TERMINAL_TAB_HANDLERS = Object.fromEntries(
         throw new RuntimeClientError('invalid_argument', '--index is required')
       }
       const color = action === 'set-tab-color' ? getRequiredStringFlag(flags, 'color') : undefined
+      const groupId = action === 'move-tab' ? getRequiredStringFlag(flags, 'group') : undefined
+      const tabId =
+        acceptsUnifiedTab(action) && flags.has('tab-id')
+          ? getRequiredStringFlag(flags, 'tab-id')
+          : undefined
+      if (tabId && (flags.has('terminal') || !flags.has('worktree'))) {
+        throw new RuntimeClientError(
+          'invalid_argument',
+          'Use --tab-id with --worktree in place of --terminal.'
+        )
+      }
       const target = usesTabCommandWorkspace(action)
         ? {
             worktree: flags.has('worktree')
               ? await getRequiredWorktreeSelector(flags, 'worktree', cwd, client)
               : await getBrowserWorktreeSelector(flags, cwd, client, 'workspace')
           }
-        : { terminal: await getTerminalHandle(flags, cwd, client, { requireUnambiguous: true }) }
+        : tabId
+          ? { tabId, worktree: await getRequiredWorktreeSelector(flags, 'worktree', cwd, client) }
+          : { terminal: await getTerminalHandle(flags, cwd, client, { requireUnambiguous: true }) }
       const result = await client.call<DesktopTabCommandResult>('terminal.tabCommand', {
         action,
         ...target,
         ...(index !== undefined ? { index } : {}),
-        ...(color !== undefined ? { color: color === 'none' ? null : color } : {})
+        ...(color !== undefined ? { color: color === 'none' ? null : color } : {}),
+        ...(groupId !== undefined ? { groupId } : {})
       })
       printResult(result, json, (value) =>
         value.requestedCloseTabIds

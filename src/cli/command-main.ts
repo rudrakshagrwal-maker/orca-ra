@@ -61,10 +61,26 @@ export async function main(
     printHelp(COMMAND_SPECS, [], true)
     return
   }
-  const parsed = normalizeCommandPositionals(
-    COMMAND_SPECS,
-    parseArgs(argv, COMMAND_PATHS, COMMAND_SPECS)
-  )
+  const raw = parseArgs(argv, COMMAND_PATHS, COMMAND_SPECS)
+  // Legacy explicit browser options still select the accessibility snapshot.
+  if (
+    raw.commandPath.length === 1 &&
+    raw.commandPath[0] === 'snapshot' &&
+    [
+      'interactive',
+      'compact',
+      'depth',
+      'selector',
+      'urls',
+      'delta',
+      'full',
+      'worktree',
+      'page'
+    ].some((key) => raw.flags.has(key))
+  ) {
+    raw.commandPath = ['browser', 'snapshot']
+  }
+  const parsed = normalizeCommandPositionals(COMMAND_SPECS, raw)
   const helpPath = resolveHelpPath(parsed)
   if (helpPath !== null) {
     printHelp(COMMAND_SPECS, helpPath)

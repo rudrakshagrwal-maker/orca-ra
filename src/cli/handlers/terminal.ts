@@ -53,6 +53,7 @@ import { revealPairedTerminalOnLocalDesktop } from '../paired-terminal-desktop-r
 import { terminalCloseHandler } from './terminal-close'
 import { terminalSendHandler } from './terminal-send'
 import { TERMINAL_TAB_HANDLERS } from './terminal-tab-commands'
+import { waitForTerminalMatch } from './agent-inspection'
 
 // Long terminal waits must outlive the ordinary transport timeout.
 const DEFAULT_TERMINAL_WAIT_RPC_TIMEOUT_MS = 5 * 60 * 1000
@@ -97,10 +98,12 @@ export const TERMINAL_HANDLERS: Record<string, CommandHandler> = {
     // RA: selector annotations are machine metadata and need no store imports for text output.
     if (json) await annotateOmittedHostScope(result.result)
     printResult(result, json, (value) =>
-      formatTerminalList(value, {
-        layout: flags.has('layout'),
-        preview: flags.has('preview')
-      })
+      flags.has('quiet')
+        ? value.terminals.map(({ handle }) => handle).join('\n')
+        : formatTerminalList(value, {
+            layout: flags.has('layout'),
+            preview: flags.has('preview')
+          })
     )
   },
   'terminal show': async ({ flags, client, cwd, json }) => {
@@ -142,7 +145,9 @@ export const TERMINAL_HANDLERS: Record<string, CommandHandler> = {
     printResult(result, json, formatTerminalRead)
   },
   'terminal send': terminalSendHandler,
-  'terminal wait': async ({ flags, client, cwd, json }) => {
+  'terminal wait': async (context) => {
+    const { flags, client, cwd, json } = context
+    if (flags.has('match')) return waitForTerminalMatch(context)
     const timeoutMs = getOptionalPositiveIntegerFlag(flags, 'timeout-ms')
     const result = await client.call<{ wait: RuntimeTerminalWait }>(
       'terminal.wait',

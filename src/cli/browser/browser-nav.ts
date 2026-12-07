@@ -23,7 +23,7 @@ import { getBrowserCommandTarget } from './browser-command-target'
 import { browserWaitRequestTimeoutMs } from '../../shared/browser-wait-timeout'
 
 export const BROWSER_NAV_HANDLERS: Record<string, CommandHandler> = {
-  snapshot: async ({ flags, client, cwd, json }) => {
+  'browser snapshot': async ({ flags, client, cwd, json }) => {
     const options: BrowserSnapshotOptions = {
       interactive: flags.has('interactive') || undefined,
       compact: flags.has('compact') || undefined,

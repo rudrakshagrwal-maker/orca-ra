@@ -70,19 +70,17 @@ export function formatGroupHelp(specs: CommandSpec[], groupPath: string[]): stri
   const prefix = group ? `orca ${group}` : 'orca'
   const lines = [prefix, '', `Usage: ${prefix} <command> [options]`, '', 'Commands:']
   for (const spec of specs) {
-    if (
-      spec.hidden === true ||
-      spec.path.length <= groupPath.length ||
-      !matches(spec.path.slice(0, groupPath.length), groupPath)
-    ) {
-      continue
+    if (spec.hidden === true) continue
+    for (const path of [spec.path, ...(groupPath.length ? (spec.aliases ?? []) : [])]) {
+      if (path.length <= groupPath.length || !matches(path.slice(0, groupPath.length), groupPath))
+        continue
+      lines.push(
+        `  ${path
+          .slice(groupPath.length)
+          .join(' ')
+          .padEnd(group ? 18 : 30)} ${spec.summary}`
+      )
     }
-    lines.push(
-      `  ${spec.path
-        .slice(groupPath.length)
-        .join(' ')
-        .padEnd(group ? 18 : 30)} ${spec.summary}`
-    )
   }
   lines.push('', `Run \`${prefix} <command> --help\` for command-specific usage.`)
   return lines.join('\n')

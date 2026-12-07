@@ -36,6 +36,11 @@ import {
 import type { RpcCallerIdentity } from '../../rpc-caller-identity'
 import type { GlobalSettings } from '../../../../../shared/global-settings-types'
 import { DesktopAction } from '../../../../../shared/rpc-contract/desktop-action-params'
+import {
+  DesktopCommand,
+  DesktopNotification
+} from '../../../../../shared/rpc-contract/desktop-command-params'
+import { getRuntimeDesktopSurface } from '../../../construction/runtime-desktop-surface'
 import { getRepoExecutionHostId } from '../../../../../shared/execution-host'
 import { folderIdOfSelector, folderWorkspaceKey } from '../../../../../shared/workspace-scope'
 import {
@@ -61,6 +66,27 @@ function uiForCaller(
 }
 
 export const CLIENT_UI_METHODS = [
+  defineMethod({
+    name: 'ui.runCommand',
+    permission: 'desktop-control',
+    params: DesktopCommand,
+    handler: (params, { runtime, caller }) => {
+      requireLocalCli(caller)
+      return runtime.runDesktopCommand(params)
+    }
+  }),
+  defineMethod({
+    name: 'ui.notify',
+    permission: 'desktop-control',
+    params: DesktopNotification,
+    handler: (params, { caller }) => {
+      requireLocalCli(caller)
+      if (!getRuntimeDesktopSurface().showNotification(params)) {
+        throw new Error('Desktop notifications are unavailable on this Orca host.')
+      }
+      return { delivered: true }
+    }
+  }),
   defineMethod({
     name: 'ui.getJiraQuickFilters',
     permission: 'workspace',

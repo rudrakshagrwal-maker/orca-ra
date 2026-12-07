@@ -1,8 +1,32 @@
-.workspace-sidebar-column[data-open='true']:has(.ra-sidebar) {
+.workspace-sidebar-column {
+  --sidebar-toggle-easing: cubic-bezier(0.2, 0, 0, 1);
+  width: 0;
+  transition: width 200ms var(--sidebar-toggle-easing);
+}
+
+.workspace-sidebar-column[data-open='true'] {
+  width: var(--workspace-sidebar-live-width, 280px);
+}
+
+.workspace-sidebar-column:has(.ra-sidebar[data-resizing]) {
+  transition: none;
+}
+
+.workspace-sidebar-column[data-open]:has(.ra-sidebar) {
   border: 0;
   border-radius: 0;
   background: var(--workbench);
   margin-right: 0;
+  overflow: visible;
+}
+
+.workspace-sidebar-content {
+  min-width: 0;
+  overflow: clip;
+}
+
+.workspace-sidebar-column[data-collapsing] > .titlebar-left-floating + .workspace-sidebar-content {
+  margin-top: 36px;
 }
 
 .workspace-sidebar-column[data-open='true']:has(.ra-sidebar) > .titlebar-left {
@@ -19,11 +43,11 @@
 
 .ra-sidebar {
   --ra-sidebar-text-size: 13px;
-  width: 0;
+  width: 100%;
   background: var(--worktree-sidebar, var(--ra-window));
   color: var(--worktree-sidebar-foreground);
   font: var(--ra-sidebar-text-size)/1.35 var(--font-sans);
-  transition: width 160ms ease-out;
+  transition: opacity 120ms var(--sidebar-toggle-easing);
 }
 
 .ra-sidebar[data-text-size='14'] {
@@ -34,12 +58,13 @@
   --ra-sidebar-text-size: 15px;
 }
 
-.ra-sidebar[data-open='true'] {
-  width: var(--workspace-sidebar-live-width, 280px);
+.workspace-sidebar-column[data-open='false'] .ra-sidebar {
+  opacity: 0;
 }
 
-.ra-sidebar[data-resizing] {
-  transition: none;
+.workspace-sidebar-column[data-open='false']:not([data-collapsing])
+  .ra-sidebar:not(:has([data-ra-activity-view])) {
+  visibility: hidden;
 }
 
 .ra-sidebar button:focus-visible,
@@ -201,10 +226,11 @@
 }
 
 .ra-company-label {
-  min-height: 22px;
+  /* RA 7 Dec: project names a little bigger and easier to click. */
+  min-height: 28px;
   padding: 0 8px;
   color: var(--ra-meta);
-  font-size: calc(var(--ra-sidebar-text-size, 13px) - 2px);
+  font-size: var(--ra-sidebar-text-size, 13px);
   text-transform: lowercase;
 }
 
@@ -614,6 +640,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .workspace-sidebar-column,
   .ra-sidebar {
     transition: none;
   }
@@ -621,4 +648,10 @@
   .ra-state-glyph > svg {
     animation: none !important;
   }
+}
+
+/* RA 7 Dec: the Settings nav reuses the row pill; give the icon room inside it. */
+.ra-agent-row.ra-settings-nav-row {
+  min-height: 32px;
+  padding: 0 12px;
 }

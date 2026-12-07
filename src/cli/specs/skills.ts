@@ -5,8 +5,8 @@ export const SKILL_COMMAND_SPECS: CommandSpec[] = [
   {
     path: ['skills', 'list'],
     summary: 'List version-matched skill guides bundled with this Orca CLI',
-    usage: 'orca skills list [--json]',
-    allowedFlags: [...GLOBAL_FLAGS],
+    usage: 'orca skills list [--quiet] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'quiet'],
     notes: [
       'Reads bundled guide metadata locally without contacting the Orca runtime.',
       'With --json, prints a topics array of canonical names and one-line descriptions.',

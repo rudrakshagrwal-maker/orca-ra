@@ -82,6 +82,7 @@ export type RuntimeTerminalVisualPaneNode =
   | {
       type: 'pane-split'
       direction: Extract<TerminalPaneLayoutNode, { type: 'split' }>['direction']
+      ratio?: number
       first: RuntimeTerminalVisualPaneNode
       second: RuntimeTerminalVisualPaneNode
     }
@@ -105,6 +106,7 @@ export type RuntimeTerminalVisualLayoutNode =
   | {
       type: 'split'
       direction: Extract<TabGroupLayoutNode, { type: 'split' }>['direction']
+      ratio?: number
       first: RuntimeTerminalVisualLayoutNode
       second: RuntimeTerminalVisualLayoutNode
     }

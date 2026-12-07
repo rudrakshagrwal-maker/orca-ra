@@ -15,16 +15,18 @@ export const BROWSER_EXTENSION_HANDLERS: Record<string, CommandHandler> = {
       profileId !== undefined ? { profileId } : {}
     )
     printResult(result, json, ({ active, extensions }) =>
-      !active
-        ? 'Browser extensions are turned off in Settings › Browser › Extensions.'
-        : extensions.length === 0
-          ? 'No browser extensions installed.'
-          : extensions
-              .map(
-                (extension) =>
-                  `${extension.id}\t${extension.name}\t${extension.version}\t${extension.enabled ? 'enabled' : 'disabled'}\t${extension.source}\t${extension.path}`
-              )
-              .join('\n')
+      flags.has('quiet')
+        ? extensions.map(({ id }) => id).join('\n')
+        : !active
+          ? 'Browser extensions are turned off in Settings › Browser › Extensions.'
+          : extensions.length === 0
+            ? 'No browser extensions installed.'
+            : extensions
+                .map(
+                  (extension) =>
+                    `${extension.id}\t${extension.name}\t${extension.version}\t${extension.enabled ? 'enabled' : 'disabled'}\t${extension.source}\t${extension.path}`
+                )
+                .join('\n')
     )
   },
   'extension reload': async ({ flags, client, cwd, json }) => {

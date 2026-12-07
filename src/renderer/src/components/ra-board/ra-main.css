@@ -137,11 +137,12 @@
 }
 
 .workspace-shell[data-workspace-topbar] .workspace-sidebar-column {
-  width: 0;
   z-index: 24;
 }
 
-.workspace-shell[data-workspace-topbar] .ra-sidebar {
+.workspace-shell[data-workspace-topbar]
+  .workspace-sidebar-column[data-open='false']:not([data-collapsing])
+  .ra-sidebar:has([data-ra-activity-view]) {
   position: fixed;
   inset: 42px 6px auto auto;
   width: min(300px, calc(100vw - 12px));
@@ -150,10 +151,7 @@
   border: 1px solid var(--ra-pane-edge);
   border-radius: var(--radius-lg);
   background: var(--popover);
-}
-
-.workspace-shell[data-workspace-topbar] .ra-sidebar:not(:has([data-ra-activity-view])) {
-  display: none;
+  opacity: 1;
 }
 
 .ra-tab-leading-space {

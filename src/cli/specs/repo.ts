@@ -5,8 +5,8 @@ export const REPO_COMMAND_SPECS: CommandSpec[] = [
   {
     path: ['repo', 'list'],
     summary: 'List repos registered in Orca',
-    usage: 'orca repo list [--json]',
-    allowedFlags: [...GLOBAL_FLAGS]
+    usage: 'orca repo list [--quiet] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'quiet']
   },
   {
     path: ['repo', 'add'],

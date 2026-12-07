@@ -6,7 +6,7 @@ export const ORCA_BROWSER_CLI_COMMAND_KEYS = {
   'browser-extension': ['extension list', 'extension reload'],
   'browser-identity': ['browser identity get', 'browser identity set'],
   'browser-nav': [
-    'snapshot',
+    'browser snapshot',
     'screenshot',
     'goto',
     'back',

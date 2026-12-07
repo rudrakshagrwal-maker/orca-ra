@@ -45,6 +45,7 @@ export const BROWSER_CAPTURE_HANDLERS: Record<string, CommandHandler> = {
       target
     )
     printResult(result, json, (v) => {
+      if (flags.has('quiet')) return v.requests.map(({ id }) => id).join('\n')
       if (v.requests.length === 0) {
         return 'No paused requests'
       }

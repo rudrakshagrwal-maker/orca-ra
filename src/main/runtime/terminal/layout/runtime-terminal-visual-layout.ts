@@ -197,7 +197,13 @@ function buildPane(
   const first = buildPane(node.first, tabId, activeLeafId, summariesByLeafKey)
   const second = buildPane(node.second, tabId, activeLeafId, summariesByLeafKey)
   if (first && second) {
-    return { type: 'pane-split', direction: node.direction, first, second }
+    return {
+      type: 'pane-split',
+      direction: node.direction,
+      first,
+      second,
+      ...(node.ratio !== undefined ? { ratio: node.ratio } : {})
+    }
   }
   return first ?? second
 }
@@ -215,7 +221,13 @@ function buildGroupLayout(
   const first = buildGroupLayout(node.first, groupsById)
   const second = buildGroupLayout(node.second, groupsById)
   if (first && second) {
-    return { type: 'split', direction: node.direction, first, second }
+    return {
+      type: 'split',
+      direction: node.direction,
+      first,
+      second,
+      ...(node.ratio !== undefined ? { ratio: node.ratio } : {})
+    }
   }
   return first ?? second
 }

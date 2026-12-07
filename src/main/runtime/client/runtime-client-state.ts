@@ -15,11 +15,14 @@ import {
 } from '../../../shared/execution-host'
 import type { IPtyProvider } from '../../providers/pty-provider-contract'
 import { killAllProcessesForWorktree } from '../workspaces/removal/worktree-teardown'
-import type { StatsSummary } from '../../../shared/process-stats-types';
+import type { StatsSummary } from '../../../shared/process-stats-types'
 
 import type { PersistedUIState } from '../../../shared/persisted-ui-state-types'
 import type { GlobalSettings } from '../../../shared/global-settings-types'
-import type { DesktopSettingsTarget, ProjectFold } from '../../../shared/rpc-contract/desktop-action-params'
+import type {
+  DesktopSettingsTarget,
+  ProjectFold
+} from '../../../shared/rpc-contract/desktop-action-params'
 import { isDeepStrictEqual } from 'node:util'
 import type {
   AgentListPublication,
@@ -176,8 +179,6 @@ export abstract class OrcaRuntimeWithPtyForegroundProcessReads extends OrcaRunti
     return this.stats?.getSummary() ?? null
   }
 
-  
-
   getUIState(): PersistedUIState {
     if (!this.store?.getUI) {
       throw new Error('runtime_unavailable')
@@ -246,6 +247,16 @@ export abstract class OrcaRuntimeWithPtyForegroundProcessReads extends OrcaRunti
 
   openDesktopSettings(target?: DesktopSettingsTarget): boolean {
     return this.notifier?.openSettings?.(target) ?? false
+  }
+
+  async runDesktopCommand(
+    command: import('../../../shared/rpc-contract/desktop-command-params').DesktopCommand
+  ): Promise<unknown> {
+    const run = this.notifier?.runDesktopCommand
+    if (!run) {
+      throw new Error('This command requires a running Orca window.')
+    }
+    return run(command)
   }
 
   toggleDesktopSidebar(): boolean {

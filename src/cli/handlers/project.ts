@@ -105,9 +105,15 @@ async function getOptionalSetupHostId(
 }
 
 export const PROJECT_HANDLERS: Record<string, CommandHandler> = {
-  'project list': async ({ client, json }) => {
+  'project list': async ({ client, flags, json }) => {
     const result = await client.call<{ projects: Project[] }>('project.list')
-    printResult(result, json, formatProjectList)
+    printResult(
+      result,
+      json,
+      flags.has('quiet')
+        ? ({ projects }) => projects.map(({ id }) => id).join('\n')
+        : formatProjectList
+    )
   },
   'project setups': async ({ flags, client, json }) => {
     const projectFilter = getOptionalStringFlag(flags, 'project')
@@ -123,7 +129,13 @@ export const PROJECT_HANDLERS: Record<string, CommandHandler> = {
     const setups = projectSetups.filter(
       (setup) => hostFilter === undefined || hostFilterMatchesHostId(hostFilter, setup.hostId)
     )
-    printResult({ ...result, result: { setups } }, json, formatProjectHostSetupList)
+    printResult(
+      { ...result, result: { setups } },
+      json,
+      flags.has('quiet')
+        ? (value) => value.setups.map(({ id }) => id).join('\n')
+        : formatProjectHostSetupList
+    )
   },
   'project setup-existing-folder': async ({ flags, client, cwd, json }) => {
     const rawPath = getRequiredStringFlag(flags, 'path')

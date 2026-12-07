@@ -6,11 +6,13 @@ export const AGENT_LAUNCH_COMMAND_SPECS: CommandSpec[] = [
     path: ['agent', 'launch'],
     summary: 'Start Claude or Codex in an existing workspace',
     usage:
-      'orca agent launch --agent <id> [--worktree <selector>] [--prompt <text>] [--model <id>] [--effort <level>] [--surface terminal] [--focus] [--retry-launch <operationId>] [--json]',
+      'orca agent launch --agent <id> [--worktree <selector> | --project <name-or-id> [--host <host>]] [--prompt <text>] [--model <id>] [--effort <level>] [--surface terminal] [--focus] [--retry-launch <operationId>] [--json]',
     allowedFlags: [
       ...GLOBAL_FLAGS,
       'agent',
       'worktree',
+      'project',
+      'host',
       'prompt',
       'model',
       'effort',

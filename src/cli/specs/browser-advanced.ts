@@ -6,8 +6,8 @@ export const BROWSER_ADVANCED_COMMAND_SPECS: CommandSpec[] = withBrowserPageTarg
   {
     path: ['extension', 'list'],
     summary: 'List installed browser extensions and their enabled state',
-    usage: 'orca extension list [--profile <id>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'profile'],
+    usage: 'orca extension list [--profile <id>] [--quiet] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'profile', 'quiet'],
     notes: ['Desktop only. Defaults to the default browser profile on this Orca host.']
   },
   {
@@ -83,8 +83,8 @@ export const BROWSER_ADVANCED_COMMAND_SPECS: CommandSpec[] = withBrowserPageTarg
   {
     path: ['intercept', 'list'],
     summary: 'List paused (intercepted) requests',
-    usage: 'orca intercept list [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'worktree']
+    usage: 'orca intercept list [--worktree <selector>] [--quiet] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'worktree', 'quiet']
   },
   {
     path: ['capture', 'start'],

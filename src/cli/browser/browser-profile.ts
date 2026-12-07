@@ -29,9 +29,15 @@ function parseScopeFlag(flags: Map<string, string | boolean>): 'isolated' | 'imp
 }
 
 export const BROWSER_PROFILE_HANDLERS: Record<string, CommandHandler> = {
-  'tab profile list': async ({ client, json }) => {
+  'tab profile list': async ({ client, flags, json }) => {
     const result = await client.call<BrowserProfileListResult>('browser.profileList')
-    printResult(result, json, formatBrowserProfileList)
+    printResult(
+      result,
+      json,
+      flags.has('quiet')
+        ? ({ profiles }) => profiles.map(({ id }) => id).join('\n')
+        : formatBrowserProfileList
+    )
   },
   'tab profile create': async ({ flags, client, json }) => {
     const label = getRequiredStringFlag(flags, 'label')

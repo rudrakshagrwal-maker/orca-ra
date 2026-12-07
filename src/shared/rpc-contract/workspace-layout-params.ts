@@ -56,7 +56,7 @@ const MovePaneCommand = z.object({
   type: z.literal('movePane'),
   ...OnPane,
   targetLeafId: z.string().min(1),
-  side: z.enum(['left', 'right', 'top', 'bottom'])
+  side: z.enum(['left', 'right', 'top', 'bottom', 'swap'])
 })
 
 /** The pane a tab's chat view shows; null clears it. */

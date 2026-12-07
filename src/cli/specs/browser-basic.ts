@@ -24,10 +24,10 @@ export const BROWSER_BASIC_COMMAND_SPECS: CommandSpec[] = withBrowserPageTarget(
     allowedFlags: [...GLOBAL_FLAGS, 'url', 'worktree']
   },
   {
-    path: ['snapshot'],
+    path: ['browser', 'snapshot'],
     summary: 'Capture an accessibility snapshot of the active browser tab',
     usage:
-      'orca snapshot [--interactive] [--compact] [--depth <n>] [--selector <css>] [--urls] [--delta | --full] [--worktree <selector>] [--json]',
+      'orca browser snapshot [--interactive] [--compact] [--depth <n>] [--selector <css>] [--urls] [--delta | --full] [--worktree <selector>] [--json]',
     allowedFlags: [
       ...GLOBAL_FLAGS,
       'interactive',
@@ -41,6 +41,7 @@ export const BROWSER_BASIC_COMMAND_SPECS: CommandSpec[] = withBrowserPageTarget(
     ],
     notes: [
       'Without flags the snapshot is the whole accessibility tree, including page text.',
+      'The bare orca snapshot command returns the Orca workspace inventory.',
       'Each page keeps one --delta baseline: a navigation, a large change or different flags return the whole tree again and replace it.'
     ]
   },
@@ -197,8 +198,8 @@ export const BROWSER_BASIC_COMMAND_SPECS: CommandSpec[] = withBrowserPageTarget(
   {
     path: ['tab', 'list'],
     summary: 'List open browser tabs',
-    usage: 'orca tab list [--worktree <selector|all>] [--show-profile] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'worktree', 'show-profile']
+    usage: 'orca tab list [--worktree <selector|all>] [--show-profile] [--quiet] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'worktree', 'show-profile', 'quiet']
   },
   {
     path: ['tab', 'show'],
@@ -234,8 +235,8 @@ export const BROWSER_BASIC_COMMAND_SPECS: CommandSpec[] = withBrowserPageTarget(
   {
     path: ['tab', 'profile', 'list'],
     summary: 'List browser session profiles available to browser tabs',
-    usage: 'orca tab profile list [--json]',
-    allowedFlags: [...GLOBAL_FLAGS]
+    usage: 'orca tab profile list [--quiet] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'quiet']
   },
   {
     path: ['tab', 'profile', 'create'],

@@ -1,6 +1,7 @@
 import { recordRendererCrashBreadcrumb } from '@/diagnostics/crash-reporting/crash-breadcrumb-recorder'
 import { getLivePaneCensus } from '../pane-manager-registry'
 import type { ManagedPane } from '../pane-manager-types'
+import { isPaneFitHeld } from './pane-fit-hold'
 
 const MAX_RETRY_FRAMES = 40
 const LAYOUT_SETTLE_MS = 16
@@ -89,7 +90,9 @@ export function armPaneFitContinuationRetry(
       clearPaneFitContinuationRetry(pane)
       return
     }
-    state.attempts += 1
+    if (!isPaneFitHeld(pane.container)) {
+      state.attempts += 1
+    }
     if (state.attempts >= MAX_RETRY_FRAMES) {
       // Pane IDs restart per manager; include leaf ID and census so coalesced crumbs distinguish one looping pane from many exhausted panes.
       const census = getLivePaneCensus()

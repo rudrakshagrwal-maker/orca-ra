@@ -125,6 +125,7 @@ export const desktopSettingSchemas = {
   openLinksInAppModifierInverts: bool,
   openInApplications: z.array(z.strictObject({ id: text, label: text, command: text })),
   orchestrationWorkerAutoReleaseEnabled: bool,
+  paintedBackground: bool,
   pluginAppThemeDark: z.literal('match-terminal').nullable(),
   pluginAppThemeLight: z.literal('match-terminal').nullable(),
   primarySelectionMiddleClickPaste: bool,
