@@ -1,5 +1,5 @@
 // RA: Remove unused surfaces and their startup dependencies from the lean fork.
-import type { CommandSpec } from '../args'
+import { GLOBAL_FLAGS, type CommandSpec } from '../args'
 import { ACCOUNT_COMMAND_SPECS } from './account'
 import { BROWSER_ADVANCED_COMMAND_SPECS } from './browser-advanced'
 import { BROWSER_BASIC_COMMAND_SPECS } from './browser-basic'
@@ -28,6 +28,13 @@ import { PROFILE_STATE_COMMAND_SPECS } from './profile-state'
 
 export const COMMAND_SPECS: CommandSpec[] = [
   ...CORE_COMMAND_SPECS,
+  {
+    path: ['mcp'],
+    summary: 'Connect an MCP client to Orca agents and tasks',
+    usage: 'orca mcp [--print-config]',
+    allowedFlags: [...GLOBAL_FLAGS, 'print-config'],
+    examples: ['orca mcp --print-config', 'orca mcp --environment <name>']
+  },
   ...DESKTOP_PARITY_COMMAND_SPECS,
   ...CHECKPOINT_COMMAND_SPECS,
 

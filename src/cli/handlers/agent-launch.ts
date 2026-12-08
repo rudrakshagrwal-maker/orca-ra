@@ -19,10 +19,12 @@ export const AGENT_LAUNCH_HANDLERS: Record<string, CommandHandler> = {
       createsWorktree: false
     })
     const project = getPresentStringFlag(flags, 'project')
-    if (project && flags.has('worktree'))
+    if (project && flags.has('worktree')) {
       throw new RuntimeClientError('invalid_argument', 'Choose either --project or --worktree.')
-    if (!project && flags.has('host'))
+    }
+    if (!project && flags.has('host')) {
       throw new RuntimeClientError('invalid_argument', '--host requires --project.')
+    }
     if (client.isRemote && !project && !flags.has('worktree')) {
       throw new RuntimeClientError(
         'invalid_argument',
@@ -36,34 +38,47 @@ export const AGENT_LAUNCH_HANDLERS: Record<string, CommandHandler> = {
       : current
         ? await resolveCurrentWorktreeSelector(cwd, client, { agent: launch.agent })
         : await getRequiredWorktreeSelector(flags, 'worktree', cwd, client)
-    const capabilities = await getAgentLaunchCapabilities(client)
-    if (!capabilities) {
-      if (launch.operationId) {
-        throw new RuntimeClientError(
-          'agent_session_operation_unknown',
-          'This host cannot replay the earlier launch. Return to the original execution host; do not retry without --retry-launch.'
-        )
-      }
-      throw new RuntimeClientError(
-        'incompatible_runtime',
-        'This Orca host cannot start agents from the CLI. Update Orca on the execution host.'
-      )
-    }
-    const result = await callAgentLaunch(
+    const result = await launchAgentInWorkspace(
       client,
       launch,
-      {
-        target: { kind: 'existing', worktree },
-        presentation: flags.get('focus') === true ? 'focused' : 'background'
-      },
-      capabilities,
+      worktree,
+      flags.get('focus') === true ? 'focused' : 'background',
       rawArgs
     )
     printResult(result, json, formatAgentLaunch)
   }
 }
 
-async function resolveLaunchProject(
+export async function launchAgentInWorkspace(
+  client: Parameters<typeof callAgentLaunch>[0],
+  launch: Parameters<typeof callAgentLaunch>[1],
+  worktree: string,
+  presentation: 'focused' | 'background',
+  rawArgs?: readonly string[]
+) {
+  const capabilities = await getAgentLaunchCapabilities(client)
+  if (!capabilities) {
+    if (launch.operationId) {
+      throw new RuntimeClientError(
+        'agent_session_operation_unknown',
+        'This host cannot replay the earlier launch. Return to the original execution host; do not retry without --retry-launch.'
+      )
+    }
+    throw new RuntimeClientError(
+      'incompatible_runtime',
+      'This Orca host cannot start agents from the CLI. Update Orca on the execution host.'
+    )
+  }
+  return callAgentLaunch(
+    client,
+    launch,
+    { target: { kind: 'existing', worktree }, presentation },
+    capabilities,
+    rawArgs
+  )
+}
+
+export async function resolveLaunchProject(
   flags: Map<string, string | boolean>,
   client: Parameters<typeof resolveProjectCreateTarget>[1]
 ): Promise<string> {
@@ -79,10 +94,11 @@ async function resolveLaunchProject(
     mains.find((worktree) => worktree.projectHostSetupId === setup?.setup.id) ??
     mains.find((worktree) => (worktree.hostId ?? 'local') === setup?.repoHostId) ??
     (mains.length === 1 && client.isRemote && !mains[0]?.hostId ? mains[0] : undefined)
-  if (!main)
+  if (!main) {
     throw new RuntimeClientError(
       'invalid_argument',
       'The project has no main workspace on that host. Pass --worktree to choose a workspace directly.'
     )
+  }
   return main.identity ? `identity:${main.identity.key}` : `id:${main.id}`
 }

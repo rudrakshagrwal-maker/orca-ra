@@ -53,6 +53,7 @@ export const CLI_BOOLEAN_FLAGS = new Set([
   'parent-current',
   'provision',
   'preview', // RA: terminal output tails are opt-in for text lists.
+  'print-config',
   'projects',
   'quiet',
   'ready',

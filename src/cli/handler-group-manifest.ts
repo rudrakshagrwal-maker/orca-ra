@@ -30,6 +30,11 @@ export const HANDLER_GROUPS: readonly HandlerGroup[] = [
     keys: ['open', 'serve', 'status'],
     load: async () => (await import('./handlers/core.js')).CORE_HANDLERS
   },
+  {
+    name: 'mcp',
+    keys: ['mcp'],
+    load: async () => (await import('./handlers/mcp.js')).MCP_HANDLERS
+  },
 
   {
     name: 'serve-reset-identity',
