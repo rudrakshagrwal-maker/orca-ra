@@ -172,6 +172,9 @@ import {
   FolderWorkspaceUpdate
 } from './folder-workspace-params'
 import {
+  CheckpointDiff,
+  CheckpointList,
+  CheckpointRewind,
   GitBranchCompare,
   GitBranchDiff,
   GitBulkPaths,
@@ -567,6 +570,9 @@ export const RPC_PARAMS_BY_METHOD = {
   'browser.upload': Upload,
   'browser.viewport': Viewport,
   'browser.wait': Wait,
+  'checkpoint.diff': CheckpointDiff,
+  'checkpoint.list': CheckpointList,
+  'checkpoint.rewind': CheckpointRewind,
   'clipboard.abortImageUpload': AbortImageUpload,
   'clipboard.appendImageUploadChunk': AppendImageUploadChunk,
   'clipboard.commitImageUpload': CommitImageUpload,

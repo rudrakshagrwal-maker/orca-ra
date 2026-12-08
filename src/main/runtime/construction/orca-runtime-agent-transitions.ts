@@ -22,6 +22,14 @@ import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-w
 import { ORCA_SIDEBAR_INPUTS_IS_MAIN } from '../../../shared/sidebar-inputs-switch'
 import { WorktreeRowsChanges } from '../client/events/worktree-rows-change-events'
 import { readScreenBusy, readScreenInputVeto } from '../terminal/wait/screen-input-veto'
+import { GitCheckpoints } from '../../git/source-control/git-checkpoints'
+import {
+  localGitOptionsForTarget,
+  requireLocalRuntimeGitRoute
+} from '../integrations/git/runtime-git-command-target'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host'
+import { normalizeWorkspaceSessionKeyToWorkspaceId } from '../../../shared/workspace-scope'
+import { splitWorktreeId } from '../../../shared/worktree/id'
 
 // RA: worker approval holds still need this timer after phone push removal.
 function unrefTimer(run: () => void, delayMs: number): { cancel: () => void } {
@@ -109,6 +117,22 @@ export abstract class OrcaRuntimeWithAgentTransitions extends OrcaRuntimeWithWin
     // RA: transitions feed worker orchestration only; no phone notification observer.
     this.agentTransitions.subscribe((change) => this.terminalWorkerTurnStops.observe(change))
     this.agentTransitions.subscribe((change) => this.workerAutoReleaseActivity.observePane(change))
+    this.agentTransitions.subscribe((change) => {
+      if (
+        change.kind !== 'moved' ||
+        (change.transition !== 'turn-finished' && change.transition !== 'errored') ||
+        change.workspace.sshHostId
+      ) {
+        return
+      }
+      const worktreeId = normalizeWorkspaceSessionKeyToWorkspaceId(change.workspace.worktreeId)
+      if (!splitWorktreeId(worktreeId)) {
+        return
+      }
+      void this.gitCheckpoints(`id:${worktreeId}`, false)
+        .then((store) => store?.record(change.paneKey))
+        .catch((error: unknown) => console.warn('[git-checkpoints] Could not save turn', error))
+    })
     const saveMovedWorkerSessions = watchMovedWorkerResumeSessions(
       this,
       () => this._orchestrationDb
@@ -120,6 +144,17 @@ export abstract class OrcaRuntimeWithAgentTransitions extends OrcaRuntimeWithWin
         console.warn('[orchestration] a worker conversation change was not saved', error)
       }
     })
+  }
+
+  gitCheckpoints(worktree: string, required: true): Promise<GitCheckpoints>
+  gitCheckpoints(worktree: string, required: false): Promise<GitCheckpoints | null>
+  async gitCheckpoints(worktree: string, required: boolean): Promise<GitCheckpoints | null> {
+    const target = await this.resolveRuntimeGitTarget(worktree)
+    if (target.executionHostId !== LOCAL_EXECUTION_HOST_ID && !required) {
+      return null
+    }
+    requireLocalRuntimeGitRoute(target)
+    return new GitCheckpoints(target.worktree.path, localGitOptionsForTarget(target))
   }
 
   /** Whether a worker's agent is in a turn now, working or waiting on the user; an automatic close never takes one. */

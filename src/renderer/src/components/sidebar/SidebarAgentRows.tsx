@@ -5,6 +5,7 @@ import { raProgramName } from '@/components/ra-board/RaAgentMark'
 import { SidebarAgentTreeRow } from './SidebarAgentTreeRow'
 import { sidebarActivityDetails, sidebarQuestion, type SidebarRow } from './sidebar-agent-list'
 import { projectSidebarAgentTree } from './sidebar-agent-tree'
+import { splitWorktreeId } from '../../../../shared/worktree/id'
 
 export function sidebarAgentRowMatchesSearch(row: SidebarRow, search: string): boolean {
   return (
@@ -81,6 +82,10 @@ export function SidebarAgentRows({
           dragTabId={!row.closed && row.agent?.rowSource !== 'subagent' ? row.tab.id : undefined}
           paneKey={row.agent?.activationPaneKey ?? row.agent?.paneKey}
           cachePaneKey={row.agent?.rowSource !== 'subagent' ? row.agent?.paneKey : undefined}
+          checkpointWorktreeId={
+            splitWorktreeId(row.tab.worktreeId) ? row.tab.worktreeId : undefined
+          }
+          checkpointHostId={row.ownerHostId ?? undefined}
           displayLabel={
             row.agentType && row.agentType !== 'shell'
               ? raProgramName(row.agentType)

@@ -3,6 +3,7 @@ import type { CommandSpec } from '../args'
 import { ACCOUNT_COMMAND_SPECS } from './account'
 import { BROWSER_ADVANCED_COMMAND_SPECS } from './browser-advanced'
 import { BROWSER_BASIC_COMMAND_SPECS } from './browser-basic'
+import { CHECKPOINT_COMMAND_SPECS } from './checkpoint'
 
 import { CORE_COMMAND_SPECS } from './core'
 import { DESKTOP_PARITY_COMMAND_SPECS } from './desktop-parity'
@@ -28,6 +29,7 @@ import { PROFILE_STATE_COMMAND_SPECS } from './profile-state'
 export const COMMAND_SPECS: CommandSpec[] = [
   ...CORE_COMMAND_SPECS,
   ...DESKTOP_PARITY_COMMAND_SPECS,
+  ...CHECKPOINT_COMMAND_SPECS,
 
   ...ACCOUNT_COMMAND_SPECS,
   ...PROJECT_COMMAND_SPECS,
