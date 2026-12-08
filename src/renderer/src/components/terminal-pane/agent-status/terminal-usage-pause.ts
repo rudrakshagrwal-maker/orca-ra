@@ -76,7 +76,7 @@ function currentAgent(session: ConnectPanePtySession): UsageLimitedAgent | null 
   const agent = foreground?.shellForeground
     ? null
     : (foreground?.agent ?? (status?.restoredUnconfirmed ? null : status?.agentType))
-  return agent === 'claude' || agent === 'codex' ? agent : null
+  return agent === 'claude' ? 'claude' : agent === 'codex' ? 'codex' : null
 }
 
 export function bindTerminalUsagePause(session: ConnectPanePtySession, isCurrent: () => boolean) {

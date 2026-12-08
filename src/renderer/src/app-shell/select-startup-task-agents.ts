@@ -18,7 +18,7 @@ export function selectStartupTaskAgents(
       normalizeRuntimePathForComparison(b.path).length -
       normalizeRuntimePathForComparison(a.path).length
   )
-  const selected = []
+  const selected: { id: string; text: string; agent: 'claude' | 'codex'; worktreeId: string }[] = []
   for (const task of tasks) {
     if (selected.length >= limit) {
       break

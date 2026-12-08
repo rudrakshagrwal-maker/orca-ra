@@ -30,6 +30,7 @@ export async function openWorkspaceForAppLaunch(
         if (!handled && !isCancelled()) {
           return openDefaultWorkspaceForAppLaunch(isCancelled, worktreeRefresh, savedSelection)
         }
+        return undefined
       })
       .catch((error: unknown) => console.warn('Could not open the startup workspace', error))
     return
