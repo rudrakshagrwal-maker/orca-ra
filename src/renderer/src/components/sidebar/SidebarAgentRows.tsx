@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { closeTerminalTab } from '../terminal/terminal-tab-actions'
 import { formatAgentToolPreview } from '@/lib/agent-status/presentation/agent-row-tool-preview'
 import { raProgramName } from '@/components/ra-board/RaAgentMark'
@@ -15,6 +15,7 @@ export function sidebarAgentRowMatchesSearch(row: SidebarRow, search: string): b
       row.agentType ? raProgramName(row.agentType) : null,
       row.shellName,
       row.project,
+      row.worktreeName,
       row.path,
       sidebarQuestion(row)
     ].some((text) => text?.toLowerCase().includes(search))
@@ -54,7 +55,7 @@ export function SidebarAgentRows({
     ? { roots: items, workersByParent: new Map<string, SidebarRow[]>() }
     : projectSidebarAgentTree(items, byId, parents)
   const matchesHere = new Set(items.map((row) => row.id))
-  const renderRow = (row: SidebarRow): ReactNode => {
+  const renderRow = (row: SidebarRow, depth: number): ReactNode => {
     const workers = workersByParent.get(row.id) ?? []
     const foldKey = `ra:sidebar-agent:${row.id}`
     const expanded = !!search || !collapsed.has(foldKey)
@@ -71,7 +72,11 @@ export function SidebarAgentRows({
             ?.trim()
         : undefined
     return (
-      <li key={row.id} data-sidebar-agent-id={row.id}>
+      <li
+        key={row.id}
+        data-sidebar-agent-id={row.id}
+        style={{ '--ra-agent-depth': depth } as CSSProperties}
+      >
         <SidebarAgentTreeRow
           agentType={row.agentType}
           dragTabId={!row.closed && row.agent?.rowSource !== 'subagent' ? row.tab.id : undefined}
@@ -91,6 +96,7 @@ export function SidebarAgentRows({
           isUnvisited={hasUnread(row)}
           highlighted={isHighlighted(row)}
           workspaceName={row.project}
+          worktreeName={depth > 0 ? row.worktreeName : undefined}
           path={row.path}
           activity={
             statusOpen
@@ -120,10 +126,12 @@ export function SidebarAgentRows({
           }
         />
         {expanded && workers.length ? (
-          <ul className="ra-agent-workers">{workers.map(renderRow)}</ul>
+          <ul className="ra-agent-workers">
+            {workers.map((worker) => renderRow(worker, depth + 1))}
+          </ul>
         ) : null}
       </li>
     )
   }
-  return <ul>{roots.map(renderRow)}</ul>
+  return <ul>{roots.map((row) => renderRow(row, 0))}</ul>
 }

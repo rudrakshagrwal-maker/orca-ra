@@ -1,4 +1,4 @@
-// Validate persisted sessions at read boundaries so malformed legacy data never reaches React. Ignore unknown fields, validate fields we read, and salvage independent entries via zod-salvage; only non-session payloads reset to defaults.
+// Validate the fields this build reads and salvage independent entries via zod-salvage.
 import { z } from 'zod'
 import { botTerminalIdentitySchema } from '../bot-profile-schema' // RA: shared persistence/IPC boundary.
 import {
@@ -79,7 +79,7 @@ const executionHostIdSchema = z.custom<ExecutionHostId>(
   (value) => typeof value === 'string' && Boolean(parseExecutionHostId(value))
 )
 
-const tabSchema = z.object({
+const tabSchema = z.looseObject({
   id: z.string(),
   entityId: z.string(),
   groupId: z.string(),
@@ -117,7 +117,7 @@ const tabSchema = z.object({
   viewMode: z.enum(['terminal', 'chat']).catch('terminal').optional()
 })
 
-const tabGroupSchema = z.object({
+const tabGroupSchema = z.looseObject({
   id: z.string(),
   worktreeId: z.string(),
   activeTabId: z.string().nullable(),
@@ -145,7 +145,7 @@ const tabGroupLayoutNodeSchema: z.ZodType<TabGroupLayoutNode> = z.lazy(() =>
 
 const worktreeIdSchema = z.string()
 
-export const workspaceSessionStateSchema: z.ZodType<WorkspaceSessionState> = z.object({
+export const workspaceSessionStateSchema = z.object({
   // RA: salvage independent lineage entries alongside ordinary tab/session state.
   terminalLaunchParentsByPaneKey: salvagedOptional(
     'terminalLaunchParentsByPaneKey',
@@ -166,12 +166,12 @@ export const workspaceSessionStateSchema: z.ZodType<WorkspaceSessionState> = z.o
   activeTabId: salvagedField('activeTabId', z.string().nullable(), () => null),
   tabsByWorktree: salvagedField(
     'tabsByWorktree',
-    salvagingRecord(worktreeIdSchema, salvagingArray(terminalTabSchema)),
+    salvagingRecord(worktreeIdSchema, salvagingArray(terminalTabSchema.loose())),
     () => ({})
   ),
   terminalLayoutsByTabId: salvagedField(
     'terminalLayoutsByTabId',
-    salvagingRecord(terminalTabIdSchema, terminalLayoutSnapshotSchema),
+    salvagingRecord(terminalTabIdSchema, terminalLayoutSnapshotSchema.loose()),
     () => ({})
   ),
   // Client-local park scrollback stays outside layout snapshots so remote projection cannot upload it; older profiles may omit it.
@@ -295,12 +295,17 @@ export function describeWorkspaceSessionError(error: z.ZodError): string {
 
 export const WORKSPACE_SESSION_UNVALIDATABLE = '<root>: session could not be validated'
 
+const persistedWorkspaceSessionSchema = workspaceSessionStateSchema.loose()
+
 /** Return null if validation itself throws: materializing hundreds of thousands of Zod issues can overflow during Store construction and otherwise prevent launch. */
 export function safeParseWorkspaceSession(
-  raw: unknown
-): ReturnType<typeof workspaceSessionStateSchema.safeParse> | null {
+  raw: unknown,
+  persisted = false
+): z.ZodSafeParseResult<WorkspaceSessionState> | null {
   try {
-    return workspaceSessionStateSchema.safeParse(raw)
+    return (persisted ? persistedWorkspaceSessionSchema : workspaceSessionStateSchema).safeParse(
+      raw
+    )
   } catch {
     return null
   }

@@ -32,18 +32,34 @@ import {
 } from './normalize-loaded-state-collections'
 import { normalizeRetiredNameRegistryMap } from '../project-catalog/retired-name-registry-normalization'
 import { hydrateWorktreeMetaAliasProjection } from '../worktree-metadata/worktree-meta-alias-projection'
+import { backupUnreadableProfileState } from '../../profile-state/legacy-json/profile-state-unreadable-backup'
 
 export function normalizeLoadedProfileState(
   parsed: PersistedState,
   terminal: PreparedLoadedTerminalSettings,
   profile: PreparedLoadedProfileSettings,
-  markNeedsSave: () => void
+  { dataFile, raw, markNeedsSave }: { dataFile: string; raw?: string; markNeedsSave: () => void }
 ): PersistedState {
   const { defaults, migratedExternalVisibility, osc52ClipboardNoticePending } = terminal
   const { normalizedOnboarding, normalizedProjectGroups, loadedCompactWorktreeCards } = profile
   const projectCatalog = normalizeLoadedProjectCatalog(parsed, markNeedsSave)
+  let backedUpSession = false
+  const markSessionRepair = () => {
+    if (!backedUpSession) {
+      backupUnreadableProfileState(
+        dataFile,
+        raw ??
+          JSON.stringify({
+            workspaceSession: parsed.workspaceSession,
+            workspaceSessionsByHostId: parsed.workspaceSessionsByHostId
+          })
+      )
+      backedUpSession = true
+    }
+    markNeedsSave()
+  }
   // Normalize local first; host partitions drop global fields already owned here.
-  const workspaceSession = normalizeLoadedLocalSession(parsed, defaults, markNeedsSave)
+  const workspaceSession = normalizeLoadedLocalSession(parsed, defaults, markSessionRepair)
   const workspaceLineageByChildKey = normalizeWorkspaceLineageByChildKey(
     parsed.workspaceLineageByChildKey
   )
@@ -95,7 +111,7 @@ export function normalizeLoadedProfileState(
       parsed,
       defaults,
       workspaceSession,
-      markNeedsSave
+      markSessionRepair
     ),
     sshTargets: migrateExistingHostsRemoteCliControl(
       (parsed.sshTargets ?? []).map(normalizeSshTarget),

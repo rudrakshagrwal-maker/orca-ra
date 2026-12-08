@@ -1,6 +1,7 @@
 import { reconcileTerminalLaunchParents } from '../../shared/terminal-launch-lineage'
 import type { WorkspaceSessionState } from '../../shared/workspace-session/workspace-session-state-types'
 import { parsePaneKey } from '../../shared/workspace-layout/stable-pane-id'
+import { WORKSPACE_SESSION_FIELD_OWNERSHIP } from '../../shared/workspace-session/workspace-session-host-field-ownership'
 
 // Renderer snapshots omit runtime-owned fields; Store must preserve them, including before-unload writes.
 function unionWriteOnceDefaultTerminalTabsApplied(
@@ -52,7 +53,10 @@ export function preserveRuntimeAuthoredWorkspaceSessionFields(
   next: WorkspaceSessionState,
   prior: WorkspaceSessionState | null | undefined
 ): WorkspaceSessionState {
-  let result = next
+  const unknownFields = Object.entries(prior ?? {}).filter(
+    ([key]) => !Object.hasOwn(WORKSPACE_SESSION_FIELD_OWNERSHIP, key) && !Object.hasOwn(next, key)
+  )
+  let result = unknownFields.length > 0 ? { ...Object.fromEntries(unknownFields), ...next } : next
   // RA: renderer snapshots cannot erase main's lineage or lifetime crowns.
   if (
     prior?.terminalLaunchParentsByPaneKey &&

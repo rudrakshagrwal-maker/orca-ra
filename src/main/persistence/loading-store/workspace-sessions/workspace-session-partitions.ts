@@ -33,9 +33,10 @@ export function parseWorkspaceSessionsByHostId(
     const hostId = normalizeExecutionHostId(key)
     // Reject local/invalid aliases so they cannot shadow the canonical local partition.
     if (!hostId || hostId === LOCAL_EXECUTION_HOST_ID) {
+      repaired = true
       continue
     }
-    const result = parseWorkspaceSessionSalvaging(value)
+    const result = parseWorkspaceSessionSalvaging(value, defaults)
     if (!result.ok) {
       repaired = true
       console.error(

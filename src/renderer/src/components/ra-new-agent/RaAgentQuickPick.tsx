@@ -5,14 +5,7 @@ import { useAppStore } from '@/store'
 import { RaAgentTile } from '@/components/ra-board/RaAgentMark'
 import { getActiveSidebarWorkspaceId } from '../../../../shared/workspace-scope'
 import { launchInWorkspace } from './launch-in-workspace'
-
-const AGENTS = [
-  ['claude', 'Claude'],
-  ['codex', 'Codex'],
-  ['antigravity', 'Antigravity'],
-  ['hermes', 'Hermes'],
-  ['terminal', 'Terminal']
-] as const
+import { RA_AGENT_LAUNCH_OPTIONS as AGENTS } from './ra-agent-launch-options'
 
 // RA 7 Dec: + and Ctrl+Shift+K show the agents; one click or key starts it. No prompt bar.
 export function RaAgentQuickPick({
@@ -28,7 +21,7 @@ export function RaAgentQuickPick({
   )
   const target = workspaceId ?? activeId ?? undefined
 
-  const start = (agent: string): void => {
+  const start = (agent: (typeof AGENTS)[number]['id']): void => {
     if (!target) {
       toast.error('Open a project first')
       return
@@ -50,18 +43,18 @@ export function RaAgentQuickPick({
           const digit = Number(event.key)
           if (digit >= 1 && digit <= AGENTS.length) {
             event.preventDefault()
-            start(AGENTS[digit - 1][0])
+            start(AGENTS[digit - 1].id)
           } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
             event.preventDefault()
             setIndex((index + (event.key === 'ArrowDown' ? 1 : -1) + AGENTS.length) % AGENTS.length)
           } else if (event.key === 'Enter') {
             event.preventDefault()
-            start(AGENTS[index][0])
+            start(AGENTS[index].id)
           }
         }}
       >
         <DialogTitle className="sr-only">New agent</DialogTitle>
-        {AGENTS.map(([agent, label], i) => (
+        {AGENTS.map(({ id: agent, label }, i) => (
           <button
             key={agent}
             type="button"

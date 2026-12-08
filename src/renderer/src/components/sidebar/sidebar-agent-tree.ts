@@ -20,9 +20,18 @@ export function projectSidebarAgentTree(
   byId: ReadonlyMap<string, SidebarRow>,
   parents: ReadonlyMap<string, string>
 ) {
+  const matchingIds = new Set(items.map(({ id }) => id))
+  const parentInProject = (id: string) => {
+    const parent = parents.get(id)
+    if (!parent || matchingIds.has(parent)) {
+      return parent
+    }
+    const parentRow = byId.get(parent)
+    return !parentRow || parentRow.companyId === byId.get(id)?.companyId ? parent : undefined
+  }
   const included = new Set<string>()
   for (const item of items) {
-    for (let id: string | undefined = item.id; id && !included.has(id); id = parents.get(id)) {
+    for (let id: string | undefined = item.id; id && !included.has(id); id = parentInProject(id)) {
       included.add(id)
     }
   }
@@ -35,7 +44,7 @@ export function projectSidebarAgentTree(
     }
     const seen = new Set([id])
     let parent: string | undefined
-    for (let up = parents.get(id); up; up = parents.get(up)) {
+    for (let up = parentInProject(id); up; up = parentInProject(up)) {
       if (seen.has(up)) {
         parent = undefined
         break
