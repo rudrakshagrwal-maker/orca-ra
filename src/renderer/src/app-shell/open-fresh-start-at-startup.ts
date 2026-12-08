@@ -23,6 +23,25 @@ export async function openWorkspaceForAppLaunch(
   if (isCancelled()) {
     return
   }
+  if (window.api.raTasks?.claimStartup) {
+    void import('./start-ra-agents-at-launch')
+      .then(({ startRaAgentsAtLaunch }) => startRaAgentsAtLaunch(isCancelled, worktreeRefresh))
+      .then((handled) => {
+        if (!handled && !isCancelled()) {
+          return openDefaultWorkspaceForAppLaunch(isCancelled, worktreeRefresh, savedSelection)
+        }
+      })
+      .catch((error: unknown) => console.warn('Could not open the startup workspace', error))
+    return
+  }
+  await openDefaultWorkspaceForAppLaunch(isCancelled, worktreeRefresh, savedSelection)
+}
+
+async function openDefaultWorkspaceForAppLaunch(
+  isCancelled: () => boolean,
+  worktreeRefresh: Promise<unknown>,
+  savedSelection: StartupSelection
+): Promise<void> {
   const freshStart = await window.api.session.claimFreshStart(false)
   if (isCancelled()) {
     return

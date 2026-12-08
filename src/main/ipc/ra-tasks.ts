@@ -1,11 +1,17 @@
 import { app, ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { access, readFile } from 'node:fs/promises'
-import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { freemem, homedir } from 'node:os'
+import { isAbsolute, join } from 'node:path'
 import { runProcess } from '@orca/process-host'
 import { resolvePython } from './ra-python'
 import { z } from 'zod'
-import { taskDay, type TaskSnapshot } from '../../shared/ra-tasks'
+import {
+  DEFAULT_STARTUP_TASK_AGENT_LIMIT,
+  taskDay,
+  type RaStartupTasks,
+  type TaskSnapshot
+} from '../../shared/ra-tasks'
+import type { GlobalSettings } from '../../shared/global-settings-types'
 import { isTrustedUIRenderer, sendToTrustedUIRenderer } from './ui'
 import {
   parseTaskCliOutput,
@@ -17,15 +23,9 @@ import { watchRaTaskFile } from './ra-task-file-watch'
 
 const tasksDirectory = join(homedir(), 'Documents', 'Obsidian Vault', 'Claude')
 const taskStore = join(tasksDirectory, 'Tasks.md')
-const taskScript = join(
-  homedir(),
-  'Documents',
-  'Workspace',
-  'Projects',
-  'Agents',
-  'tasks',
-  'tasks.py'
-)
+const workspacePath = join(homedir(), 'Documents', 'Workspace')
+const taskScript = join(workspacePath, 'Projects', 'Agents', 'tasks', 'tasks.py')
+const MIN_STARTUP_FREE_MEMORY = 2 * 1024 ** 3
 
 const taskId = z.string().regex(/^T[0-9]{3,}$/)
 const line = z
@@ -33,7 +33,8 @@ const line = z
   .trim()
   .min(1)
   .max(8_000)
-  .regex(/^[^\r\n\u0000]+$/)
+  .regex(/^[^\r\n]+$/)
+  .refine((value) => !value.includes('\0'))
 const taskAction = z.discriminatedUnion('command', [
   z.object({
     command: z.literal('add'),
@@ -43,7 +44,7 @@ const taskAction = z.discriminatedUnion('command', [
   z.object({ command: z.enum(['start', 'done', 'release', 'unblock']), id: taskId })
 ])
 
-function requireTaskWindow(event: IpcMainInvokeEvent): void {
+function requireTaskWindow(event: IpcMainInvokeEvent, windowsOnly = true): void {
   if (
     !event.senderFrame ||
     event.senderFrame !== event.sender.mainFrame ||
@@ -51,21 +52,35 @@ function requireTaskWindow(event: IpcMainInvokeEvent): void {
   ) {
     throw new Error('Shared tasks must be opened from the main Orca window.')
   }
-  if (process.platform !== 'win32') {
+  if (windowsOnly && process.platform !== 'win32') {
     throw new Error('The shared task CLI is available on the Windows desktop.')
   }
 }
 
-async function runTaskCli<T>(args: string[], schema: z.ZodType<T>): Promise<T> {
-  await access(taskStore).catch(() => {
-    throw new Error('Could not read the shared Obsidian task list.')
-  })
-  await access(taskScript).catch(() => {
+async function runTaskCli<T>(
+  args: string[],
+  schema: z.ZodType<T>,
+  startupScript?: string
+): Promise<T> {
+  if (startupScript === undefined) {
+    await access(taskStore).catch(() => {
+      throw new Error('Could not read the shared Obsidian task list.')
+    })
+  }
+  const script = startupScript ?? taskScript
+  await access(script).catch(() => {
     throw new Error('Could not find the shared task CLI.')
   })
   const result = await runProcess({
-    program: resolvePython(),
-    args: ['-X', 'utf8', taskScript, '--json', '--store', taskStore, ...args],
+    program: process.platform === 'win32' ? resolvePython() : 'python3',
+    args: [
+      '-X',
+      'utf8',
+      script,
+      '--json',
+      ...(startupScript === undefined ? ['--store', taskStore] : []),
+      ...args
+    ],
     env: { ...process.env, PYTHONIOENCODING: 'utf-8' },
     timeoutMs: 20_000
   }).catch(() => {
@@ -93,9 +108,36 @@ async function readTasks(): Promise<TaskSnapshot> {
   return { open: open.filter((task) => !completedIds.has(task.id)), completed }
 }
 
-export function registerRaTaskHandlers(): void {
+export function registerRaTaskHandlers(readSettings: () => GlobalSettings | undefined): void {
   let stopWatch: (() => void) | undefined
+  let startupClaimed = false
   app.once('will-quit', () => stopWatch?.())
+  ipcMain.handle('raTasks:claimStartup', async (event): Promise<RaStartupTasks | null> => {
+    requireTaskWindow(event, false)
+    if (startupClaimed) {
+      return null
+    }
+    startupClaimed = true
+    const settings = readSettings()
+    const configuredLimit = settings?.startupTaskAgentLimit ?? DEFAULT_STARTUP_TASK_AGENT_LIMIT
+    const limit =
+      Number.isSafeInteger(configuredLimit) && configuredLimit >= 0
+        ? configuredLimit
+        : DEFAULT_STARTUP_TASK_AGENT_LIMIT
+    const script = settings?.startupTaskScriptPath?.trim() || taskScript
+    const tasks =
+      settings?.startAgentsOnOpenTasks !== false &&
+      limit > 0 &&
+      freemem() >= MIN_STARTUP_FREE_MEMORY &&
+      isAbsolute(script)
+        ? await runTaskCli(['list'], taskListOutput, script).catch(() => [])
+        : []
+    return { workspacePath, tasks, limit }
+  })
+  ipcMain.handle('raTasks:canStartAgent', (event) => {
+    requireTaskWindow(event, false)
+    return readSettings()?.startAgentsOnOpenTasks !== false && freemem() >= MIN_STARTUP_FREE_MEMORY
+  })
   ipcMain.handle('raTasks:getSnapshot', (event) => {
     requireTaskWindow(event)
     stopWatch ??= watchRaTaskFile(taskStore, () => sendToTrustedUIRenderer('raTasks:changed', null))

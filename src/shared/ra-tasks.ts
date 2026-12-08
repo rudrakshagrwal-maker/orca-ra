@@ -23,6 +23,20 @@ export type CompletedTask = TaskIdentity & { completedAt: string }
 
 export type TaskSnapshot = { open: OpenTask[]; completed: CompletedTask[] }
 
+export const DEFAULT_STARTUP_TASK_AGENT_LIMIT = 2
+
+export type RaStartupSettings = {
+  startAgentsOnOpenTasks?: boolean
+  startupTaskAgentLimit?: number
+  startupTaskScriptPath?: string
+}
+
+export type RaStartupTasks = {
+  workspacePath: string
+  tasks: OpenTask[]
+  limit: number
+}
+
 export function isWaitingOnRa(task: Pick<OpenTask, 'state' | 'blocked_on'>): boolean {
   return task.state === 'blocked' && /^RA\b/i.test(task.blocked_on.trim())
 }
@@ -35,6 +49,8 @@ export type TaskAction =
 
 export type RaTasksApi = {
   getSnapshot: () => Promise<TaskSnapshot>
+  claimStartup: () => Promise<RaStartupTasks | null>
+  canStartAgent: () => Promise<boolean>
   run: (action: TaskAction) => Promise<void>
   onChanged: (callback: () => void) => () => void
 }

@@ -1,7 +1,9 @@
 // RA: Keep local startup and worker controls searchable without loading other settings pages.
 import type { GlobalSettings } from '../../../../../shared/global-settings-types'
+import { DEFAULT_STARTUP_TASK_AGENT_LIMIT } from '../../../../../shared/ra-tasks'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
-import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
+import { NumberField, SettingsRow, SettingsSwitchRow } from '../form-controls/SettingsFormControls'
+import { Input } from '@/components/ui/input'
 import { matchesSettingsSearch } from '../search/settings-search'
 import { WindowsLoginSetting } from './WindowsLoginSetting'
 
@@ -31,7 +33,10 @@ export function GeneralWorkerSettings({
           'fresh',
           'launch',
           'restore',
-          'Claude'
+          'Claude',
+          'agents on open tasks',
+          'startup task script',
+          'task agents per launch'
         ]
       }
     ])
@@ -43,10 +48,38 @@ export function GeneralWorkerSettings({
       <WindowsLoginSetting />
       <SettingsSwitchRow
         label="Fresh start on launch"
-        description="Close previous sessions and open one Claude tab when Orca starts."
+        description="Close previous sessions when Orca starts."
         checked={settings.freshStartOnLaunch !== false}
         onChange={() =>
           updateSettings({ freshStartOnLaunch: settings.freshStartOnLaunch === false })
+        }
+      />
+      <SettingsSwitchRow
+        label="Start agents on open tasks"
+        description="Start Claude or Codex on claimed tasks after Orca opens."
+        checked={settings.startAgentsOnOpenTasks !== false}
+        onChange={() =>
+          updateSettings({ startAgentsOnOpenTasks: settings.startAgentsOnOpenTasks === false })
+        }
+      />
+      <NumberField
+        label="Task agents per launch"
+        description="Set to 0 to skip task agents."
+        min={0}
+        integer
+        value={settings.startupTaskAgentLimit ?? DEFAULT_STARTUP_TASK_AGENT_LIMIT}
+        onChange={(startupTaskAgentLimit) => updateSettings({ startupTaskAgentLimit })}
+      />
+      <SettingsRow
+        label="Startup task script"
+        description="Leave blank to use tasks.py in your Workspace."
+        control={
+          <Input
+            aria-label="Startup task script"
+            className="w-60 text-xs"
+            value={settings.startupTaskScriptPath ?? ''}
+            onChange={(event) => updateSettings({ startupTaskScriptPath: event.target.value })}
+          />
         }
       />
       <SettingsSwitchRow
