@@ -29,7 +29,7 @@ export function TerminalCursorAppearanceSection({
         )}
       />
 
-      <div className="ml-4 divide-y divide-border/40">
+      <div className="divide-y divide-border/40">
         <SearchableSetting
           title={t('auto.components.settings.TerminalAppearanceSection.4adb9364f4', 'Cursor shape')}
           description={t(

@@ -35,14 +35,14 @@ export function SettingsGroup({
         data-settings-group-frame=""
         className={cn(
           // Search can filter out every row; hide the empty card but keep the header and its action.
-          'overflow-hidden rounded-xl border border-border bg-card/50 px-5 shadow-xs has-[>[data-settings-group-body]:empty]:hidden',
+          'overflow-hidden rounded-xl border border-border bg-card/50 px-5 shadow-xs in-[.settings-view-shell]:-mx-1.5 has-[>[data-settings-group-body]:empty]:hidden',
           bodyClassName
         )}
       >
         {/* A row inside another row (a sub-field) draws no rule; each outermost row draws one and the card clips the first. */}
         <div
           data-settings-group-body=""
-          className="-mt-px [&_[data-settings-row]:not([data-settings-group-body]_[data-settings-row]_*)]:border-t [&_[data-settings-row]:not([data-settings-group-body]_[data-settings-row]_*)]:border-t-border"
+          className="-mt-px in-[.settings-view-shell]:mx-1.5 [&_[data-settings-row]:not([data-settings-group-body]_[data-settings-row]_*)]:border-t [&_[data-settings-row]:not([data-settings-group-body]_[data-settings-row]_*)]:border-t-border"
         >
           {children}
         </div>
@@ -62,7 +62,13 @@ export function SettingsGroupHeader({
   onClick?: (event: React.MouseEvent<HTMLDivElement>) => void
 }): React.JSX.Element {
   return (
-    <div className={cn('flex items-end justify-between gap-3 px-1', className)} onClick={onClick}>
+    <div
+      className={cn(
+        'flex items-end justify-between gap-3 px-1 in-[.settings-view-shell]:px-0',
+        className
+      )}
+      onClick={onClick}
+    >
       <div className="min-w-0 space-y-1">
         <h3 data-settings-group-heading="" className="text-base font-semibold leading-tight">
           {title}

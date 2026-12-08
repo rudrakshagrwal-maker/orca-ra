@@ -32,7 +32,7 @@ export function SearchableSetting({
       data-settings-row=""
       className={cn(
         'scroll-mt-6 w-full',
-        highlighted && 'rounded-md bg-accent ring-2 ring-ring/50',
+        highlighted && 'rounded-md bg-accent ring-2 ring-ring/50 ring-inset',
         className
       )}
       id={id}

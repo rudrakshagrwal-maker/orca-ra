@@ -6,11 +6,46 @@ import type { Repo } from '../../../../../shared/repo-types'
 import { useAppStore } from '@/store'
 import { TooltipProvider } from '../../ui/tooltip'
 import { RepositoryPane } from './RepositoryPane'
+import { RepositoryIconPicker } from './identity/RepositoryIconPicker'
 
 beforeEach(() => useAppStore.setState(useAppStore.getInitialState(), true))
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
+})
+
+it('reports the fallback when a GitHub avatar fails and displays a replacement image', () => {
+  const repo: Repo = {
+    id: 'project-1',
+    path: '/tmp/sample-project',
+    displayName: 'Sample project',
+    badgeColor: '',
+    addedAt: 0,
+    repoIcon: { type: 'image', source: 'github', src: 'https://github.com/orca.png?size=64' }
+  }
+  const updateRepo = vi.fn()
+  const { container, rerender } = render(
+    <RepositoryIconPicker repo={repo} updateRepo={updateRepo} />
+  )
+  const avatar = container.querySelector('img')!
+  expect(avatar.getAttribute('src')).toBe('https://github.com/orca.png?size=64')
+
+  fireEvent.error(avatar)
+  expect(container.querySelector('img')).toBeNull()
+  expect(screen.queryByText('GitHub avatar')).toBeNull()
+
+  rerender(
+    <RepositoryIconPicker
+      repo={{
+        ...repo,
+        repoIcon: { type: 'image', source: 'github', src: 'https://github.com/other.png?size=64' }
+      }}
+      updateRepo={updateRepo}
+    />
+  )
+  expect(container.querySelector('img')?.getAttribute('src')).toBe(
+    'https://github.com/other.png?size=64'
+  )
 })
 
 it('keeps a searched repository section editable when the query does not name the repository', async () => {
@@ -67,6 +102,35 @@ it('keeps a searched repository section editable when the query does not name th
       directories: ['apps/web']
     })
   )
+})
+
+it('requires two clicks from the project removal search result', () => {
+  const repo: Repo = {
+    id: 'project-1',
+    path: '/tmp/sample-project',
+    displayName: 'Sample project',
+    badgeColor: '',
+    addedAt: 0
+  }
+  const removeProject = vi.fn()
+  useAppStore.setState({ settingsSearchQuery: 'remove project from orca', repos: [repo] })
+  render(
+    <RepositoryPane
+      repo={repo}
+      yamlHooks={null}
+      hasHooksFile={false}
+      hooksInspectionReady={false}
+      mayNeedUpdate={false}
+      updateRepo={vi.fn()}
+      removeProject={removeProject}
+    />
+  )
+
+  const button = screen.getByRole('button', { name: 'Remove' })
+  fireEvent.click(button)
+  expect(removeProject).not.toHaveBeenCalled()
+  fireEvent.click(button)
+  expect(removeProject).toHaveBeenCalledExactlyOnceWith('project-1')
 })
 
 it.each([

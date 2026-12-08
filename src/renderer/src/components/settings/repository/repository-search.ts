@@ -85,6 +85,7 @@ function getRepositorySearchParts(
         'auto.components.settings.repository.search.6438a94c63',
         'project icon'
       ),
+      t('auto.components.settings.RepositoryIconPicker.43bf3709dd', 'Repo icon'),
       ...translateSearchKeyword(
         'auto.components.settings.repository.search.b2546efab5',
         'repository icon'
@@ -203,13 +204,11 @@ function getRepositorySearchParts(
           ]
         }
   const removeProject: SettingsSearchEntry = {
-    title: t('auto.components.settings.repository.search.bbbe994528', 'Remove project'),
-    description: t(
-      'auto.components.settings.repository.search.c86478c3d8',
-      'Remove this project from Orca.'
-    ),
+    title: t('settings.project.removeFromOrca', 'Remove project from Orca'),
+    description: t('settings.project.removalFiles', 'Files outside temporary VMs stay on disk.'),
     keywords: [
       repo.displayName,
+      t('settings.project.removeCheckout', 'Remove checkout from Orca'),
       ...translateSearchKeyword('auto.components.settings.repository.search.3067595d82', 'delete'),
       ...translateSearchKeyword('auto.components.settings.repository.search.6469de5368', 'project'),
       ...translateSearchKeyword(
@@ -291,7 +290,6 @@ export function getRepositoryPaneSearchMetadata(
   if (worktrees) {
     identity.push(...worktrees.identity)
   }
-  identity.push(parts.removeProject)
   return {
     identity,
     projectRuntime: parts.projectRuntime ? [parts.projectRuntime] : [],

@@ -1,7 +1,7 @@
 // RA: Remove unused surfaces and their startup dependencies from the lean fork.
 
-
 import { RotateCcw } from 'lucide-react'
+import { useState } from 'react'
 import type { Repo } from '../../../../../../shared/repo-types'
 import type { RepoIcon } from '../../../../../../shared/repo-icon'
 import {
@@ -11,8 +11,6 @@ import {
 import { Button } from '../../../ui/button'
 import { Label } from '../../../ui/label'
 import { RepoIconGlyph, getRepoLucideIconOptions } from '../../../repo/repo-icon'
-
-
 
 import { RepositoryIconColorSection } from './RepositoryIconColorSection'
 import { RepositoryIconTabs } from './RepositoryIconTabs'
@@ -44,7 +42,7 @@ function getRepositoryIconLabel(repoIcon: RepoIcon | null | undefined, t: Transl
       { label }
     )
   }
-  return t('auto.components.settings.RepositoryIconPicker.defaultIcon', 'Default')
+  return t('auto.components.settings.RepositoryIconPicker.folderIcon', 'Folder icon')
 }
 
 export function RepositoryIconPicker({
@@ -55,51 +53,50 @@ export function RepositoryIconPicker({
   updateRepo: (repoId: string, updates: Partial<Repo>) => void
 }): React.JSX.Element {
   const t = useTranslate()
-  
-  
-  
-  // Resolve avatars/upstream on the selected repo owner, independent of focused host.
-  
-  
+  const [failedImageSrc, setFailedImageSrc] = useState<string | null>(null)
+
   const selectedLucideName = repo.repoIcon?.type === 'lucide' ? repo.repoIcon.name : null
   const selectedEmoji = repo.repoIcon?.type === 'emoji' ? repo.repoIcon.emoji : ''
   const selectedBadgeColor = normalizeRepoBadgeColor(repo.badgeColor) ?? DEFAULT_REPO_BADGE_COLOR
   const initialTab =
     repo.repoIcon?.type === 'emoji' ? 'emoji' : repo.repoIcon?.type === 'lucide' ? 'icon' : 'avatar'
-  
 
-  const currentIconLabel = getRepositoryIconLabel(repo.repoIcon, t)
+  const imageSrc = repo.repoIcon?.type === 'image' ? repo.repoIcon.src : null
+  const currentIconLabel = getRepositoryIconLabel(
+    imageSrc && imageSrc === failedImageSrc ? null : repo.repoIcon,
+    t
+  )
 
   const setIcon = (repoIcon: RepoIcon | null) => updateRepo(repo.id, { repoIcon })
   const setBadgeColor = (badgeColor: string) => updateRepo(repo.id, { badgeColor })
 
-  
-
-  
-
-  
-
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-3">
-        <RepoIconGlyph
-          repoIcon={repo.repoIcon}
-          color={selectedBadgeColor}
-          className="size-10 shrink-0 rounded-md border border-border/70 bg-muted/30"
-          iconClassName="size-5"
-        />
         <div className="min-w-0 flex-1">
           <Label className="text-sm font-semibold">
             {t('auto.components.settings.RepositoryIconPicker.43bf3709dd', 'Repo icon')}
           </Label>
           <div className="mt-1 truncate text-xs text-muted-foreground">{currentIconLabel}</div>
         </div>
+        <div
+          className="flex shrink-0"
+          onErrorCapture={() => setFailedImageSrc(imageSrc)}
+          onLoadCapture={() => setFailedImageSrc(null)}
+        >
+          <RepoIconGlyph
+            key={imageSrc}
+            repoIcon={repo.repoIcon}
+            color={selectedBadgeColor}
+            className="size-10 rounded-md border border-border/70 bg-muted/30"
+            iconClassName={imageSrc && imageSrc !== failedImageSrc ? undefined : 'size-5'}
+          />
+        </div>
         <Button
           type="button"
           variant="outline"
           size="sm"
           className="gap-2"
-          
           onClick={() => setIcon(null)}
         >
           <RotateCcw className="size-3.5" />
@@ -107,16 +104,14 @@ export function RepositoryIconPicker({
         </Button>
       </div>
 
-      <RepositoryIconColorSection badgeColor={repo.badgeColor} onBadgeColorChange={setBadgeColor} />
-
       <RepositoryIconTabs
         initialTab={initialTab}
         selectedLucideName={selectedLucideName}
         selectedEmoji={selectedEmoji}
-        
         onSetIcon={setIcon}
-        
       />
+
+      <RepositoryIconColorSection badgeColor={repo.badgeColor} onBadgeColorChange={setBadgeColor} />
     </div>
   )
 }

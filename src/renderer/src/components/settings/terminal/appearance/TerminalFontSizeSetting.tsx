@@ -16,9 +16,15 @@ export function TerminalFontSizeSetting({
   forceVisible?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
+  const fontSizeLabel = t(
+    'auto.components.settings.TerminalFontSizeSetting.a653570abf',
+    'Font size'
+  )
+  const decreaseLabel = t('settings.terminal.decreaseFontSize', 'Decrease terminal font size')
+  const increaseLabel = t('settings.terminal.increaseFontSize', 'Increase terminal font size')
   return (
     <SearchableSetting
-      title={t('auto.components.settings.TerminalFontSizeSetting.a653570abf', 'Font size')}
+      title={fontSizeLabel}
       description={t(
         'auto.components.settings.TerminalFontSizeSetting.0f4c92e595',
         'Default terminal font size for new panes and live updates.'
@@ -27,12 +33,14 @@ export function TerminalFontSizeSetting({
       forceVisible={forceVisible}
     >
       <SettingsRow
-        label={t('auto.components.settings.TerminalFontSizeSetting.a653570abf', 'Font size')}
+        label={fontSizeLabel}
         control={
           <div className="flex items-center gap-2">
             <Button
               variant="outline"
               size="icon-sm"
+              aria-label={decreaseLabel}
+              title={decreaseLabel}
               onClick={() => {
                 const next = Math.max(10, settings.terminalFontSize - 1)
                 updateSettings({ terminalFontSize: next })
@@ -44,6 +52,7 @@ export function TerminalFontSizeSetting({
             {/* Hide native spinners that overlap values and duplicate the custom steppers. */}
             <Input
               type="number"
+              aria-label={fontSizeLabel}
               min={10}
               max={24}
               value={settings.terminalFontSize}
@@ -58,6 +67,8 @@ export function TerminalFontSizeSetting({
             <Button
               variant="outline"
               size="icon-sm"
+              aria-label={increaseLabel}
+              title={increaseLabel}
               onClick={() => {
                 const next = Math.min(24, settings.terminalFontSize + 1)
                 updateSettings({ terminalFontSize: next })

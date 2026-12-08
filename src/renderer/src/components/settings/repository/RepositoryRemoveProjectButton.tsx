@@ -1,33 +1,25 @@
 import { useState } from 'react'
-import { Trash2 } from 'lucide-react'
 import type { Repo } from '../../../../../shared/repo-types'
 import type { SettingsProjectRemovalScope } from '../navigation/settings-project-list'
 import { Button } from '../../ui/button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '../../ui/tooltip'
+import { SettingsRow } from '../form-controls/SettingsFormControls'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
-import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 
-function getRemoveProjectDescription(
-  scope: SettingsProjectRemovalScope,
-  t: Translate = translate
-): string {
+function getRemoveProjectDescription(scope: SettingsProjectRemovalScope, t: Translate): string {
   if (scope === 'checkout') {
     return t(
-      'auto.components.settings.RepositoryPane.removeProjectCheckout',
-      'Remove this checkout from Orca. Other checkouts of this project stay.'
+      'settings.project.removeCheckoutScope',
+      'Other checkouts of this project stay in Orca.'
     )
   }
   if (scope === 'split-project') {
     return t(
-      'auto.components.settings.RepositoryPane.removeProjectKeepCheckouts',
-      'Remove this project from Orca. Checkouts that have their own settings stay.'
+      'settings.project.removeSplitProjectScope',
+      'Checkouts with their own settings stay in Orca.'
     )
   }
-  return t(
-    'auto.components.settings.RepositoryPane.removeProjectAllHosts',
-    'Remove this project from Orca on all configured hosts.'
-  )
+  return t('settings.project.removeAllHostsScope', 'Applies to all configured hosts.')
 }
 
 export function RepositoryRemoveProjectButton({
@@ -43,8 +35,15 @@ export function RepositoryRemoveProjectButton({
 }) {
   const t = useTranslate()
   const [confirmingRemove, setConfirmingRemove] = useState<string | null>(null)
-  const removeProjectLabel =
-    confirmingRemove === repo.id ? 'Confirm Remove Project' : 'Remove Project'
+  const title =
+    removalScope === 'checkout'
+      ? t('settings.project.removeCheckout', 'Remove checkout from Orca')
+      : t('settings.project.removeFromOrca', 'Remove project from Orca')
+  const filesDescription = t(
+    'settings.project.removalFiles',
+    'Files outside temporary VMs stay on disk.'
+  )
+  const description = `${getRemoveProjectDescription(removalScope, t)} ${filesDescription}`
 
   const handleRemoveProject = (repoId: string) => {
     if (confirmingRemove === repoId) {
@@ -58,29 +57,35 @@ export function RepositoryRemoveProjectButton({
 
   return (
     <SearchableSetting
-      title={t('auto.components.settings.RepositoryPane.04eebebbea', 'Remove project')}
-      description={getRemoveProjectDescription(removalScope, t)}
-      keywords={[repo.displayName, 'delete', 'project', 'repository']}
-      className="w-auto"
+      title={title}
+      description={description}
+      keywords={[
+        repo.displayName,
+        t('settings.project.removeFromOrca', 'Remove project from Orca'),
+        'delete',
+        'project',
+        'repository'
+      ]}
+      className="border-t border-border"
       forceVisible={forceVisible}
     >
-      <Tooltip>
-        <TooltipTrigger asChild>
+      <SettingsRow
+        label={title}
+        description={description}
+        control={
           <Button
             type="button"
             variant={confirmingRemove === repo.id ? 'destructive' : 'outline'}
-            size="icon-sm"
+            size="sm"
             onClick={() => handleRemoveProject(repo.id)}
             onBlur={() => setConfirmingRemove(null)}
-            aria-label={removeProjectLabel}
           >
-            <Trash2 className="size-3.5" />
+            {confirmingRemove === repo.id
+              ? t('settings.project.confirmRemoval', 'Confirm removal')
+              : t('settings.project.remove', 'Remove')}
           </Button>
-        </TooltipTrigger>
-        <TooltipContent side="top" sideOffset={4}>
-          {removeProjectLabel}
-        </TooltipContent>
-      </Tooltip>
+        }
+      />
     </SearchableSetting>
   )
 }

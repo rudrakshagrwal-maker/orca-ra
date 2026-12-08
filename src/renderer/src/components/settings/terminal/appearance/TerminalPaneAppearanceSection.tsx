@@ -23,7 +23,7 @@ export function TerminalPaneAppearanceSection({
         title={t('auto.components.settings.TerminalAppearanceSection.0f6515bf50', 'Terminal panes')}
       />
 
-      <div className="ml-4 divide-y divide-border/40">
+      <div className="divide-y divide-border/40">
         <SearchableSetting
           title={t(
             'auto.components.settings.TerminalAppearanceSection.4d8b35c479',

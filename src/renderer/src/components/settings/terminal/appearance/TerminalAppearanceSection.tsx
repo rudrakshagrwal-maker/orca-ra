@@ -171,7 +171,7 @@ export function TerminalAppearanceSection({
       <AppearanceAdvancedDisclosure
         showTopBorder={false}
         className="mt-0 pt-2"
-        contentClassName="ml-4 pt-4"
+        contentClassName="pt-4"
       >
         {advancedGroups(colorOverrideSlot).map((group, index) => (
           <div
@@ -227,7 +227,7 @@ export function TerminalAppearanceSection({
             }
           />
 
-          <div className="ml-4 divide-y divide-border/40 border-y border-border/40">
+          <div className="divide-y divide-border/40 border-y border-border/40">
             <TerminalFontSizeSetting
               settings={settings}
               updateSettings={updateSettings}
@@ -264,14 +264,12 @@ export function TerminalAppearanceSection({
           </div>
 
           {showTypographyAdvancedDisclosure ? (
-            <div className="ml-4">
-              <AppearanceAdvancedDisclosure showTopBorder={false} contentClassName="ml-4">
-                <TerminalAdvancedTypographyControls
-                  settings={settings}
-                  updateSettings={updateSettings}
-                />
-              </AppearanceAdvancedDisclosure>
-            </div>
+            <AppearanceAdvancedDisclosure showTopBorder={false}>
+              <TerminalAdvancedTypographyControls
+                settings={settings}
+                updateSettings={updateSettings}
+              />
+            </AppearanceAdvancedDisclosure>
           ) : null}
         </section>
       ) : null}

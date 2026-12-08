@@ -1,6 +1,5 @@
 import {
   DEFAULT_REPO_BADGE_COLOR,
-  REPO_COLORS,
   normalizeRepoBadgeColor
 } from '../../../../../../shared/repo-badge-color'
 import { Label } from '../../../ui/label'
@@ -18,16 +17,24 @@ export function RepositoryIconColorSection({
   onBadgeColorChange
 }: RepositoryIconColorSectionProps): React.JSX.Element {
   const t = useTranslate()
+  const presets = [
+    [DEFAULT_REPO_BADGE_COLOR, t('settings.projectColor.neutral', 'Neutral')],
+    ['#4682b4', t('settings.projectColor.steel', 'Steel')],
+    ['#475569', t('settings.projectColor.slate', 'Slate')],
+    ['#3b82f6', t('settings.projectColor.blue', 'Blue')],
+    ['#14b8a6', t('settings.projectColor.teal', 'Teal')],
+    ['#22c55e', t('settings.projectColor.green', 'Green')]
+  ] as const
   const selectedBadgeColor = normalizeRepoBadgeColor(badgeColor) ?? DEFAULT_REPO_BADGE_COLOR
-  const isPresetBadgeColor = REPO_COLORS.some((color) => color === selectedBadgeColor)
+  const isPresetBadgeColor = presets.some(([color]) => color === selectedBadgeColor)
 
   return (
     <div className="space-y-2">
       <Label className="text-sm font-semibold">
         {t('auto.components.settings.RepositoryIconPicker.642dc29c6d', 'Color')}
       </Label>
-      <div className="flex flex-wrap items-center gap-2">
-        {REPO_COLORS.map((color) => (
+      <div className="flex flex-wrap items-center gap-3 p-1.5">
+        {presets.map(([color, label]) => (
           <button
             key={color}
             type="button"
@@ -35,8 +42,9 @@ export function RepositoryIconColorSection({
             aria-label={t(
               'auto.components.settings.RepositoryIconPicker.2b7d27b93c',
               'Use {{value0}} repo color',
-              { value0: color }
+              { value0: label }
             )}
+            title={label}
             aria-pressed={selectedBadgeColor === color}
             className={cn(
               'size-7 rounded-[4px] outline-none transition-all focus-visible:ring-[3px] focus-visible:ring-ring/50',
