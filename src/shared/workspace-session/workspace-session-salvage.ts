@@ -18,12 +18,19 @@ function withoutSalvagedAwayFields(session: WorkspaceSessionState): WorkspaceSes
 }
 
 /** Validate a session, preserving valid entries and reporting bounded repair diagnostics. */
-export function parseWorkspaceSessionSalvaging(raw: unknown): SalvagedWorkspaceSession {
+export function parseWorkspaceSessionSalvaging(
+  raw: unknown,
+  defaults?: WorkspaceSessionState
+): SalvagedWorkspaceSession {
+  const input =
+    defaults && raw && typeof raw === 'object' && !Array.isArray(raw)
+      ? { ...defaults, ...raw }
+      : raw
   const {
     value: result,
     droppedPaths,
     droppedCount
-  } = collectSalvageDrops(() => safeParseWorkspaceSession(raw))
+  } = collectSalvageDrops(() => safeParseWorkspaceSession(input, defaults !== undefined))
   if (!result) {
     return { ok: false, error: WORKSPACE_SESSION_UNVALIDATABLE }
   }

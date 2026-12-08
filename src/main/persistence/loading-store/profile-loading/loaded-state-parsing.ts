@@ -35,6 +35,7 @@ import {
   projectHostSetupCompatibilityStateEqual
 } from '../../tracking-repos/project-host-compatibility'
 import { backfillFolderScopeConnectionIds } from '../../restoring-sessions/folder-scope-migration'
+import { parseProfileStateRoot } from '../../profile-state/documents/profile-state-document-validation'
 import { prepareLoadedTerminalSettings } from './prepare-loaded-terminal-settings'
 import { prepareLoadedProfileSettings } from './prepare-loaded-profile-settings'
 import { normalizeLoadedProfileState } from './normalize-loaded-profile-state'
@@ -92,21 +93,21 @@ export class LoadedStateParsingOperations {
       if (fileExistedOnLoad) {
         const readStartedAt = performance.now()
         const raw = parsedInput === undefined ? serialized : undefined
+        let root = parsedInput
         if (raw !== undefined) {
           logStartupMilestone('persistence-read-done', {
             bytes: Buffer.byteLength(raw),
             durationMs: Math.round(performance.now() - readStartedAt)
           })
           logStartupMilestone('persistence-json-parse-start')
-          parsed = JSON.parse(raw)
+          root = parseProfileStateRoot(raw)
           logStartupMilestone('persistence-json-parse-done')
-        } else {
-          // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: Legacy partial records enter the existing domain normalizers through this loader type.
-          parsed = parsedInput as PersistedState
         }
-        if (parsed === undefined) {
+        if (root === undefined) {
           throw new Error('Profile state startup snapshot is missing')
         }
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: Legacy partial records enter the existing domain normalizers through this loader type.
+        parsed = root as PersistedState
         parsed = this.cohorts.migrateCohortSeeds(parsed, true)
         // Freeze audience before defaults or migrations alter the saved Chat UI state.
         chatUiLaunchTipAudience = this.cohorts.captureChatUiLaunchTipAudience(parsed)
@@ -178,18 +179,19 @@ export class LoadedStateParsingOperations {
           })
           .filter((record): record is SshPtyConsumerRecovery => record !== null)
 
-        const terminalSettings = prepareLoadedTerminalSettings(parsed, () => {
+        const markNeedsSave = () => {
           this.runtime.loadNeedsSave = true
-        })
+        }
+        const terminalSettings = prepareLoadedTerminalSettings(parsed, markNeedsSave)
         const profileSettings = prepareLoadedProfileSettings(
           parsed,
           terminalSettings.defaults,
-          () => {
-            this.runtime.loadNeedsSave = true
-          }
+          markNeedsSave
         )
-        result = normalizeLoadedProfileState(parsed, terminalSettings, profileSettings, () => {
-          this.runtime.loadNeedsSave = true
+        result = normalizeLoadedProfileState(parsed, terminalSettings, profileSettings, {
+          dataFile: this.runtime.dataFile,
+          raw,
+          markNeedsSave
         })
       }
     } catch (err) {

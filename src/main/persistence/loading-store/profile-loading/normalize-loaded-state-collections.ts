@@ -22,9 +22,10 @@ export function normalizeLoadedLocalSession(
   if (parsed.workspaceSession === undefined) {
     return defaults.workspaceSession
   }
-  const result = parseWorkspaceSessionSalvaging(parsed.workspaceSession)
+  const result = parseWorkspaceSessionSalvaging(parsed.workspaceSession, defaults.workspaceSession)
   if (!result.ok) {
     console.error('[persistence] Corrupt workspace session, using defaults:', result.error)
+    markNeedsSave()
     return defaults.workspaceSession
   }
   if (result.droppedCount > 0) {
