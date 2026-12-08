@@ -166,7 +166,7 @@ export function KeybindingsFileActions(): React.JSX.Element {
         type="button"
         variant="ghost"
         size="xs"
-        className="rounded-none border-0 shadow-none"
+        className="rounded-none border-0 shadow-none focus-visible:ring-inset"
         onClick={() => void editKeybindingsInOrca()}
       >
         <FileText className="size-3" />
@@ -178,7 +178,7 @@ export function KeybindingsFileActions(): React.JSX.Element {
             type="button"
             variant="ghost"
             size="icon-xs"
-            className="rounded-none border-l border-border"
+            className="rounded-none border-l border-border focus-visible:ring-inset"
             aria-label={t(
               'auto.components.settings.KeybindingsFileActions.400397a10d',
               'Open keybindings file menu'

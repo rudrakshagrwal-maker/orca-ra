@@ -229,14 +229,6 @@ export function RepositoryPane({
             ) : null}
           </>
         }
-        action={
-          <RepositoryRemoveProjectButton
-            repo={repo}
-            removalScope={removalScope}
-            forceVisible={forceFullPaneForRepoMatch}
-            removeProject={removeProject}
-          />
-        }
       >
         <SearchableSetting
           title={t('auto.components.settings.RepositoryPane.07deadaa00', 'Display name')}
@@ -270,7 +262,10 @@ export function RepositoryPane({
             repo.displayName,
             repo.path,
             'project icon',
+            'repo icon',
             'repository icon',
+            'avatar',
+            'github',
             'color',
             'badge',
             'emoji',
@@ -376,6 +371,12 @@ export function RepositoryPane({
   return (
     <div ref={setRepositoryPaneRootRef} className="space-y-8">
       {visibleSections}
+      <RepositoryRemoveProjectButton
+        repo={repo}
+        removalScope={removalScope}
+        forceVisible={forceFullPaneForRepoMatch}
+        removeProject={removeProject}
+      />
     </div>
   )
 }

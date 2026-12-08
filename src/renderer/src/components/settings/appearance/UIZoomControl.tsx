@@ -28,12 +28,16 @@ export function UIZoomControl(): React.JSX.Element {
   }, [])
 
   const percent = zoomLevelToPercent(zoomLevel)
+  const zoomOutLabel = t('settings.appearance.zoomOut', 'Zoom out')
+  const zoomInLabel = t('settings.appearance.zoomIn', 'Zoom in')
 
   return (
     <div className="flex items-center gap-2">
       <Button
         variant="outline"
         size="icon-sm"
+        aria-label={zoomOutLabel}
+        title={zoomOutLabel}
         onClick={() => applyZoom(zoomLevel - ZOOM_STEP)}
         disabled={zoomLevel <= ZOOM_MIN}
       >
@@ -43,6 +47,8 @@ export function UIZoomControl(): React.JSX.Element {
       <Button
         variant="outline"
         size="icon-sm"
+        aria-label={zoomInLabel}
+        title={zoomInLabel}
         onClick={() => applyZoom(zoomLevel + ZOOM_STEP)}
         disabled={zoomLevel >= ZOOM_MAX}
       >

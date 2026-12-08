@@ -70,6 +70,13 @@ function QuickCommandRow({
   const editLabel = t('auto.components.settings.QuickCommandsPane.7d90fd5299', 'Edit {{value0}}', {
     value0: commandName
   })
+  const removeLabel = t(
+    'auto.components.settings.QuickCommandsPane.8764c6e9e4',
+    'Remove {{value0}}',
+    {
+      value0: commandName
+    }
+  )
 
   return (
     <div className="group/qc flex items-center gap-3 rounded-md px-2 py-2.5 transition-colors hover:bg-accent/60 focus-within:bg-accent/60">
@@ -138,11 +145,8 @@ function QuickCommandRow({
           type="button"
           variant="ghost"
           size="icon-sm"
-          aria-label={t(
-            'auto.components.settings.QuickCommandsPane.8764c6e9e4',
-            'Remove {{value0}}',
-            { value0: commandName }
-          )}
+          aria-label={removeLabel}
+          title={removeLabel}
           onClick={() => onRemove(command)}
           className="text-muted-foreground hover:text-destructive"
         >

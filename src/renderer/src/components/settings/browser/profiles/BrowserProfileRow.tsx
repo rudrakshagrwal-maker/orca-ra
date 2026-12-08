@@ -1,4 +1,4 @@
-import { Import, Loader2, Trash2 } from 'lucide-react'
+import { Import, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { emitBrowserCookieImportToast } from '@/lib/browser/cookies/browser-cookie-import-toast'
 import type {
@@ -121,25 +121,25 @@ export function BrowserProfileRow({
     ? `${BROWSER_FAMILY_LABELS[profile.source.browserFamily] ?? profile.source.browserFamily}${profile.source.profileName ? ` (${profile.source.profileName})` : ''}`
     : t('auto.components.settings.BrowserProfileRow.796d846483', 'No cookies imported')
 
-  // Use role=button because nested dropdown/trash buttons make a native button invalid and trigger hydration warnings.
+  // The row contains separate action buttons.
   return (
     <div
       role="button"
       tabIndex={0}
       onClick={onSelect}
       onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
+        if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
           e.preventDefault()
           onSelect()
         }
       }}
-      className={`flex w-full items-center gap-3 rounded-md border px-3 py-2.5 text-left transition-colors cursor-pointer ${
+      className={`flex w-full flex-wrap items-center gap-3 rounded-md border px-3 py-2.5 text-left transition-colors cursor-pointer ${
         isActive
           ? 'border-foreground/20 bg-accent/15'
           : 'border-border/70 hover:border-border hover:bg-accent/8'
       }`}
     >
-      <div className="min-w-0 flex-1">
+      <div className="min-w-24 flex-1">
         <div className="flex items-center gap-2">
           <span className="truncate text-sm font-medium">
             {translateBrowserSessionProfileLabel(profile.label, profile.id)}
@@ -152,7 +152,10 @@ export function BrowserProfileRow({
         </div>
         <p className="truncate text-[11px] text-muted-foreground">{sourceLabel}</p>
       </div>
-      <div className="flex shrink-0 items-center gap-1" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="ml-auto flex shrink-0 items-center gap-1"
+        onClick={(e) => e.stopPropagation()}
+      >
         <DropdownMenu
           onOpenChange={(open) => {
             if (open) {
@@ -222,8 +225,8 @@ export function BrowserProfileRow({
         {isDefault ? (
           <Button
             variant="ghost"
-            size="icon"
-            className="size-7 text-muted-foreground hover:text-destructive"
+            size="xs"
+            className="text-muted-foreground hover:text-destructive"
             disabled={!profile.source}
             onClick={async () => {
               const ok = await useAppStore.getState().clearDefaultSessionCookies()
@@ -237,13 +240,13 @@ export function BrowserProfileRow({
               }
             }}
           >
-            <Trash2 className="size-3" />
+            {t('settings.browser.profiles.clearCookies', 'Clear cookies')}
           </Button>
         ) : (
           <Button
             variant="ghost"
-            size="icon"
-            className="size-7 text-muted-foreground hover:text-destructive"
+            size="xs"
+            className="text-muted-foreground hover:text-destructive"
             onClick={async () => {
               const ok = await useAppStore.getState().deleteBrowserSessionProfile(profile.id)
               if (ok) {
@@ -257,7 +260,7 @@ export function BrowserProfileRow({
               }
             }}
           >
-            <Trash2 className="size-3" />
+            {t('settings.browser.profiles.removeProfile', 'Remove profile')}
           </Button>
         )}
       </div>

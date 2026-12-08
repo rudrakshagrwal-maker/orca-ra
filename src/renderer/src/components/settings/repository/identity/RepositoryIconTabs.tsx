@@ -1,7 +1,7 @@
 // RA: Remove unused surfaces and their startup dependencies from the lean fork.
 import { Suspense, useState } from 'react'
 import { toast } from 'sonner'
-import { Image, Link2 } from 'lucide-react';
+import { Image, Link2 } from 'lucide-react'
 import type { RepoIcon } from '../../../../../../shared/repo-icon'
 import { faviconUrlFromWebsite } from '../../../../../../shared/repo-icon'
 import { Button } from '../../../ui/button'
@@ -26,18 +26,16 @@ type RepositoryIconTabsProps = {
   initialTab: 'avatar' | 'icon' | 'emoji'
   selectedLucideName: string | null
   selectedEmoji: string
-  
+
   onSetIcon: (repoIcon: RepoIcon | null) => void
-  
 }
 
 export function RepositoryIconTabs({
   initialTab,
   selectedLucideName,
   selectedEmoji,
-  
-  onSetIcon,
-  
+
+  onSetIcon
 }: RepositoryIconTabsProps): React.JSX.Element {
   const t = useTranslate()
   const [website, setWebsite] = useState('')
@@ -102,8 +100,6 @@ export function RepositoryIconTabs({
       </TabsList>
 
       <TabsContent value="avatar" className="space-y-3">
-        
-        
         <Button
           type="button"
           variant="outline"
@@ -122,7 +118,8 @@ export function RepositoryIconTabs({
               'auto.components.settings.RepositoryIconPicker.03ca1a4e9b',
               'example.com'
             )}
-            className="h-9 text-sm"
+            aria-label={t('auto.components.settings.RepositoryIconPicker.website', 'Website URL')}
+            className="h-9 min-w-0 text-sm"
           />
           <Button
             type="button"
@@ -132,7 +129,7 @@ export function RepositoryIconTabs({
             onClick={handleUseWebsiteFavicon}
           >
             <Link2 className="size-3.5" />
-            {t('auto.components.settings.RepositoryIconPicker.cc1286e263', 'Favicon')}
+            {t('auto.components.settings.RepositoryIconPicker.useFavicon', 'Use favicon')}
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">
@@ -144,7 +141,7 @@ export function RepositoryIconTabs({
       </TabsContent>
 
       <TabsContent value="icon" className="space-y-3">
-        <div className="grid grid-cols-10 gap-1.5">
+        <div className="grid grid-cols-[repeat(auto-fill,2rem)] gap-1.5">
           {getRepoLucideIconOptions().map((option) => (
             <Tooltip key={option.name}>
               <TooltipTrigger asChild>
