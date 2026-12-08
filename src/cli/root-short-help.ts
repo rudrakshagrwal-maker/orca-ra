@@ -16,6 +16,7 @@ export const ROOT_SHORT_HELP = [
   '  terminal rename   Name a tab',
   '  agent launch      Launch an agent',
   '  agent             Inspect, wait for, or open an agent',
+  '  mcp               Connect agents and chats to Orca',
   '  do --list         List desktop actions',
   '  snapshot          List projects, workspaces, terminals, agents and layouts',
   '  panes             Inspect or arrange panes',
