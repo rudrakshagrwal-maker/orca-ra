@@ -26,6 +26,7 @@ const tuiAgent = z.custom<TuiAgent>(isTuiAgent)
 // Only public preferences belong here. Account data, migration flags and privileged actions have their own endpoints.
 export const desktopSettingSchemas = {
   agentStatusHooksEnabled: bool,
+  resumeAgentsAfterUsageLimits: bool,
   sleepIdleAgentsAfter: z.literal(IDLE_AGENT_SLEEP_MINUTES),
   agentWorkspaceTrustEnabled: bool,
   aiVaultSearch: AiVaultSearchSettingsSchema,

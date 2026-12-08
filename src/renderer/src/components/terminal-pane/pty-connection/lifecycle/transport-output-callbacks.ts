@@ -14,6 +14,7 @@ import type {
 import type { PtyDataMeta } from '../../pty-transport/delivery/pty-dispatcher'
 import type { PtyPaneStartup } from '../startup/pty-pane-startup'
 import type { ConnectPanePtySession } from '../connect-pane-pty-session'
+import { bindTerminalUsagePause } from '../../agent-status/terminal-usage-pause'
 
 export function bindCaptureTransportOutputCallbacks(session: ConnectPanePtySession): void {
   const ownerErrors = new Set<string>()
@@ -36,6 +37,9 @@ export function bindCaptureTransportOutputCallbacks(session: ConnectPanePtySessi
       generation === session.transportStreamGeneration &&
       // Queued stale callbacks cannot mutate a successor reusing the numeric pane slot.
       session.deps.paneTransportsRef.current.get(session.pane.id) === session.transport
+    session.terminalUsagePause?.dispose()
+    const usagePause = bindTerminalUsagePause(session, isCurrent)
+    session.terminalUsagePause = usagePause
     session.startupTiming?.finish('replaced')
     session.startupTiming = createTerminalStartupTiming({
       paneKey: session.cacheKey,
@@ -90,6 +94,7 @@ export function bindCaptureTransportOutputCallbacks(session: ConnectPanePtySessi
             }
             processExitState.detector.observe(data)
             session.dataCallback(data, meta, generation)
+            usagePause.observe(data)
           }
         },
         onReplayData: (data: string, meta?: PtyReplayDataMeta): void => {

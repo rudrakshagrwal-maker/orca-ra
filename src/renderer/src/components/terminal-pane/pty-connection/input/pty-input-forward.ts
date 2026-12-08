@@ -158,6 +158,12 @@ export function installPtyInputForward(session: ConnectPanePtySession): void {
   session.onDataDisposable = subscribeToTerminalInputData(
     session.pane.terminal,
     (data, wasUserInput) => {
+      if (
+        wasUserInput ||
+        (session.userInputActivityDisposable === null && !isPassiveTerminalInputReport(data))
+      ) {
+        session.terminalUsagePause?.cancel()
+      }
       const forward = wasUserInput ? forwardUserInput : forwardUnclassifiedInput
       if (session.deps.deferPtyInput) {
         session.deps.deferPtyInput(session.pane.id, data, forward)

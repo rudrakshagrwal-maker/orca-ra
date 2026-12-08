@@ -3,7 +3,7 @@ import { CircleSlash } from 'lucide-react'
 import type { ManagedPane } from '@/lib/pane-manager/pane-manager-types'
 import { useAppStore } from '@/store'
 import { makePaneKey } from '../../../../../shared/workspace-layout/stable-pane-id'
-import { RaAgentTile, raProgramName, raShortPath } from '../../ra-board/RaAgentMark'
+import { RaAgentTile, raProgramName } from '../../ra-board/RaAgentMark'
 import type { PaneCwdMap } from '../layout/split/resolve-split-cwd'
 
 export function TerminalPaneIdentity({
@@ -11,7 +11,6 @@ export function TerminalPaneIdentity({
   tabId,
   worktreeId,
   cwd,
-  homePath,
   paneCwdRef,
   branch,
   diff,
@@ -22,7 +21,6 @@ export function TerminalPaneIdentity({
   tabId: string
   worktreeId: string
   cwd: string
-  homePath?: string | null
   paneCwdRef: RefObject<PaneCwdMap>
   branch?: string
   diff?: { added: number; removed: number } | null
@@ -80,7 +78,7 @@ export function TerminalPaneIdentity({
       <button
         className="ra-pane-program"
         type="button"
-        title={title ?? name}
+        title={[title ?? name, pathTooltip].filter(Boolean).join('\n')}
         aria-label={`Edit pane title: ${title ?? name}`}
         onClick={(event) => {
           if (event.detail === 0) {
@@ -91,11 +89,6 @@ export function TerminalPaneIdentity({
       >
         {title || name}
       </button>
-      {path ? (
-        <span className="ra-pane-path" title={pathTooltip}>
-          {raShortPath(path, homePath)}
-        </span>
-      ) : null}
       {exitCode !== undefined ? (
         <span className="ra-pane-exited" title={`Exit code ${exitCode}`}>
           <CircleSlash size={11} aria-hidden />

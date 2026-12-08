@@ -27,6 +27,9 @@
   --ra-main-faint: var(--ra-chrome-icon);
   --ra-pane-radius: var(--radius);
   --ra-pane-gap: 6px;
+  --ra-tab-strip-height: 36px;
+  --ra-tab-action-size: 28px;
+  --ra-tab-strip-padding: calc((var(--ra-tab-strip-height) - var(--ra-tab-action-size)) / 2);
 }
 
 .ra-needs-dot {
@@ -82,7 +85,7 @@
 
 .ra-main [data-tab-group-strip-id] {
   margin-bottom: var(--ra-pane-gap);
-  height: 36px;
+  height: var(--ra-tab-strip-height);
   border: 0;
   background: transparent;
   -webkit-app-region: drag;
@@ -97,7 +100,7 @@
 
 .ra-topbar-actions {
   display: flex;
-  height: 36px;
+  height: var(--ra-tab-strip-height);
   margin-inline-start: auto;
   align-items: center;
   gap: 4px;
@@ -114,6 +117,18 @@
 }
 
 .ra-topbar-actions .ra-tab-create-target:empty {
+  display: none;
+}
+
+.ra-tab-create-target,
+.ra-group-actions {
+  display: flex;
+  align-items: center;
+}
+
+.workspace-shell[data-workspace-topbar]
+  [data-ra-top-edge-right]:has(.ra-tab-actions-button)
+  .ra-group-actions {
   display: none;
 }
 
@@ -374,10 +389,10 @@
 }
 
 .ra-pane-header.pane-title-bar:not([data-active-pane])
-  :is(.ra-pane-program, .ra-pane-path, .ra-agent-mark, .ra-pane-exited),
+  :is(.ra-pane-program, .ra-agent-mark, .ra-pane-exited),
 [data-ra-group-focused='false']
   .ra-pane-header
-  :is(.ra-pane-program, .ra-pane-path, .ra-agent-mark, .ra-pane-exited) {
+  :is(.ra-pane-program, .ra-agent-mark, .ra-pane-exited) {
   opacity: 0.4;
 }
 
@@ -442,17 +457,11 @@
   color: var(--ra-main-text);
 }
 
-.ra-pane-path,
 .ra-board-agent-title {
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-
-.ra-pane-path {
-  color: var(--ra-main-muted);
-  font-size: 12px;
 }
 
 .ra-pane-spacer {
@@ -521,12 +530,14 @@
 }
 
 .ra-tabbar {
+  align-items: center;
   gap: 4px;
   padding: 0 4px;
   color: var(--ra-main-text);
 }
 
 .ra-tabbar .terminal-tab-strip {
+  align-items: center;
   gap: 4px;
   border: 0;
 }
@@ -559,7 +570,7 @@
 .ra-tabbar [data-tab-strip-slot] [data-active] {
   gap: 7px;
   padding: 0 8px 0 5px;
-  height: 27px;
+  height: calc(var(--ra-tab-strip-height) - 2 * var(--ra-tab-strip-padding));
   margin-block: auto;
   border: 1px solid transparent;
   border-radius: calc(var(--radius) - 1px);
@@ -589,15 +600,16 @@
   outline-offset: -1px;
 }
 
-.ra-tab-path {
-  color: var(--ra-main-muted);
-  font-size: 12px;
+.ra-usage-pause {
+  flex: none;
+  color: var(--workbench-muted);
+  white-space: nowrap;
 }
 
-.ra-tab-label:has(.ra-tab-path) {
-  padding-inline-end: 8px;
-  text-overflow: clip;
-  mask-image: linear-gradient(90deg, black calc(100% - 8px), transparent);
+.ra-tab-label:has(.ra-usage-pause) {
+  display: flex;
+  align-items: center;
+  gap: 5px;
 }
 
 .ra-tabbar [data-tab-close-button] {
@@ -612,16 +624,36 @@
   opacity: 1;
 }
 
-.ra-tab-add {
+.ra-tab-add,
+.ra-tab-actions-button {
   display: grid;
-  width: 28px;
-  height: 28px;
   flex: none;
   place-items: center;
   align-self: center;
   border-radius: 6px;
   color: var(--ra-main-faint);
   -webkit-app-region: no-drag;
+}
+
+.ra-tab-add,
+.ra-tab-actions-button,
+.ra-group-actions button,
+.ra-topbar-actions .ra-side-icon {
+  width: var(--ra-tab-action-size);
+  height: var(--ra-tab-action-size);
+}
+
+.ra-tab-actions-button {
+  opacity: 0;
+}
+
+.ra-tabbar [data-active]:is(:hover, :focus-within) .ra-tab-actions-button {
+  opacity: 1;
+}
+
+.ra-tab-actions-button:is(:hover, :focus-visible) {
+  background: var(--ra-raised);
+  color: var(--foreground);
 }
 
 .ra-tab-glyph {

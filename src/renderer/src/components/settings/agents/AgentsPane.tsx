@@ -84,6 +84,15 @@ export function AgentsPane({
         />
         <AgentStatusHooksSetting settings={settings} updateSettings={updateSettings} />
         <SettingsSwitchRow
+          label="Resume agents after usage limits"
+          checked={settings.resumeAgentsAfterUsageLimits !== false}
+          onChange={() =>
+            updateSettings({
+              resumeAgentsAfterUsageLimits: settings.resumeAgentsAfterUsageLimits === false
+            })
+          }
+        />
+        <SettingsSwitchRow
           label={getClaudeSubagentNavigationTitle(t)}
           description={getClaudeSubagentNavigationDescription(t)}
           checked={settings.claudeSubagentNavigationEnabled !== false}

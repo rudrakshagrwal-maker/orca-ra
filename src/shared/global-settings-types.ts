@@ -401,6 +401,7 @@ export type GlobalSettings = GlobalSettingsBase & {
   agentYoloDefaultsMigrated?: boolean
   /** Why: disabling must persist so startup doesn't reinstall global agent hook entries the user just removed. */
   agentStatusHooksEnabled: boolean
+  resumeAgentsAfterUsageLimits?: boolean
   /** Local agent-state-rules.json replaces downloaded/bundled rules for testing. */
   agentStateRulesPath?: string | null
   /** Off ignores downloads/cache and uses bundled rules or local override; absent means on. */
