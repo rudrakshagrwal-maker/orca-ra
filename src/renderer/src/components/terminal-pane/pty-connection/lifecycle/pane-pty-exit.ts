@@ -100,6 +100,7 @@ export function bindPanePtyExit(session: ConnectPanePtySession): void {
     }
     session.handledExitPtyId = ptyId
     noteHiddenAgentResumePtyEnded(session)
+    session.terminalUsagePause?.dispose()
     const processExitState =
       session.processExitStateByPtyId.get(ptyId) ?? session.currentProcessExitState
     session.processExitStateByPtyId.delete(ptyId)

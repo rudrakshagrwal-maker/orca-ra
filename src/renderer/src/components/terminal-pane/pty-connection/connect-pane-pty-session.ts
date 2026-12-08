@@ -5,6 +5,7 @@ import type { PtyTransport } from '../pty-transport/pty-transport-types'
 import type { TerminalIdleCursorReset } from '../emulation/terminal-idle-cursor-reset'
 import type { TerminalStreamPosition } from '../pty-transport/delivery/terminal-stream-position'
 import type { PtyDataMeta } from '../pty-transport/delivery/pty-dispatcher'
+import type { bindTerminalUsagePause } from '../agent-status/terminal-usage-pause'
 
 // Extracted installers share the closure’s mutable bindings through this bag without changing call order.
 export type ConnectPanePtySession = {
@@ -13,6 +14,7 @@ export type ConnectPanePtySession = {
   deps: PtyConnectionDeps
   // Why typed: every PTY write must name its input kind, and the bag's `any` would hide a missing one.
   transport: PtyTransport
+  terminalUsagePause?: ReturnType<typeof bindTerminalUsagePause>
   hiddenOutputRestoreUnhideSeq: number | null
   idleCursorReset: TerminalIdleCursorReset
   streamPosition: TerminalStreamPosition

@@ -7,6 +7,7 @@ import CacheTimer, { usePromptCacheCountdownForPane } from './workspace-card/act
 import { CopyTabIdMenuItem } from '../tab-bar/CopyTabIdMenuItem'
 import { parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import { useAppStore } from '@/store'
+import { useTerminalUsagePause } from '../terminal-pane/agent-status/terminal-usage-pause'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -63,7 +64,8 @@ export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
   cachePaneKey,
   activity
 }: Props): React.JSX.Element {
-  const needsYou = dotState !== undefined && raNeedsYou(dotState)
+  const usagePause = useTerminalUsagePause(paneKey)
+  const needsYou = !usagePause && dotState !== undefined && raNeedsYou(dotState)
   const cacheTimer = usePromptCacheCountdownForPane(
     cachePaneKey ?? '',
     Boolean(cachePaneKey && !activationDisabled && agentType === 'claude')
@@ -74,7 +76,7 @@ export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
     workspaceName,
     worktreeName,
     path,
-    dotState && agentStateLabel(dotState),
+    usagePause ?? (dotState && agentStateLabel(dotState)),
     question
   ]
     .filter(Boolean)
@@ -113,7 +115,7 @@ export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
           <RaPaneIconStack tabId={dragTabId} paneKey={paneKey}>
             <RaAgentTile agent={agentType} size={15} />
           </RaPaneIconStack>
-          {needsYou || (!activity && isUnvisited) ? (
+          {needsYou || (!usagePause && !activity && isUnvisited) ? (
             <span
               className={needsYou ? 'ra-needs-dot' : 'ra-needs-dot ra-unread-dot'}
               role="img"
@@ -126,9 +128,10 @@ export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
             <span className="ra-agent-title">
               {activity ? (terminalTitle ?? displayLabel) : displayLabel}
             </span>
+            {usagePause ? <span className="ra-usage-pause">{usagePause}</span> : null}
             {worktreeName ? <span className="ra-agent-worktree">{worktreeName}</span> : null}
           </span>
-          {activity ? (
+          {!usagePause && activity ? (
             <span className="ra-activity-meta">
               <span data-activity-status={activity.session ? undefined : activity.status}>
                 {activity.session ?? activity.status}
@@ -136,15 +139,17 @@ export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
               <span>{activity.age}</span>
             </span>
           ) : null}
-          {activity?.message ? (
+          {!usagePause && activity?.message ? (
             <span className="ra-activity-message" title={activity.message}>
               {activity.message}
             </span>
           ) : null}
         </span>
       </button>
-      {cacheTimer ? <CacheTimer {...cacheTimer} className="ra-sidebar-cache-timer" /> : null}
-      {!activity && dotState === 'working' ? (
+      {!usagePause && cacheTimer ? (
+        <CacheTimer {...cacheTimer} className="ra-sidebar-cache-timer" />
+      ) : null}
+      {!usagePause && !activity && dotState === 'working' ? (
         <AgentStateDot state="working" className="ra-row-state" />
       ) : null}
       {onClose ? (

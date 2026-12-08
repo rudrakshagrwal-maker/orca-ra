@@ -5,6 +5,10 @@ import { useWindowStreamVisible } from '@/hooks/use-window-stream-visibility'
 import { useActiveAccountOwner } from '@/runtime/provider-accounts/ownership/use-active-account-owner'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { useAppStore } from '@/store/index'
+import {
+  recordTerminalUsageSample,
+  terminalUsageOwnerKey
+} from '../terminal-pane/agent-status/terminal-usage-pause'
 
 const LOCAL_TARGET: RuntimeClientTarget = { kind: 'local' }
 const STARTUP_REFRESH_DELAY_MS = 1000
@@ -13,18 +17,9 @@ const POLL_INTERVAL_MS = 15 * 60_000
 export function useSidebarAgentUsage(): RateLimitState | null {
   const visible = useWindowStreamVisible(0)
   const { target, wslHostDistro } = useActiveAccountOwner(LOCAL_TARGET)
-  const selectionKey = useAppStore((state) =>
-    JSON.stringify([
-      state.settings?.activeClaudeManagedAccountId,
-      state.settings?.activeClaudeManagedAccountIdsByRuntime,
-      state.settings?.activeCodexManagedAccountId,
-      state.settings?.activeCodexManagedAccountIdsByRuntime,
-      state.settings?.localAccountRuntime,
-      state.settings?.localAccountWslDistro,
-      state.settings?.localWindowsRuntimeDefault
-    ])
+  const ownerKey = useAppStore((state) =>
+    terminalUsageOwnerKey(target, wslHostDistro, state.settings)
   )
-  const ownerKey = JSON.stringify([target, wslHostDistro, selectionKey])
   const lastRead = useRef<{ ownerKey: string; time: number } | null>(null)
   const [snapshot, setSnapshot] = useState<{
     ownerKey: string
@@ -53,11 +48,13 @@ export function useSidebarAgentUsage(): RateLimitState | null {
         .then(
           (result) => {
             if (!abort.signal.aborted) {
+              recordTerminalUsageSample(ownerKey, result.rateLimits ?? null)
               setSnapshot({ ownerKey, usage: result.rateLimits ?? null })
             }
           },
           () => {
             if (!abort.signal.aborted) {
+              recordTerminalUsageSample(ownerKey, null)
               setSnapshot({ ownerKey, usage: null })
             }
           }

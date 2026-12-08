@@ -10,8 +10,6 @@ import { formatAgentToolPreview } from '@/lib/agent-status/presentation/agent-ro
 import { parseAskFromStatus } from '../../../../shared/native-chat/input/native-chat-ask'
 import { parseNativeChatApprovalEnvelope } from '../../../../shared/native-chat/input/native-chat-approval-envelope'
 import { formatAgentTypeLabel } from '../../../../shared/agent-status/presentation/agent-type-label'
-import { collapseHomePath } from '../../../../shared/bundled-skill-locations'
-import { resolveTildePath } from '../../../../shared/file-links/file-link-path-normalization'
 import { collectLeafIds } from '../../../../shared/workspace-layout/terminal-pane-layout-tree'
 import { isTerminalLeafId, makePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import './ra-main.css'
@@ -21,15 +19,6 @@ export function raProgramName(agent?: string | null): string {
     return 'Claude Code'
   }
   return agent && agent !== 'shell' ? formatAgentTypeLabel(agent) : 'Terminal'
-}
-
-export function raShortPath(path: string, homePath?: string | null): string {
-  const normalized = path.replaceAll(/\\/g, '/')
-  const home = homePath?.replaceAll(/\\/g, '/') ?? resolveTildePath('~/', normalized)
-  if (!home) {
-    return normalized
-  }
-  return normalized === home ? '~' : collapseHomePath(normalized, home)
 }
 
 export function RaAgentTile({

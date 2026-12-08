@@ -26,7 +26,6 @@ type TerminalPaneHeaderOverlayProps = {
   tabId: string
   worktreeId: string
   cwd: string
-  homePath?: string | null
   paneCwdRef: RefObject<PaneCwdMap>
   /** Used by ephemeral one-off command terminals that omit the header affordance. */
   showSplitButton?: boolean
@@ -66,7 +65,6 @@ export default function TerminalPaneHeaderOverlay({
   tabId,
   worktreeId,
   cwd,
-  homePath,
   paneCwdRef,
   showSplitButton = true,
   isTabPinned,
@@ -197,7 +195,6 @@ export default function TerminalPaneHeaderOverlay({
                   worktreeId={worktreeId}
                   cwd={cwd}
                   paneCwdRef={paneCwdRef}
-                  homePath={homePath}
                   branch={branch}
                   diff={diff}
                   title={title}
