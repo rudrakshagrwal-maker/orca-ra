@@ -24226,8 +24226,8 @@
   "keybindings": {
     "title": {
       "worktreePalette": "Switch worktree",
-      "worktreeNavigateUp": "Previous worktree",
-      "worktreeNavigateDown": "Next worktree",
+      "worktreeNavigateUp": "Previous project with active agents",
+      "worktreeNavigateDown": "Next project with active agents",
       "workspaceCreate": "Create worktree",
       "workspaceRename": "Rename worktree",
       "voiceDictation": "Dictation",

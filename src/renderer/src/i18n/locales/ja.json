@@ -22364,8 +22364,8 @@
   "keybindings": {
     "title": {
       "worktreePalette": "ワークツリーを切り替え",
-      "worktreeNavigateUp": "前のワークツリー",
-      "worktreeNavigateDown": "次のワークツリー",
+      "worktreeNavigateUp": "稼働中のエージェントがいる前のプロジェクト",
+      "worktreeNavigateDown": "稼働中のエージェントがいる次のプロジェクト",
       "workspaceCreate": "ワークツリーを作成",
       "workspaceRename": "ワークツリー名を変更",
       "voiceDictation": "ディクテーション",

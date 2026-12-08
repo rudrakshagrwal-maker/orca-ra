@@ -1,7 +1,6 @@
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { terminalTabHasUnreadActivity } from '../tab-bar/terminal-tab-activity-status'
-import { getVisibleSidebarHostIdSet } from '../../../../shared/sidebar-list/host-filtering'
 import { SCROLL_TO_CURRENT_WORKSPACE_REVEAL_REQUEST_EVENT } from '@/lib/workspace/navigation/scroll-to-current-workspace-status'
 import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
@@ -17,22 +16,25 @@ import { useSidebarAgentRows } from './use-sidebar-agent-rows'
 import {
   showSidebarProjects,
   useSidebarActivity,
-  useSidebarBoardOpen
+  useSidebarBoardOpen,
+  useSidebarDisplayCommands
 } from './use-sidebar-agent-shortcuts'
 import { buildSidebarAgentTree } from './sidebar-agent-tree'
 import { buildSidebarAgentList, buildSidebarProjects, type SidebarRow } from './sidebar-agent-list'
+import { getSidebarProjectScope, sortSidebarProjectsByRecent } from './sidebar-project-order'
 import { selectRaProjectState } from './ra-project-rows'
 import { useSidebarHostScopeOptions } from './worktree-list/controls/use-sidebar-host-scope-options'
 import { SidebarAgentRows, sidebarAgentRowMatchesSearch } from './SidebarAgentRows'
 import SidebarToolbar from './SidebarToolbar'
 import { SidebarAgentToolbar } from './SidebarAgentToolbar'
-import { SidebarAgentGroups, type SIDEBAR_AGENT_GROUPS as GROUPS } from './SidebarAgentGroups'
+import { SidebarAgentGroups } from './SidebarAgentGroups'
 import { SidebarAgentSearch } from './SidebarAgentSearch'
 import type { AddRemoteHostMode } from './host-admission/ssh/AddRemoteHostDialog'
 import { activateWorktreeAgentPane } from './workspace-card/activity/use-worktree-agent-activation'
 import { activateRetainedAgentRow } from './workspace-card/activity/activate-retained-agent-row'
 import { getFocusedAgentPaneKeyForWorktree } from './workspace-card/activity/focused-agent-row-highlight'
 import { showWorkspaceTabsInSidebar } from '@/app-shell/chrome/workspace-tabs-chrome'
+import type { SidebarAgentGrouping } from '../../../../shared/ui-chrome-types'
 
 export default function SidebarAgentSection({
   children,
@@ -97,7 +99,8 @@ const SidebarAgentList = memo(function SidebarAgentList({
   const unreadAgentCompletionPanes = useAppStore((s) => s.unreadAgentCompletionPanes)
   const collapsed = useAppStore((s) => s.collapsedGroups)
   const toggleCollapsed = useAppStore((s) => s.toggleCollapsedGroup)
-  const [group, setGroup] = useState<(typeof GROUPS)[number]>('Machine')
+  const group = useAppStore((s) => s.sidebarAgentGrouping)
+  const setGroup = useAppStore((s) => s.setSidebarAgentGrouping)
   const listNode = useRef<HTMLDivElement>(null)
   const { statusOpen, setStatusOpen, toggleActivity } = useSidebarActivity(listNode, tabsAbove)
   const sidebarOpen = useAppStore((s) => s.sidebarOpen)
@@ -112,33 +115,20 @@ const SidebarAgentList = memo(function SidebarAgentList({
     setQuery('')
   }, [])
   const changeGroup = useCallback(
-    (next: (typeof GROUPS)[number]): void => {
+    (next: SidebarAgentGrouping): void => {
       showWorkspaceTabsInSidebar()
       setStatusOpen(false)
       setGroup(next)
     },
-    [setStatusOpen]
+    [setGroup, setStatusOpen]
   )
-  useEffect(() => {
-    const change = (event: Event): void => {
-      const { detail } = event as CustomEvent<{
-        enabled?: boolean
-        grouping?: 'session' | 'priority'
-        group?: (typeof GROUPS)[number]
-      }>
-      if (detail.group) changeGroup(detail.group)
-      if (detail.grouping) setActivityGrouping(detail.grouping)
-      if (detail.enabled !== undefined) {
-        showSidebarProjects()
-        if (detail.enabled && !tabsAbove) useAppStore.getState().setSidebarOpen(true)
-        if (!detail.enabled) closeSearch()
-        setStatusOpen(detail.enabled)
-      }
-      event.preventDefault()
-    }
-    window.addEventListener('orca:set-sidebar-display', change)
-    return () => window.removeEventListener('orca:set-sidebar-display', change)
-  }, [changeGroup, closeSearch, setStatusOpen, tabsAbove])
+  useSidebarDisplayCommands({
+    changeGroup,
+    closeSearch,
+    setActivityGrouping,
+    setStatusOpen,
+    tabsAbove
+  })
   const [retired, setRetired] = useState<ReadonlyMap<string, number>>(new Map())
   const [hostDialog, setHostDialog] = useState<AddRemoteHostMode | null>(null)
   const allOpen = useSidebarBoardOpen()
@@ -165,27 +155,11 @@ const SidebarAgentList = memo(function SidebarAgentList({
       ),
     [hostOptions, inputs, projectState, sleeping, tree, windowsShell, worktrees]
   )
-  const activeRepoFilter = projectState.filterRepoIds.filter((id) =>
-    projectState.repos.some((repo) => repo.id === id)
-  )
-  const hostFilter = getVisibleSidebarHostIdSet(projectState.hostIds, projectState.hostScope)
-  const includesHost = (id: string | null): boolean =>
-    !hostFilter ||
-    (id !== null &&
-      hosts.some(
-        (host) =>
-          host.id === id &&
-          (hostFilter.has(host.id) || host.aliasHostIds?.some((alias) => hostFilter.has(alias)))
-      ))
   const allProjects = useMemo(
     () => buildSidebarProjects(projectState, worktrees, hostOptions),
     [hostOptions, projectState, worktrees]
   )
-  const excludedProjects = new Set(
-    projectState.repos
-      .filter((repo) => activeRepoFilter.length && !activeRepoFilter.includes(repo.id))
-      .map((repo) => repo.id)
-  )
+  const { includesHost, excludedProjects } = getSidebarProjectScope(projectState, hosts)
   const projects = allProjects.filter(
     (project) => includesHost(project.hostId) && !excludedProjects.has(project.id)
   )
@@ -221,11 +195,7 @@ const SidebarAgentList = memo(function SidebarAgentList({
     )
   }
   if (projectState.projectOrderBy === 'recent') {
-    const latest = new Map<string, number>()
-    for (const row of matches) {
-      latest.set(row.companyId, Math.max(latest.get(row.companyId) ?? 0, row.timestamp))
-    }
-    projects.sort((a, b) => (latest.get(b.id) ?? 0) - (latest.get(a.id) ?? 0))
+    sortSidebarProjectsByRecent(projects, matches)
   }
   const needsYou = available
     .filter((row) => !row.closed && row.state === 'Needs you')
@@ -321,7 +291,7 @@ const SidebarAgentList = memo(function SidebarAgentList({
       const element = selected ?? heading
       element?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
     })
-  }, [allProjects, setStatusOpen, toggleCollapsed, worktrees])
+  }, [allProjects, setGroup, setStatusOpen, toggleCollapsed, worktrees])
 
   useEffect(() => {
     window.addEventListener(SCROLL_TO_CURRENT_WORKSPACE_REVEAL_REQUEST_EVENT, reveal)

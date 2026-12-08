@@ -9,6 +9,7 @@ import type {
   AgentActivityDisplayMode,
   ManualRepoOrderEntry,
   ProjectOrderBy,
+  SidebarAgentGrouping,
   StatusBarItem,
   WorktreeCardMode,
   WorktreeCardProperty,
@@ -33,6 +34,8 @@ export type UISlicePreferences = {
   setSidebarAgentsHeight: (height: number | null) => void
   sidebarView: 'projects' | 'files' | 'search' | 'tasks'
   setSidebarView: (view: UISlicePreferences['sidebarView']) => void
+  sidebarAgentGrouping: SidebarAgentGrouping
+  setSidebarAgentGrouping: (grouping: SidebarAgentGrouping) => void
   gitGraphFiltersByWorktree?: PersistedUIState['gitGraphFiltersByWorktree']
   /** Which list the sidebar body shows. Navigator-only; does not change the active view. */
   sidebarBody: 'workspaces' | 'agents'

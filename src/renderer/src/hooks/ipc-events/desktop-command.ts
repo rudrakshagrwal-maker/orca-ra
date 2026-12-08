@@ -7,7 +7,10 @@ import {
 } from '@/store/workspaces/catalog/workspace-record-fields'
 import { dispatchAppCommand } from '@/lib/app-commands/app-command-dispatch'
 import { dispatchWorkspaceTabCommand } from '@/lib/workspace/tabs/workspace-tab-commands'
-import { resolveRaProjectWorkspace } from '@/components/sidebar/ra-project-rows'
+import {
+  resolveActiveAgentProject,
+  resolveRaProjectWorkspace
+} from '@/components/sidebar/ra-project-rows'
 import { activateAndRevealWorkspaceWithOutcome } from '@/lib/workspace/activation/worktree-activation'
 import { useAppStore } from '@/store'
 import { openProjectBoard } from '@/lib/editor/file-operations/open-project-board'
@@ -154,12 +157,20 @@ async function runRegisteredAction(id: string, args: Record<string, string>): Pr
 }
 
 function focusProject(selection: number | 'up' | 'down'): { workspaceId: string } {
-  const workspaceId = resolveRaProjectWorkspace(useAppStore.getState(), selection)
+  const state = useAppStore.getState()
+  const target =
+    typeof selection === 'number'
+      ? { workspaceId: resolveRaProjectWorkspace(state, selection), executionHostId: undefined }
+      : resolveActiveAgentProject(state, selection)
+  const workspaceId = target?.workspaceId
   if (
     !workspaceId ||
     !(
       'opened' in
-      activateAndRevealWorkspaceWithOutcome(workspaceId, { navigationIntent: 'user-open' })
+      activateAndRevealWorkspaceWithOutcome(workspaceId, {
+        executionHostId: target?.executionHostId,
+        navigationIntent: 'user-open'
+      })
     )
   ) {
     throw new Error('No workspace is available at that position.')

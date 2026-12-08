@@ -23033,8 +23033,8 @@
   "keybindings": {
     "title": {
       "worktreePalette": "Cambiar de worktree",
-      "worktreeNavigateUp": "Worktree anterior",
-      "worktreeNavigateDown": "Worktree siguiente",
+      "worktreeNavigateUp": "Proyecto anterior con agentes activos",
+      "worktreeNavigateDown": "Siguiente proyecto con agentes activos",
       "workspaceCreate": "Crear worktree",
       "workspaceRename": "Renombrar worktree",
       "voiceDictation": "Dictado",

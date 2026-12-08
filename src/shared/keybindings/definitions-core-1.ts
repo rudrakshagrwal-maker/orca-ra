@@ -81,20 +81,28 @@ export const KEYBINDING_DEFINITION_CORE_1: readonly KeybindingDefinition[] = [
 
   {
     id: 'worktree.navigateUp',
-    title: 'Previous worktree',
+    title: 'Previous project with active agents',
     group: 'Global',
     scope: 'global',
-    searchKeywords: ['shortcut', 'global', 'worktree', 'previous', 'up'],
+    searchKeywords: [
+      'shortcut',
+      'global',
+      'worktree',
+      'project',
+      'active agents',
+      'previous',
+      'up'
+    ],
     defaultBindings: platformBindings(['Mod+Shift+ArrowUp']),
     // Why: default Mod+Shift+Up is the field's select-to-start.
     allowInTextField: 'non-default-chords'
   },
   {
     id: 'worktree.navigateDown',
-    title: 'Next worktree',
+    title: 'Next project with active agents',
     group: 'Global',
     scope: 'global',
-    searchKeywords: ['shortcut', 'global', 'worktree', 'next', 'down'],
+    searchKeywords: ['shortcut', 'global', 'worktree', 'project', 'active agents', 'next', 'down'],
     defaultBindings: platformBindings(['Mod+Shift+ArrowDown']),
     // Why: default Mod+Shift+Down is the field's select-to-end.
     allowInTextField: 'non-default-chords'

@@ -24,6 +24,8 @@ export function createUiAgentActions(
   UISlice,
   | 'sidebarOpen'
   | 'sidebarWidth'
+  | 'sidebarAgentGrouping'
+  | 'setSidebarAgentGrouping'
   | 'toggleSidebar'
   | 'setSidebarOpen'
   | 'setSidebarWidth'
@@ -46,6 +48,8 @@ export function createUiAgentActions(
     ...createUiActivityActions(set, get),
     sidebarOpen: true,
     sidebarWidth: 280,
+    sidebarAgentGrouping: 'Machine',
+    setSidebarAgentGrouping: (sidebarAgentGrouping) => set({ sidebarAgentGrouping }),
     toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
     setSidebarOpen: (open) => set({ sidebarOpen: open }),
     setSidebarWidth: (width) => set({ sidebarWidth: width }),

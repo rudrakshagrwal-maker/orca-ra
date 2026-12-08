@@ -22634,8 +22634,8 @@
   "keybindings": {
     "title": {
       "worktreePalette": "Worktree değiştir",
-      "worktreeNavigateUp": "Önceki worktree",
-      "worktreeNavigateDown": "Sonraki worktree",
+      "worktreeNavigateUp": "Etkin ajanları olan önceki proje",
+      "worktreeNavigateDown": "Etkin ajanları olan sonraki proje",
       "workspaceCreate": "Worktree oluştur",
       "workspaceRename": "Worktree'yi yeniden adlandır",
       "voiceDictation": "Dikte",
