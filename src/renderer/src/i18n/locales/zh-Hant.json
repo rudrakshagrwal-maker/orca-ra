@@ -22330,8 +22330,8 @@
   "keybindings": {
     "title": {
       "worktreePalette": "切換工作樹",
-      "worktreeNavigateUp": "上一個工作樹",
-      "worktreeNavigateDown": "下一個工作樹",
+      "worktreeNavigateUp": "上一個有活躍代理的專案",
+      "worktreeNavigateDown": "下一個有活躍代理的專案",
       "workspaceCreate": "建立工作樹",
       "workspaceRename": "重新命名工作樹",
       "voiceDictation": "聽寫",

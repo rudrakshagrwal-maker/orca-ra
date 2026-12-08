@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { useAppStore } from '@/store'
+import type { SidebarAgentGrouping } from '../../../../shared/ui-chrome-types'
 
 const OPEN_BOARD = 'ra:open-all-agents'
 const CLOSE_BOARD = 'ra:close-all-agents'
@@ -58,4 +59,47 @@ export function useSidebarActivity(listNode: RefObject<HTMLDivElement | null>, t
     return () => animation?.cancel()
   }, [listNode, statusOpen])
   return { statusOpen, setStatusOpen, toggleActivity }
+}
+
+export function useSidebarDisplayCommands({
+  changeGroup,
+  closeSearch,
+  setActivityGrouping,
+  setStatusOpen,
+  tabsAbove
+}: {
+  changeGroup: (group: SidebarAgentGrouping) => void
+  closeSearch: () => void
+  setActivityGrouping: (grouping: 'session' | 'priority') => void
+  setStatusOpen: (open: boolean) => void
+  tabsAbove: boolean
+}): void {
+  useEffect(() => {
+    const change = (event: Event): void => {
+      const { detail } = event as CustomEvent<{
+        enabled?: boolean
+        grouping?: 'session' | 'priority'
+        group?: SidebarAgentGrouping
+      }>
+      if (detail.group) {
+        changeGroup(detail.group)
+      }
+      if (detail.grouping) {
+        setActivityGrouping(detail.grouping)
+      }
+      if (detail.enabled !== undefined) {
+        showSidebarProjects()
+        if (detail.enabled && !tabsAbove) {
+          useAppStore.getState().setSidebarOpen(true)
+        }
+        if (!detail.enabled) {
+          closeSearch()
+        }
+        setStatusOpen(detail.enabled)
+      }
+      event.preventDefault()
+    }
+    window.addEventListener('orca:set-sidebar-display', change)
+    return () => window.removeEventListener('orca:set-sidebar-display', change)
+  }, [changeGroup, closeSearch, setActivityGrouping, setStatusOpen, tabsAbove])
 }

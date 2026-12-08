@@ -22757,8 +22757,8 @@
   "keybindings": {
     "title": {
       "worktreePalette": "切换工作树",
-      "worktreeNavigateUp": "上一个工作树",
-      "worktreeNavigateDown": "下一个工作树",
+      "worktreeNavigateUp": "上一个有活跃代理的项目",
+      "worktreeNavigateDown": "下一个有活跃代理的项目",
       "workspaceCreate": "创建工作树",
       "workspaceRename": "重命名工作树",
       "voiceDictation": "听写",

@@ -22,6 +22,7 @@ import {
   type SidebarRow,
   type buildSidebarProjects
 } from './sidebar-agent-list'
+import { groupSidebarProjectsByHost } from './sidebar-project-order'
 import { pairSidebarMachine, sidebarMachineName } from './SidebarToolbar'
 import type { AddRemoteHostMode } from './host-admission/ssh/AddRemoteHostDialog'
 import type { SidebarHostOption } from './worktree-list/controls/sidebar-host-options'
@@ -56,7 +57,6 @@ export function SidebarAgentGroups({
   const toggleCollapsed = useAppStore((s) => s.toggleCollapsedGroup)
   const [revealedDone, setRevealedDone] = useState<ReadonlySet<string>>(new Set())
   const today = useNowSnapshot(30_000, startOfDay, group === 'Time')
-  const listedHosts = new Set<string>(hosts.map((host) => host.id))
   const repos = useAppStore((state) => state.repos)
   const repoById = new Map(repos.map((repo) => [repo.id, repo]))
   const projectIcon = (id: string) => {
@@ -150,9 +150,7 @@ export function SidebarAgentGroups({
     projects,
     !search && !activityOnly
   )
-  const projectsByHost = Map.groupBy(groupedProjects, ({ hostId }) =>
-    hostId && listedHosts.has(hostId) ? hostId : 'unknown-host'
-  )
+  const projectsByHost = groupSidebarProjectsByHost(groupedProjects, hosts)
   const unlisted = projectsByHost.get('unknown-host') ?? []
   function openAgentBar(workspaceId: string): void {
     window.dispatchEvent(new CustomEvent('ra:open-new-agent', { detail: { workspaceId } }))

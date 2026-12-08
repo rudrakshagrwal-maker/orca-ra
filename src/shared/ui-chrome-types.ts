@@ -107,6 +107,8 @@ export type RightSidebarTab =
   | `plugin:${string}`
 export type ActiveRightSidebarTab = Exclude<RightSidebarTab, 'search'>
 export type RightSidebarExplorerView = 'files' | 'search'
+
+export type SidebarAgentGrouping = 'Machine' | 'Company' | 'State' | 'Time'
 export type ActivityBarPosition = 'top' | 'side'
 
 export type ProjectOrderBy = 'manual' | 'recent'

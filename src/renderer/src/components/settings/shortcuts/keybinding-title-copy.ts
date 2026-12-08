@@ -31,9 +31,9 @@ const STATIC_TITLE_COPY = {
   'app.forceReload': () => translate('keybindings.title.8a1982d598', 'Force reload'),
   'worktree.palette': () => translate('keybindings.title.worktreePalette', 'Switch worktree'),
   'worktree.navigateUp': () =>
-    translate('keybindings.title.worktreeNavigateUp', 'Previous worktree'),
+    translate('keybindings.title.worktreeNavigateUp', 'Previous project with active agents'),
   'worktree.navigateDown': () =>
-    translate('keybindings.title.worktreeNavigateDown', 'Next worktree'),
+    translate('keybindings.title.worktreeNavigateDown', 'Next project with active agents'),
   'workspace.create': () => translate('keybindings.title.workspaceCreate', 'Create worktree'),
   'workspace.rename': () => translate('keybindings.title.workspaceRename', 'Rename worktree'),
   'workspace.delete': () => translate('keybindings.title.1d2c86248c', 'Delete workspace'),

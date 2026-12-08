@@ -2,7 +2,7 @@ import React, { useEffect, useMemo } from 'react'
 import { useAppStore } from '@/store/index'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useSidebarResize } from '@/hooks/useSidebarResize'
-import { resolveRaProjectWorkspace } from './ra-project-rows'
+import { resolveActiveAgentProject } from './ra-project-rows'
 import { keybindingMatchesAction } from '../../../../shared/keybindings'
 import { getShortcutPlatform } from '@/lib/keyboard/shortcut-platform'
 import { addAppKeyListener, removeAppKeyListener } from '@/lib/keyboard/app-keyboard-router'
@@ -106,14 +106,17 @@ function Sidebar({
       if (textFieldClaimsActionKey(event, action)) {
         return
       }
-      const target = resolveRaProjectWorkspace(state, direction)
+      const target = resolveActiveAgentProject(state, direction)
       if (!target) {
         return
       }
       event.preventDefault()
       event.stopPropagation()
       if (!event.repeat) {
-        activateAndRevealWorkspace(target, { navigationIntent: 'user-open' })
+        activateAndRevealWorkspace(target.workspaceId, {
+          executionHostId: target.executionHostId,
+          navigationIntent: 'user-open'
+        })
       }
     }
     addAppKeyListener('keydown', navigate)

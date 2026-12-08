@@ -22356,8 +22356,8 @@
   "keybindings": {
     "title": {
       "worktreePalette": "워크트리 전환",
-      "worktreeNavigateUp": "이전 워크트리",
-      "worktreeNavigateDown": "다음 워크트리",
+      "worktreeNavigateUp": "활성 에이전트가 있는 이전 프로젝트",
+      "worktreeNavigateDown": "활성 에이전트가 있는 다음 프로젝트",
       "workspaceCreate": "워크트리 만들기",
       "workspaceRename": "워크트리 이름 바꾸기",
       "voiceDictation": "받아쓰기",
