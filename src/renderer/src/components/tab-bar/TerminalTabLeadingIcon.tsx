@@ -38,19 +38,19 @@ export function TerminalTabLeadingIcon({
       </RaPaneIconStack>
       {activityStatus === 'permission' ? (
         <span className="ra-needs-dot" aria-label="Needs you" />
-      ) : state && state !== 'idle' && !(trailingWorking && state === 'working') ? (
+      ) : state && !(trailingWorking && state === 'working') ? (
         <AgentStateDot
           state={state}
           size="sm"
           title={null}
-          className={state === 'done' ? 'sr-only' : 'ra-agent-glyph'}
+          className="ra-agent-glyph"
           toolName={state === 'working' ? undefined : toolName}
           progress={progress}
         />
       ) : null}
       {showUnreadActivity && activityStatus !== 'permission' ? (
         <span
-          className="ra-tab-unread ra-needs-dot ra-unread-dot"
+          className="ra-tab-unread ra-needs-dot"
           data-testid="tab-activity-bell"
           aria-label="Unread"
         />

@@ -11,7 +11,7 @@ import { RuntimeClientError } from '../runtime/types'
 import { rejectRemoteSelectionFlags } from '../remote-selection-flag-rejection'
 import { getOptionalWorktreeSelector, getTerminalHandle } from '../selectors'
 import { isKeybindingActionId, KEYBINDING_DEFINITIONS } from '../../shared/keybindings/definitions'
-import { DesktopCommand } from '../../shared/rpc-contract/desktop-command-params'
+import { DesktopCommand, OPEN_EXCALIDRAW_ACTION } from '../../shared/rpc-contract/desktop-command-params'
 import { TerminalQuickCommandsUpdate } from '../../shared/rpc-contract/terminal-quick-command-params'
 import type { TerminalQuickCommand } from '../../shared/terminal/quick-commands/terminal-quick-command-types'
 import type { ProjectGroup } from '../../shared/project-group-types'
@@ -142,16 +142,19 @@ export const DESKTOP_PARITY_HANDLERS: Record<string, CommandHandler> = {
     if (context.flags.has('list')) {
       if (id || arg) invalid('--list cannot be combined with an action ID or --arg.')
       rejectRemoteSelectionFlags(context.flags, 'the local Orca desktop')
-      const actions = KEYBINDING_DEFINITIONS.map(({ id: actionId, title }) => ({
-        id: actionId,
-        title,
-        args:
-          actionId === 'tab.selectByIndex' || actionId === 'workspace.selectByIndex'
-            ? ['index']
-            : actionId === 'app.newAgentBar'
-              ? ['project']
-              : []
-      }))
+      const actions = [
+        ...KEYBINDING_DEFINITIONS.map(({ id: actionId, title }) => ({
+          id: actionId,
+          title,
+          args:
+            actionId === 'tab.selectByIndex' || actionId === 'workspace.selectByIndex'
+              ? ['index']
+              : actionId === 'app.newAgentBar'
+                ? ['project']
+                : []
+        })),
+        { id: OPEN_EXCALIDRAW_ACTION, title: 'Open Excalidraw board', args: ['project'] }
+      ]
       console.log(
         context.json
           ? formatJson({ ok: true, result: { actions } })
@@ -165,8 +168,9 @@ export const DESKTOP_PARITY_HANDLERS: Record<string, CommandHandler> = {
       )
       return
     }
-    if (!id || !isKeybindingActionId(id))
+    if (!id || (!isKeybindingActionId(id) && id !== OPEN_EXCALIDRAW_ACTION)) {
       invalid('Specify a valid action ID. Run orca do --list to discover actions.')
+    }
     const entries = new Map<string, string>()
     for (const entry of arg?.split(REPEATED_FLAG_SEPARATOR) ?? []) {
       const separator = entry.indexOf('=')

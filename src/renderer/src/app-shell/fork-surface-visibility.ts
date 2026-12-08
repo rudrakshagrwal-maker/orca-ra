@@ -1,10 +1,10 @@
 export const SHOW_REMOTE_SERVER_UI = true
 export const SHOW_HOST_MANAGEMENT = true
 export const SHOW_QUICK_COMMANDS = true
-export const SHOW_NATIVE_CHAT_CREATION = false
+export const SHOW_NATIVE_CHAT_CREATION = true
 export const SHOW_SESSION_SEARCH = true
-export const SHOW_SIDEBAR_FILES = false
+export const SHOW_SIDEBAR_FILES = true
 export const SHOW_KEEP_AWAKE = true
-export const SHOW_ORCHESTRATION_WALKTHROUGH = false
-export const SHOW_HELP_LINKS = false
+export const SHOW_ORCHESTRATION_WALKTHROUGH = true
+export const SHOW_HELP_LINKS = true
 export const SHOW_APP_THEME_SETTINGS = true

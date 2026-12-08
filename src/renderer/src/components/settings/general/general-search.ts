@@ -90,6 +90,30 @@ export const getGeneralWorkspaceSearchDescriptors = createLocalizedCatalog(() =>
   })
 ])
 
+export const getGeneralNavigationSearchEntries = createLocalizedCatalog(() => [
+  {
+    title: translate('auto.components.settings.general.search.b180c1041b', 'Tab order'),
+    description: translate(
+      'auto.components.settings.general.search.e53d585ed6',
+      'Recent or tab strip.'
+    ),
+    keywords: [
+      ...translateSearchKeyword('settings.general.search.keywords.tabs', 'tabs'),
+      ...translateSearchKeyword(
+        'auto.components.settings.general.search.ca812803ea',
+        'recent tab order'
+      ),
+      ...translateSearchKeyword('auto.components.settings.general.search.2a254b725e', 'tab'),
+      ...translateSearchKeyword('auto.components.settings.general.search.fe62b3f09f', 'ctrl'),
+      ...translateSearchKeyword('auto.components.settings.general.search.750420dd9a', 'control'),
+      ...translateSearchKeyword('auto.components.settings.general.search.54ba13831a', 'recent'),
+      ...translateSearchKeyword('auto.components.settings.general.search.12ecc640a8', 'mru'),
+      ...translateSearchKeyword('auto.components.settings.general.search.f8f0ac213a', 'sequential'),
+      ...translateSearchKeyword('auto.components.settings.general.search.fb84767421', 'switch')
+    ]
+  }
+])
+
 export const getGeneralCliSearchEntries = createLocalizedCatalog(() => [
   {
     title: translate('settings.general.cli.otherTerminals', '{{command}} in other terminals', {
@@ -142,6 +166,7 @@ export function getGeneralPaneSearchEntries(
 ): SettingsSearchEntry[] {
   return [
     ...getGeneralWorkspaceSearchEntries(),
+    ...getGeneralNavigationSearchEntries(),
     ...Object.values(getGeneralConfirmationSearchEntries()),
     ...getGeneralDestinationSearchEntries(),
     ...(options.includeProjectRuntime === false ? [] : getGeneralProjectRuntimeSearchEntries()),

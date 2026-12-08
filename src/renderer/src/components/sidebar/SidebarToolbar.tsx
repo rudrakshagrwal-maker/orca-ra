@@ -102,26 +102,29 @@ export default function SidebarToolbar({
     hasLocalHost && freeMemory !== null ? `${(freeMemory / 1024 ** 3).toFixed(1)}G` : null
 
   return (
-    <div className="ra-side-foot">
-      <SidebarSettingsHelpMenu
-        memoryLabel={memoryLabel}
-        usage={<SidebarAgentUsageRows usage={usage} />}
-      />
-      <SidebarAgentUsage usage={usage} memoryLabel={memoryLabel} />
-      {SHOW_KEEP_AWAKE ? <SidebarComputerAwakeMenu /> : null}
-      <button
-        type="button"
-        className="ra-machine-button"
-        aria-label="Machines"
-        title="Machines"
-        onClick={() => {
-          const state = useAppStore.getState()
-          state.openSettingsTarget({ pane: 'servers', repoId: null })
-          state.openSettingsPage()
-        }}
-      >
-        <Monitor size={15} />
-      </button>
+    <div className="ra-sidebar-footer">
+      <div className="ra-side-foot">
+        <SidebarSettingsHelpMenu
+          memoryLabel={memoryLabel}
+          usage={<SidebarAgentUsageRows usage={usage} />}
+        />
+        <SidebarAgentUsage usage={usage} memoryLabel={memoryLabel} />
+        {SHOW_KEEP_AWAKE ? <SidebarComputerAwakeMenu /> : null}
+        <button
+          type="button"
+          className="ra-machine-button"
+          aria-label="Machines"
+          title="Machines"
+          onClick={() => {
+            const state = useAppStore.getState()
+            state.openSettingsTarget({ pane: 'servers', repoId: null })
+            state.openSettingsPage()
+          }}
+        >
+          <Monitor size={15} />
+        </button>
+      </div>
+      <SidebarAgentUsageRows usage={usage} />
       {hostDialog ? (
         <Suspense fallback={null}>
           <AddRemoteHostDialog mode={hostDialog} onOpenChange={onHostDialogChange} />

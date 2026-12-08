@@ -1,3 +1,8 @@
+import {
+  getClaudeSubagentNavigationTitle,
+  getClaudeSubagentNavigationDescription,
+  getClaudeSubagentNavigationSearchKeywords
+} from './behavior/claude-subagent-navigation-copy'
 import { getAgentCatalog } from '@/lib/agent-catalog/agent-catalog'
 import {
   getAgentAwakeDescription,
@@ -14,6 +19,7 @@ import {
   getAgentWorkspaceTrustSearchKeywords,
   getAgentWorkspaceTrustTitle
 } from './behavior/agent-workspace-trust-copy'
+import { getAgentCacheTimerSearchEntries } from './behavior/agent-cache-timer-search'
 import {
   getCodexTerminalServerIsolationDescription,
   getCodexTerminalServerIsolationSearchKeywords,
@@ -163,6 +169,12 @@ const getAllAgentsPaneSearchEntries = createLocalizedCatalog(() => [
   },
   // RA: no search result for the hidden hooks switch.
   {
+    id: 'claude-subagent-navigation',
+    title: getClaudeSubagentNavigationTitle(),
+    description: getClaudeSubagentNavigationDescription(),
+    keywords: getClaudeSubagentNavigationSearchKeywords()
+  },
+  {
     title: getAgentWorkspaceTrustTitle(),
     id: AGENT_WORKSPACE_TRUST_SEARCH_ENTRY_ID,
     description: getAgentWorkspaceTrustDescription(),
@@ -213,7 +225,8 @@ const getAllAgentsPaneSearchEntries = createLocalizedCatalog(() => [
       ...translateSearchKeyword('auto.components.settings.agents.search.skip', 'skip'),
       ...translateSearchKeyword('auto.components.settings.agents.search.checks', 'checks')
     ]
-  }
+  },
+  ...getAgentCacheTimerSearchEntries()
 ])
 
 export function getAgentsPaneSearchEntries({

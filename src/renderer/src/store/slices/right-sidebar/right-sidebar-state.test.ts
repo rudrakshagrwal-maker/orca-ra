@@ -13,10 +13,9 @@ function createState(legacyOpen: boolean): () => AppState {
     rightSidebarOpen: legacyOpen,
     rightSidebarTab: 'source-control',
     sidebarOpen: false,
+    sidebarView: 'projects',
     activeWorktreeId: 'workspace',
-    collapsedGroups: new Set(['ra:sidebar-files', 'repo:other']),
-    fileSearchStateByWorktree: {},
-    setCollapsedGroups: (groups: Set<string>) => set({ collapsedGroups: groups })
+    fileSearchStateByWorktree: {}
   } as AppState
   return () => state
 }
@@ -27,7 +26,7 @@ describe('left Files reveal', () => {
     get().showRightSidebarFiles()
 
     expect(get().sidebarOpen).toBe(true)
-    expect([...get().collapsedGroups]).toEqual(['repo:other'])
+    expect(get().sidebarView).toBe('files')
     expect(get().rightSidebarExplorerView).toBe('files')
     expect(get().rightSidebarOpen).toBe(legacyOpen)
   })
@@ -37,7 +36,7 @@ describe('left Files reveal', () => {
     get().showRightSidebarSearch({ query: 'needle', includePattern: 'src/**' })
 
     expect(get().sidebarOpen).toBe(true)
-    expect([...get().collapsedGroups]).toEqual(['repo:other'])
+    expect(get().sidebarView).toBe('files')
     expect(get().rightSidebarExplorerView).toBe('search')
     expect(get().fileSearchStateByWorktree.workspace).toMatchObject({
       query: 'needle',

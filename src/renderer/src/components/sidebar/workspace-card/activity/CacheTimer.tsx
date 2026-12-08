@@ -54,10 +54,12 @@ export function usePromptCacheCountdownForPane(
 /** Expose cache expiry so users can resume before uncached conversation input increases cost. */
 export default function CacheTimer({
   startedAt,
-  ttlMs
+  ttlMs,
+  className
 }: {
   startedAt: number
   ttlMs: number
+  className?: string
 }): React.JSX.Element {
   const t = useTranslate()
   const now = usePromptCacheCountdownNow(true)
@@ -86,8 +88,10 @@ export default function CacheTimer({
         <div
           className={cn(
             'inline-flex items-center gap-1 text-[10px] font-mono tabular-nums select-none leading-none',
-            expired ? 'text-red-400' : warning ? 'text-yellow-400' : 'text-muted-foreground'
+            expired ? 'text-red-400' : warning ? 'text-yellow-400' : 'text-muted-foreground',
+            className
           )}
+          data-cache-warning={warning || undefined}
         >
           <Timer className="size-2.5" />
           {!expired && <span>{label}</span>}

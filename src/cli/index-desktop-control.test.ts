@@ -163,6 +163,19 @@ it('discovers registered actions offline and parses action arguments', async () 
   expect(callMock).toHaveBeenCalledTimes(1)
 })
 
+it('opens a named project’s Excalidraw board through the desktop', async () => {
+  vi.spyOn(console, 'log').mockImplementation(() => {})
+  callMock.mockResolvedValue(okFixture('req', { opened: true }))
+
+  await main(['do', 'app.openExcalidraw', '--arg', 'project=Orca Desktop', '--json'])
+
+  expect(callMock).toHaveBeenLastCalledWith('ui.runCommand', {
+    action: 'run',
+    id: 'app.openExcalidraw',
+    args: { project: 'Orca Desktop' }
+  })
+})
+
 it('routes workspace snapshot, awake, scoped launch bar and pane operations', async () => {
   const log = vi.spyOn(console, 'log').mockImplementation(() => {})
   callMock.mockResolvedValue(okFixture('req', { applied: true }))

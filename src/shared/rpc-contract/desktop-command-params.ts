@@ -2,6 +2,8 @@ import { z } from 'zod'
 
 const name = z.string().trim().min(1).max(256)
 
+export const OPEN_EXCALIDRAW_ACTION = 'app.openExcalidraw'
+
 export const DesktopNotification = z.strictObject({ title: name, body: z.string().max(4096) })
 
 export const DesktopCommand = z.discriminatedUnion('action', [

@@ -2,12 +2,8 @@ import { memo, useState } from 'react'
 import { Ellipsis, X } from 'lucide-react'
 import { AgentStateDot, agentStateLabel, type AgentDotState } from '@/components/AgentStateDot'
 import type { SidebarActivityStatus } from './sidebar-agent-list'
-import {
-  RaAgentTile,
-  RaPaneIconStack,
-  raNeedsYou,
-  raShortPath
-} from '@/components/ra-board/RaAgentMark'
+import { RaAgentTile, RaPaneIconStack, raNeedsYou } from '@/components/ra-board/RaAgentMark'
+import CacheTimer, { usePromptCacheCountdownForPane } from './workspace-card/activity/CacheTimer'
 import { CopyTabIdMenuItem } from '../tab-bar/CopyTabIdMenuItem'
 import { parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import { useAppStore } from '@/store'
@@ -37,6 +33,7 @@ type Props = {
   question?: string
   dragTabId?: string
   paneKey?: string
+  cachePaneKey?: string
   agentType?: string
   activity?: { status: SidebarActivityStatus; age: string; session?: string; message?: string }
 }
@@ -61,9 +58,14 @@ export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
   question,
   dragTabId,
   paneKey,
+  cachePaneKey,
   activity
 }: Props): React.JSX.Element {
   const needsYou = dotState !== undefined && raNeedsYou(dotState)
+  const cacheTimer = usePromptCacheCountdownForPane(
+    cachePaneKey ?? '',
+    Boolean(cachePaneKey && !activationDisabled && agentType === 'claude')
+  )
   const [menuOpen, setMenuOpen] = useState(false)
   const tooltip = [
     terminalTitle ?? displayLabel,
@@ -121,7 +123,6 @@ export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
             <span className="ra-agent-title">
               {activity ? (terminalTitle ?? displayLabel) : displayLabel}
             </span>
-            {!activity && path ? <span className="ra-agent-path">{raShortPath(path)}</span> : null}
           </span>
           {activity ? (
             <span className="ra-activity-meta">
@@ -138,6 +139,7 @@ export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
           ) : null}
         </span>
       </button>
+      {cacheTimer ? <CacheTimer {...cacheTimer} className="ra-sidebar-cache-timer" /> : null}
       {!activity && dotState === 'working' ? (
         <AgentStateDot state="working" className="ra-row-state" />
       ) : null}

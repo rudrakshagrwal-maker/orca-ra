@@ -33,6 +33,7 @@ import { usePersistedUIWriter } from './app-shell/use-persisted-ui-writer'
 import { useRuntimeGraphSync } from './app-shell/use-runtime-graph-sync'
 import { useWindowVisibilityEffects } from './app-shell/use-window-visibility-effects'
 import { PlainSshTerminalPanels } from './components/plain-ssh-terminal/PlainSshTerminalPanels'
+import { AddToChatPointMenuHost } from './components/native-chat/selection-quotes/AddToChatMenu'
 import { installActiveWorktreeRemovalSuccessor } from './lib/workspace/activation/active-worktree-removal-successor'
 
 // RA: retain browser prompts; Space and plugin replay hosts are removed.
@@ -99,6 +100,7 @@ function App(): React.JSX.Element {
             <AppBackgroundServices />
             <AppWorkspaceShell layout={layout} />
             <AppRootSurfaces />
+            <AddToChatPointMenuHost />
           </LinkRoutingPreferenceDialogProvider>
         </ConfirmationDialogProvider>
         {createPortal(

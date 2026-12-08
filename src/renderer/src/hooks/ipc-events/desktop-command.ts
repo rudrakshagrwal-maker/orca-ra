@@ -10,6 +10,7 @@ import { dispatchWorkspaceTabCommand } from '@/lib/workspace/tabs/workspace-tab-
 import { resolveRaProjectWorkspace } from '@/components/sidebar/ra-project-rows'
 import { activateAndRevealWorkspaceWithOutcome } from '@/lib/workspace/activation/worktree-activation'
 import { useAppStore } from '@/store'
+import { openProjectBoard } from '@/lib/editor/file-operations/open-project-board'
 import { buildSidebarHostOptions } from '@/components/sidebar/worktree-list/controls/sidebar-host-options'
 import { setSidebarLiveWidth } from '@/components/sidebar/sidebar-live-width'
 import { computerAwakeSettingsForMode } from '../../../../shared/computer-awake-mode'
@@ -20,7 +21,7 @@ import {
   KEYBINDING_DEFINITIONS
 } from '../../../../shared/keybindings/definitions'
 import { folderWorkspaceKey } from '../../../../shared/workspace-scope'
-import type { DesktopCommand } from '../../../../shared/rpc-contract/desktop-command-params'
+import { OPEN_EXCALIDRAW_ACTION, type DesktopCommand } from '../../../../shared/rpc-contract/desktop-command-params'
 import { runTerminalTabCommand } from './terminal-tab-command'
 
 const awakeModes = { off: 'off', 'while-working': 'auto', always: 'on' } as const
@@ -53,13 +54,8 @@ function findByName<T extends { id: string; name: string }>(
   return matches[0]!
 }
 
-function openNewAgent(project?: string): { opened: true; workspaceId?: string } {
+function getProjectWorkspaceId(project: string): string {
   const store = useAppStore.getState()
-  if (!project) {
-    if (!dispatchAppCommand('app.newAgentBar', 'cli'))
-      throw new Error('The new-agent bar is unavailable in the current view.')
-    return { opened: true }
-  }
   const worktrees = [...getIndexedWorktreeMap(selectWorktreesByRepo(store)).values()]
   const projectRepoIds = new Set(store.projects.find(({ id }) => id === project)?.sourceRepoIds)
   const repoCandidates = store.repos.map((repo) => ({
@@ -89,17 +85,34 @@ function openNewAgent(project?: string): { opened: true; workspaceId?: string } 
     project,
     'project'
   )
-  if (!target.workspaceId) throw new Error('The project has no main workspace on this desktop.')
+  if (!target.workspaceId) {
+    throw new Error('The project has no main workspace on this desktop.')
+  }
+  return target.workspaceId
+}
+
+function openNewAgent(project?: string): { opened: true; workspaceId?: string } {
+  const store = useAppStore.getState()
+  if (!project) {
+    if (!dispatchAppCommand('app.newAgentBar', 'cli'))
+      throw new Error('The new-agent bar is unavailable in the current view.')
+    return { opened: true }
+  }
+  const workspaceId = getProjectWorkspaceId(project)
   if (store.activeView !== 'terminal' || store.activeModal !== 'none') {
     throw new Error('The new-agent bar is unavailable in the current view.')
   }
-  window.dispatchEvent(
-    new CustomEvent('ra:open-new-agent', { detail: { workspaceId: target.workspaceId } })
-  )
-  return { opened: true, workspaceId: target.workspaceId }
+  window.dispatchEvent(new CustomEvent('ra:open-new-agent', { detail: { workspaceId } }))
+  return { opened: true, workspaceId }
 }
 
 async function runRegisteredAction(id: string, args: Record<string, string>): Promise<unknown> {
+  if (
+    id === OPEN_EXCALIDRAW_ACTION &&
+    (Object.keys(args).length === 0 || (args.project && Object.keys(args).length === 1))
+  ) {
+    return openProjectBoard(args.project ? getProjectWorkspaceId(args.project) : undefined)
+  }
   if (
     id === 'tab.selectByIndex' &&
     Object.keys(args).length === 1 &&

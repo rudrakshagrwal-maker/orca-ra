@@ -75,6 +75,7 @@ export function SidebarAgentRows({
           agentType={row.agentType}
           dragTabId={!row.closed && row.agent?.rowSource !== 'subagent' ? row.tab.id : undefined}
           paneKey={row.agent?.activationPaneKey ?? row.agent?.paneKey}
+          cachePaneKey={row.agent?.rowSource !== 'subagent' ? row.agent?.paneKey : undefined}
           displayLabel={
             row.agentType && row.agentType !== 'shell'
               ? raProgramName(row.agentType)

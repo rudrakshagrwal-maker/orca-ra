@@ -17,6 +17,7 @@ function UsageMeter({ value }: { value: number | undefined }) {
   ) : (
     <meter
       className="ra-usage-meter"
+      data-high-usage={value > 90 || undefined}
       min={0}
       max={100}
       low={80}
@@ -37,7 +38,12 @@ function UsageWindow({ label, window }: { label: string; window: RateLimitWindow
   return (
     <>
       <span className="ra-usage-window">{label}</span>
-      <span className="ra-usage-percent">{usagePercent(window)}</span>
+      <span
+        className="ra-usage-percent"
+        data-high-usage={(window && window.usedPercent > 90) || undefined}
+      >
+        {usagePercent(window)}
+      </span>
       <UsageMeter value={window?.usedPercent} />
       <span className="ra-usage-reset">{reset || '—'}</span>
     </>

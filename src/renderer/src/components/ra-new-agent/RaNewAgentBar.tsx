@@ -17,13 +17,8 @@ import { useSidebarAgentRows } from '../sidebar/use-sidebar-agent-rows'
 import { useSidebarHostScopeOptions } from '../sidebar/worktree-list/controls/use-sidebar-host-scope-options'
 import { sidebarMachineName } from '../sidebar/SidebarToolbar'
 import { isImeCompositionKeyDown } from '@/lib/text-input/ime/ime-composition-keyboard-event'
+import { RA_AGENT_LAUNCH_OPTIONS as AGENTS } from './ra-agent-launch-options'
 
-const AGENTS = [
-  { id: 'claude', label: 'Claude' },
-  { id: 'codex', label: 'Codex' },
-  { id: 'antigravity', label: 'agy' },
-  { id: 'terminal', label: 'Terminal' }
-] as const
 const LABELS = ['Company', 'Agent', 'On']
 const KEY_CAP = 'ra-launch-key'
 
@@ -90,7 +85,7 @@ export function RaNewAgentBar({
   const target = chosenHost ? hosts.get(chosenHost) : undefined
   const values = [
     company?.name ?? 'No project',
-    AGENTS.find(({ id }) => id === agent)?.label,
+    agent === 'antigravity' ? 'agy' : AGENTS.find(({ id }) => id === agent)?.label,
     target?.label ?? 'No machine'
   ]
 

@@ -632,6 +632,27 @@
   gap: 3px;
 }
 
+.ra-tabbar [data-tab-strip-slot] .ra-tab-has-unread[data-active] {
+  --ra-tab-unread-tint: color-mix(in srgb, var(--agent-attention) 10%, transparent);
+  background-image: linear-gradient(var(--ra-tab-unread-tint), var(--ra-tab-unread-tint));
+}
+
+.ra-tab-glyph .ra-agent-glyph[data-glyph='done'] {
+  color: var(--workbench-muted);
+}
+
+.ra-excalidraw .excalidraw.theme--dark {
+  --default-bg-color: var(--ra-window);
+  --island-bg-color: var(--ra-raised);
+  --input-bg-color: var(--ra-window);
+  --color-surface-low: var(--ra-raised);
+  --color-surface-lowest: var(--ra-window);
+  --color-primary: var(--agent-attention);
+  --color-primary-hover: var(--agent-attention);
+  --color-surface-primary-container: color-mix(in srgb, var(--agent-attention) 17%, var(--ra-window));
+  --color-on-primary-container: var(--foreground);
+}
+
 .ra-pane-icon-stack {
   position: relative;
   display: inline-grid;

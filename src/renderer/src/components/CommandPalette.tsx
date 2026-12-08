@@ -10,6 +10,7 @@ import { SHOW_SESSION_SEARCH } from '@/app-shell/fork-surface-visibility'
 import type { KeybindingActionId } from '../../../shared/keybindings/types'
 import { dispatchAppCommand } from '@/lib/app-commands/app-command-dispatch'
 import { useAppStore } from '@/store'
+import { openProjectBoardFromUi } from '@/lib/editor/file-operations/open-project-board'
 
 export default function CommandPalette(): React.JSX.Element {
   const t = useTranslate()
@@ -45,7 +46,18 @@ export default function CommandPalette(): React.JSX.Element {
           Add project
         </CommandItem>
         {inWorkspace ? (
-          <CommandItem onSelect={() => run('worktree.quickOpen')}>Go to File</CommandItem>
+          <>
+            <CommandItem onSelect={() => run('worktree.quickOpen')}>Go to File</CommandItem>
+            <CommandItem
+              keywords={['drawing', 'diagram', 'whiteboard']}
+              onSelect={() => {
+                close()
+                openProjectBoardFromUi()
+              }}
+            >
+              Open Excalidraw board
+            </CommandItem>
+          </>
         ) : null}
         {SHOW_SESSION_SEARCH ? (
           <CommandItem

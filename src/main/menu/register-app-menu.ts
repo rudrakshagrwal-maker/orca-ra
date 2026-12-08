@@ -87,7 +87,6 @@ function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
 
   // RA: retired tours/onboarding have no menu entry points on any platform.
 
-  const showManualCrashReport = false
   const crashReportItem: Electron.MenuItemConstructorOptions = {
     label: translateMain('menu.reportCrash', 'Report Crash...'),
     click: (_menuItem, window) => onOpenCrashReport(window)
@@ -218,7 +217,7 @@ function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
   const helpMenu: Electron.MenuItemConstructorOptions = {
     label: translateMain('menu.help', 'Help'),
     submenu: [
-      ...(showManualCrashReport ? [crashReportItem] : []),
+      crashReportItem,
       ...(isMac
         ? []
         : ([
@@ -233,7 +232,7 @@ function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
     editMenu,
     viewMenu,
     windowMenu,
-    ...(!isMac || showManualCrashReport ? [helpMenu] : [])
+    helpMenu
   ]
 
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))

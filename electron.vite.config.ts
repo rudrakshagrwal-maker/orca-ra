@@ -207,6 +207,9 @@ function createMainBootstrapPostBanner(chunk: Rollup.RenderedChunk): string {
 // Dev-only unminified main bundle exposes function names in V8 profiles; releases and pnpm build never read this flag.
 const MAIN_MINIFY: 'oxc' | false = process.env.ORCA_UNMINIFIED_MAIN === '1' ? false : 'oxc'
 
+// TypeScript sources take precedence over JavaScript emitted beside them by local tooling.
+const SOURCE_EXTENSIONS = ['.mts', '.ts', '.tsx', '.mjs', '.js', '.jsx', '.json']
+
 export const electronViteConfig: UserConfig = {
   main: {
     // A Vite `pre` plugin: Rollup-level plugins only see ids Vite's resolver leaves unresolved.
@@ -257,6 +260,7 @@ export const electronViteConfig: UserConfig = {
     },
     // @xterm/headless declares exports:null; point Vite directly at its published CJS main to permit inlining.
     resolve: {
+      extensions: SOURCE_EXTENSIONS,
       alias: {
         '@xterm/headless': resolve('node_modules/@xterm/headless/lib-headless/xterm-headless.js'),
         '@xterm/addon-serialize': resolve(
@@ -266,6 +270,7 @@ export const electronViteConfig: UserConfig = {
     }
   },
   preload: {
+    resolve: { extensions: SOURCE_EXTENSIONS },
     build: {
       externalizeDeps: false,
       rollupOptions: { output: ONE_BYTE_UNMINIFIED_OUTPUT }
@@ -279,6 +284,7 @@ export const electronViteConfig: UserConfig = {
       ...DARK_BUILD_DEFINES
     },
     resolve: {
+      extensions: SOURCE_EXTENSIONS,
       alias: {
         ...markdownParserAliases,
         '@renderer': resolve('src/renderer/src'),

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
-import { Eye, MoreHorizontal, Plus, Search } from 'lucide-react'
+import { Eye, FolderTree, MoreHorizontal, Plus, Search } from 'lucide-react'
+import { SHOW_SIDEBAR_FILES } from '@/app-shell/fork-surface-visibility'
 import { useAppStore } from '@/store'
 import { useShortcutKeyDetails } from '@/hooks/useShortcutLabel'
 import { ShortcutKeyCombo } from '@/components/ShortcutKeyCombo'
@@ -59,6 +60,7 @@ export function SidebarAgentToolbar({
   const paletteShortcut = useShortcutKeyDetails('app.commandPalette')
   const tabsLayoutShortcut = useShortcutKeyDetails('app.toggleWorkspaceTabsLayout')
   const activityShortcut = useShortcutKeyDetails('app.toggleSidebarActivity')
+  const filesShortcut = useShortcutKeyDetails('sidebar.explorer.toggle')
   return (
     <div className="ra-side-head">
       <DropdownMenu modal={false} open={sidebarMenuOpen} onOpenChange={setSidebarMenuOpen}>
@@ -203,6 +205,23 @@ export function SidebarAgentToolbar({
           ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
+      {SHOW_SIDEBAR_FILES ? (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              className="ra-side-icon"
+              aria-label="Files"
+              onClick={() => useAppStore.getState().showRightSidebarFiles()}
+            >
+              <FolderTree />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" sideOffset={4}>
+            Files <ShortcutKeyCombo {...filesShortcut} />
+          </TooltipContent>
+        </Tooltip>
+      ) : null}
       <Tooltip>
         <TooltipTrigger asChild>
           <button

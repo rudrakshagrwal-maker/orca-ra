@@ -3,8 +3,10 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { RaAgentTile } from '@/components/ra-board/RaAgentMark'
 import { RepoIconGlyph } from '@/components/repo/repo-icon'
 import { launchInWorkspace } from '../ra-new-agent/launch-in-workspace'
+import { RA_AGENT_LAUNCH_OPTIONS } from '../ra-new-agent/ra-agent-launch-options'
 import { useState, type ReactNode } from 'react'
-import { ChevronDown, Globe, Laptop, Plus } from 'lucide-react'
+import { ChevronDown, Globe, Laptop, PencilRuler, Plus } from 'lucide-react'
+import { openProjectBoardFromUi } from '@/lib/editor/file-operations/open-project-board'
 import { useAppStore } from '@/store'
 import { useNowSnapshot } from '@/hooks/use-now'
 import {
@@ -17,14 +19,6 @@ import {
 import { pairSidebarMachine, sidebarMachineName } from './SidebarToolbar'
 import type { AddRemoteHostMode } from './host-admission/ssh/AddRemoteHostDialog'
 import type { SidebarHostOption } from './worktree-list/controls/sidebar-host-options'
-
-const PROJECT_AGENTS = [
-  ['claude', 'Claude'],
-  ['codex', 'Codex'],
-  ['antigravity', 'Antigravity'],
-  ['hermes', 'Hermes'],
-  ['terminal', 'Terminal']
-] as const
 
 export const SIDEBAR_AGENT_GROUPS = ['Machine', 'Company', 'State', 'Time'] as const
 type ActivityGrouping = 'session' | 'priority'
@@ -215,7 +209,7 @@ export function SidebarAgentGroups({
                       </button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="start">
-                      {PROJECT_AGENTS.map(([agent, label]) => (
+                      {RA_AGENT_LAUNCH_OPTIONS.map(({ id: agent, label }) => (
                         <DropdownMenuItem
                           key={agent}
                           onSelect={() =>
@@ -228,6 +222,10 @@ export function SidebarAgentGroups({
                           {label}
                         </DropdownMenuItem>
                       ))}
+                      <DropdownMenuItem onSelect={() => openProjectBoardFromUi(target ?? workspaceId)}>
+                        <PencilRuler size={15} />
+                        Excalidraw board
+                      </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
                 ) : null}

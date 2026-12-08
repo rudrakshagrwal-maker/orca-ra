@@ -11,9 +11,10 @@ it('does not offer search results for retired controls', () => {
     ...getGeneralPaneSearchEntries()
   ]
   for (const query of [
-    'Tab order', 'Left sidebar appearance', 'Workspace card layout',
-    'Also show pinned worktrees in their original lists', 'Titlebar app name',
-    'Claude subagent navigation', 'Prompt cache timer'
+    'Left sidebar appearance',
+    'Workspace card layout',
+    'Also show pinned worktrees in their original lists',
+    'Titlebar app name'
   ]) {
     expect(matchesSettingsSearch(query, entries), query).toBe(false)
   }
