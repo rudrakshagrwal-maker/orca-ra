@@ -21,6 +21,7 @@ type Props = {
   highlighted: boolean
   isUnvisited?: boolean
   workspaceName?: string
+  worktreeName?: string
   path?: string
   activationDisabled?: boolean
   childAgentCount?: number
@@ -46,6 +47,7 @@ export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
   highlighted,
   isUnvisited,
   workspaceName,
+  worktreeName,
   path,
   activationDisabled,
   childAgentCount,
@@ -70,6 +72,7 @@ export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
   const tooltip = [
     terminalTitle ?? displayLabel,
     workspaceName,
+    worktreeName,
     path,
     dotState && agentStateLabel(dotState),
     question
@@ -123,6 +126,7 @@ export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
             <span className="ra-agent-title">
               {activity ? (terminalTitle ?? displayLabel) : displayLabel}
             </span>
+            {worktreeName ? <span className="ra-agent-worktree">{worktreeName}</span> : null}
           </span>
           {activity ? (
             <span className="ra-activity-meta">

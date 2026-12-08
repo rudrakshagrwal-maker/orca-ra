@@ -1,5 +1,10 @@
 import { toast } from 'sonner'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger
+} from '@/components/ui/dropdown-menu'
 import { RaAgentTile } from '@/components/ra-board/RaAgentMark'
 import { RepoIconGlyph } from '@/components/repo/repo-icon'
 import { launchInWorkspace } from '../ra-new-agent/launch-in-workspace'
@@ -10,6 +15,7 @@ import { openProjectBoardFromUi } from '@/lib/editor/file-operations/open-projec
 import { useAppStore } from '@/store'
 import { useNowSnapshot } from '@/hooks/use-now'
 import {
+  groupSidebarProjects,
   groupSidebarRows,
   sidebarActivityStatus,
   SIDEBAR_ACTIVITY_PRIORITY,
@@ -53,6 +59,17 @@ export function SidebarAgentGroups({
   const listedHosts = new Set<string>(hosts.map((host) => host.id))
   const repos = useAppStore((state) => state.repos)
   const repoById = new Map(repos.map((repo) => [repo.id, repo]))
+  const projectIcon = (id: string) => {
+    const repo = repoById.get(id)
+    return (
+      <RepoIconGlyph
+        repoIcon={repo?.repoIcon}
+        color={repo?.badgeColor}
+        className="size-4 shrink-0"
+        iconClassName="size-3.5"
+      />
+    )
+  }
 
   if (activityGrouping === 'priority') {
     const byStatus = Map.groupBy(matches, sidebarActivityStatus)
@@ -84,18 +101,26 @@ export function SidebarAgentGroups({
   ) => {
     const key = `ra:sidebar-group:${id}`
     const open = !!search || !collapsed.has(key)
+    const isProject = id.startsWith('company:')
     const Icon = machine ? (machine.kind === 'local' ? Laptop : Globe) : ChevronDown
     return (
-      <section key={id} className={machine ? 'ra-machine' : 'ra-company'}>
+      <section
+        key={id}
+        className={machine ? 'ra-machine' : isProject ? 'ra-company ra-project-tree' : 'ra-company'}
+      >
         <div className="ra-heading-line">
           <button
             type="button"
-            className={id.startsWith('company:') ? 'ra-company-label' : 'ra-group-heading'}
+            className={isProject ? 'ra-company-label' : 'ra-group-heading'}
             aria-expanded={open}
             aria-disabled={!!search}
             onClick={search ? undefined : () => toggleCollapsed(key)}
           >
-            {id.startsWith('company:') ? null : <Icon size={machine ? 14 : 9} aria-hidden="true" />}
+            {isProject ? (
+              projectIcon(id.slice('company:'.length))
+            ) : (
+              <Icon size={machine ? 14 : 9} aria-hidden="true" />
+            )}
             <span className="ra-agent-title">{label}</span>
             {machine ? (
               <ChevronDown className="ra-fold ml-auto" size={12} aria-hidden="true" />
@@ -120,120 +145,92 @@ export function SidebarAgentGroups({
     )
   }
 
-  const catalogFor = (items: SidebarRow[], hostId?: string) => {
-    const grouped = Map.groupBy(items, (row) => row.companyId)
-    const groups = new Map<string, { label: string; items: SidebarRow[]; target?: string }>()
-    for (const project of projects) {
-      if (
-        hostId &&
-        hostId !== (listedHosts.has(project.hostId) ? project.hostId : 'unknown-host')
-      ) {
-        continue
-      }
-      const rows = grouped.get(project.id) ?? []
-      // RA 7 Dec: every project shows in the tree, with or without agents (not while searching or in activity view).
-      if (rows.length || (!search && !activityOnly)) {
-        groups.set(project.id, { label: project.label, items: rows, target: project.target })
-      }
-    }
-    for (const [id, rows] of grouped) {
-      if (!groups.has(id)) {
-        groups.set(id, { label: rows[0].project, items: rows })
-      }
-    }
-    return groups
-  }
-  const unlisted = matches.filter((row) => !row.hostId || !listedHosts.has(row.hostId))
+  const groupedProjects = groupSidebarProjects(
+    group === 'Company' ? matches.filter((row) => !row.pinned) : matches,
+    projects,
+    !search && !activityOnly
+  )
+  const projectsByHost = Map.groupBy(groupedProjects, ({ hostId }) =>
+    hostId && listedHosts.has(hostId) ? hostId : 'unknown-host'
+  )
+  const unlisted = projectsByHost.get('unknown-host') ?? []
   function openAgentBar(workspaceId: string): void {
     window.dispatchEvent(new CustomEvent('ra:open-new-agent', { detail: { workspaceId } }))
   }
-  const companiesForMachine = (rows: SidebarRow[], hostId: string) =>
-    [...catalogFor(rows, hostId)].flatMap(([id, { label, items, target }]) => {
-      const sessions: [string | undefined, SidebarRow[]][] = items.length
-        ? [...Map.groupBy(items, (item) => item.tab.worktreeId)]
-        : [[target, items]]
-      return sessions.map(
-        ([workspaceId, workspaceRows]) => {
-          const key = `ra:sidebar-group:mc:${hostId}:${id}${workspaceId === target ? '' : `:${workspaceId}`}`
-          const open = !!search || !collapsed.has(key)
-          const sessionName = workspaceRows[0]?.sessionName ?? label
-          return (
-            <div key={key}>
-              <div className="ra-heading-line">
-                <button
-                  type="button"
-                  className="ra-company-label"
-                  data-ra-project-id={id}
-                  title="Right-click for project settings (rename, remove)"
-                  onContextMenu={(event) => {
-                    // RA 7 Dec: right-click a project for its settings, where Remove project lives.
-                    event.preventDefault()
-                    const store = useAppStore.getState()
-                    store.openSettingsTarget({ pane: 'repo', repoId: id, hostId: hostId as never })
-                    store.openSettingsPage()
-                  }}
-                  aria-expanded={workspaceRows.length ? open : undefined}
-                  onClick={
-                    search
-                      ? undefined
-                      : workspaceRows.length
-                        ? () => toggleCollapsed(key)
-                        : workspaceId
-                          ? () => openAgentBar(workspaceId)
-                          : undefined
-                  }
-                >
-                  {/* RA 7 Dec: same name and logo as Settings > Projects. */}
-                  {repoById.get(id) ? (
-                    <RepoIconGlyph
-                      repoIcon={repoById.get(id)?.repoIcon}
-                      color={repoById.get(id)?.badgeColor}
-                      className="size-4 shrink-0"
-                      iconClassName="size-3.5"
-                    />
-                  ) : null}
-                  <span className="truncate">{repoById.get(id)?.displayName ?? sessionName}</span>
-                  <ChevronDown className="ra-fold ml-auto" size={12} aria-hidden="true" />
-                </button>
-                {workspaceId ? (
-                  // RA 7 Dec: one click on + shows the agents; one more click starts it in this project.
-                  <DropdownMenu modal={false}>
-                    <DropdownMenuTrigger asChild>
-                      <button
-                        type="button"
-                        className="ra-heading-action ra-project-plus"
-                        title={`New agent in ${sessionName}`}
-                        aria-label={`New agent in ${sessionName}`}
-                      >
-                        <Plus size={14} />
-                      </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="start">
-                      {RA_AGENT_LAUNCH_OPTIONS.map(({ id: agent, label }) => (
-                        <DropdownMenuItem
-                          key={agent}
-                          onSelect={() =>
-                            void launchInWorkspace(workspaceId, agent).catch((error: unknown) =>
-                              toast.error(error instanceof Error ? error.message : 'Could not start it')
-                            )
-                          }
-                        >
-                          <RaAgentTile agent={agent === 'terminal' ? null : agent} size={15} />
-                          {label}
-                        </DropdownMenuItem>
-                      ))}
-                      <DropdownMenuItem onSelect={() => openProjectBoardFromUi(target ?? workspaceId)}>
-                        <PencilRuler size={15} />
-                        Excalidraw board
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                ) : null}
-              </div>
-              {open ? renderRows(workspaceRows) : null}
-            </div>
-          )
-        }
+  const companiesForMachine = (groups: typeof groupedProjects, hostId: string) =>
+    groups.map(({ id, label, items, target }) => {
+      const workspaceId = target ?? items[0]?.tab.worktreeId
+      const key = `ra:sidebar-group:mc:${hostId}:${id}`
+      const open = !!search || !collapsed.has(key)
+      return (
+        <div key={key} className="ra-project-tree">
+          <div className="ra-heading-line">
+            <button
+              type="button"
+              className="ra-company-label"
+              data-ra-project-id={id}
+              title="Right-click for project settings (rename, remove)"
+              onContextMenu={(event) => {
+                // RA 7 Dec: right-click a project for its settings, where Remove project lives.
+                event.preventDefault()
+                const store = useAppStore.getState()
+                store.openSettingsTarget({ pane: 'repo', repoId: id, hostId: hostId as never })
+                store.openSettingsPage()
+              }}
+              aria-expanded={items.length ? open : undefined}
+              onClick={
+                search
+                  ? undefined
+                  : items.length
+                    ? () => toggleCollapsed(key)
+                    : workspaceId
+                      ? () => openAgentBar(workspaceId)
+                      : undefined
+              }
+            >
+              {projectIcon(id)}
+              <span className="truncate">{label}</span>
+              {items.length ? (
+                <ChevronDown className="ra-fold ml-auto" size={12} aria-hidden="true" />
+              ) : null}
+            </button>
+            {workspaceId ? (
+              // RA 7 Dec: one click on + shows the agents; one more click starts it in this project.
+              <DropdownMenu modal={false}>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    className="ra-heading-action ra-project-plus"
+                    title={`New agent in ${label}`}
+                    aria-label={`New agent in ${label}`}
+                  >
+                    <Plus size={14} />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  {RA_AGENT_LAUNCH_OPTIONS.map(({ id: agent, label }) => (
+                    <DropdownMenuItem
+                      key={agent}
+                      onSelect={() =>
+                        void launchInWorkspace(workspaceId, agent).catch((error: unknown) =>
+                          toast.error(error instanceof Error ? error.message : 'Could not start it')
+                        )
+                      }
+                    >
+                      <RaAgentTile agent={agent === 'terminal' ? null : agent} size={15} />
+                      {label}
+                    </DropdownMenuItem>
+                  ))}
+                  <DropdownMenuItem onSelect={() => openProjectBoardFromUi(workspaceId)}>
+                    <PencilRuler size={15} />
+                    Excalidraw board
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
+          </div>
+          {open && items.length ? renderRows(items) : null}
+        </div>
       )
     })
   const flatGroups =
@@ -244,14 +241,14 @@ export function SidebarAgentGroups({
     group === 'Machine' ? (
       <>
         {hosts.map((host) => {
-          const items = matches.filter((row) => row.hostId === host.id)
-          if ((search || activityOnly) && !items.length) {
+          const hostProjects = projectsByHost.get(host.id) ?? []
+          if ((search || activityOnly) && !hostProjects.length) {
             return null
           }
           const unpaired = host.kind === 'ssh' && !host.aliasHostIds?.length
           const unavailable =
             host.kind !== 'local' &&
-            !items.length &&
+            !hostProjects.some(({ items }) => items.length) &&
             (host.health === 'disconnected' || host.health === 'error' || host.health === 'blocked')
           return section(
             `machine:${host.id}`,
@@ -266,7 +263,7 @@ export function SidebarAgentGroups({
                   pair this machine
                 </button>
               ) : null}
-              {companiesForMachine(items, host.id)}
+              {companiesForMachine(hostProjects, host.id)}
             </>,
             host
           )
@@ -284,7 +281,7 @@ export function SidebarAgentGroups({
         {matches.some((row) => row.pinned)
           ? section('pinned', 'Pinned', renderRows(matches.filter((row) => row.pinned)))
           : null}
-        {[...catalogFor(matches.filter((row) => !row.pinned))].map(([id, { label, items }]) => {
+        {groupedProjects.map(({ id, label, items }) => {
           const done = items.filter((row) => row.state === 'Done')
           const shown = revealedDone.has(id) || search ? done : done.slice(0, 3)
           const live = items.filter((row) => row.state !== 'Done')
@@ -313,7 +310,7 @@ export function SidebarAgentGroups({
   return (
     <>
       {content}
-      {!(flatGroups?.length ?? matches.length) ? (
+      {!(flatGroups?.length ?? (matches.length || groupedProjects.length)) ? (
         <div className="ra-empty">{search ? 'No agents match' : 'No agents'}</div>
       ) : null}
     </>

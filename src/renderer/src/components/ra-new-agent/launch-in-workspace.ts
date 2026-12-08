@@ -3,13 +3,14 @@ import { activateAndRevealWorkspaceWithOutcome } from '@/lib/workspace/activatio
 import { openNewTerminalTabInWorkspace } from '@/store/terminals/terminal-active-workspace-creation'
 import { launchAgentInNewTabWithOutcome } from '@/lib/agent-session/launch/new-tab/launch-agent-in-new-tab'
 import { settleAgentTabLaunch } from '@/lib/agent-session/launch/new-tab/launch-agent-in-new-tab-host-agents'
+import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
 import { createNonSecureContextUuid } from '../../../../shared/non-secure-context-uuid'
 import { LOCAL_EXECUTION_HOST_ID, type ExecutionHostId } from '../../../../shared/execution-host'
 
 // RA 7 Dec: a project's + starts an agent straight away (no prompt bar), same path as the agent bar.
 export async function launchInWorkspace(
   workspaceId: string,
-  agent: string,
+  agent: TuiAgent | 'terminal',
   hostId: ExecutionHostId = LOCAL_EXECUTION_HOST_ID
 ): Promise<void> {
   const opened = activateAndRevealWorkspaceWithOutcome(workspaceId, {
@@ -27,7 +28,7 @@ export async function launchInWorkspace(
   const outcome = await settleAgentTabLaunch(
     launchAgentInNewTabWithOutcome({
       requestId: createNonSecureContextUuid(),
-      agent: agent as never,
+      agent,
       worktreeId: workspaceId,
       selectedExecutionHostId: hostId,
       workspaceExecutionHostId: hostId,

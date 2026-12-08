@@ -39,6 +39,7 @@ export type SidebarRow = {
   shellName?: string
   title: string
   project: string
+  worktreeName?: string
   sessionName?: string
   path?: string
   companyId: string
@@ -84,6 +85,29 @@ export function buildSidebarProjects(
         const host = getFolderWorkspaceHostId(folder, projectState.groups)
         return { id, label: folder.name, hostId: aliases.get(host) ?? host, target: id }
       })
+  ]
+}
+
+export function groupSidebarProjects(
+  rows: SidebarRow[],
+  projects: ReturnType<typeof buildSidebarProjects>,
+  includeEmpty: boolean
+) {
+  const byProject = Map.groupBy(rows, (row) => row.companyId)
+  const known = projects.flatMap((project) => {
+    const items = byProject.get(project.id) ?? []
+    byProject.delete(project.id)
+    return items.length || includeEmpty ? [{ ...project, items }] : []
+  })
+  return [
+    ...known,
+    ...Array.from(byProject, ([id, items]) => ({
+      id,
+      label: items[0].project,
+      hostId: items[0].hostId,
+      target: undefined,
+      items
+    }))
   ]
 }
 
@@ -154,6 +178,7 @@ export function buildSidebarAgentList(
       title,
       path: tab.startupCwd ?? worktree?.path ?? folder?.folderPath ?? repo?.path,
       project: repo?.displayName ?? folder?.name ?? worktree?.displayName ?? 'Terminals',
+      worktreeName: worktree?.displayName,
       sessionName: worktree?.isMainWorktree
         ? repo?.displayName
         : (worktree?.displayName ?? folder?.name),
