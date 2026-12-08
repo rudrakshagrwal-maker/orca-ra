@@ -7,6 +7,8 @@ import CacheTimer, { usePromptCacheCountdownForPane } from './workspace-card/act
 import { CopyTabIdMenuItem } from '../tab-bar/CopyTabIdMenuItem'
 import { parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import { useAppStore } from '@/store'
+import type { ExecutionHostId } from '../../../../shared/execution-host'
+import { AgentCheckpointsDialog } from './AgentCheckpointsDialog'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -34,6 +36,8 @@ type Props = {
   dragTabId?: string
   paneKey?: string
   cachePaneKey?: string
+  checkpointWorktreeId?: string
+  checkpointHostId?: ExecutionHostId
   agentType?: string
   activity?: { status: SidebarActivityStatus; age: string; session?: string; message?: string }
 }
@@ -59,6 +63,8 @@ export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
   dragTabId,
   paneKey,
   cachePaneKey,
+  checkpointWorktreeId,
+  checkpointHostId,
   activity
 }: Props): React.JSX.Element {
   const needsYou = dotState !== undefined && raNeedsYou(dotState)
@@ -67,6 +73,7 @@ export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
     Boolean(cachePaneKey && !activationDisabled && agentType === 'claude')
   )
   const [menuOpen, setMenuOpen] = useState(false)
+  const [checkpointsOpen, setCheckpointsOpen] = useState(false)
   const tooltip = [
     terminalTitle ?? displayLabel,
     workspaceName,
@@ -174,6 +181,11 @@ export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
           ) : null}
           {/* RA 7 Dec: same Copy Tab ID as the tab bar, so a sidebar row can be handed to the CLI or Hermes. */}
           {dragTabId ? <CopyTabIdMenuItem unifiedTabId={resolveUnifiedTabId(dragTabId)} /> : null}
+          {checkpointWorktreeId && cachePaneKey ? (
+            <DropdownMenuItem onSelect={() => setCheckpointsOpen(true)}>
+              Checkpoints
+            </DropdownMenuItem>
+          ) : null}
           {canToggleWorkers ? (
             <DropdownMenuItem onSelect={onToggleChildAgents}>
               {childAgentsExpanded ? 'Hide workers' : 'Show workers'}
@@ -183,6 +195,14 @@ export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
           {onClose ? <DropdownMenuItem onSelect={onClose}>Close session</DropdownMenuItem> : null}
         </DropdownMenuContent>
       </DropdownMenu>
+      {checkpointsOpen && checkpointWorktreeId && cachePaneKey ? (
+        <AgentCheckpointsDialog
+          worktreeId={checkpointWorktreeId}
+          hostId={checkpointHostId}
+          agent={cachePaneKey}
+          onClose={() => setCheckpointsOpen(false)}
+        />
+      ) : null}
     </div>
   )
 })

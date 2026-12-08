@@ -12,6 +12,12 @@ export const WorktreeSelector = z.object({
     .pipe(z.string().min(1, 'Missing worktree selector'))
 })
 
+export const CheckpointList = WorktreeSelector.extend({ agent: z.string().min(1).max(256) })
+
+export const CheckpointRewind = CheckpointList.extend({ number: z.number().int().positive() })
+
+export const CheckpointDiff = CheckpointRewind.extend({ patch: z.boolean().optional() })
+
 export const GitStatusParams = WorktreeSelector.extend({
   // RA: summary reads and explicit metadata invalidation work on every runtime host.
   summaryOnly: z.boolean().optional(),

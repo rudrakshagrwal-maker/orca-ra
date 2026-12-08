@@ -119,11 +119,15 @@ export function resolveCommand(
     command === 'git' && options.env?.GIT_EDITOR !== undefined
       ? `GIT_EDITOR=${quotePosixShell(options.env.GIT_EDITOR)} `
       : ''
+  const indexPrefix =
+    command === 'git' && options.env?.GIT_INDEX_FILE !== undefined
+      ? `GIT_INDEX_FILE=${quotePosixShell(options.env.GIT_INDEX_FILE)} `
+      : ''
   const escapedCommand = options.wslShellCommand ?? quotePosixShell(command)
   // Quote each argument against shell splitting and expansion.
   const escapedArgs = translatedArgs.map(quotePosixShell)
   const linuxCwd = cwdWsl?.linuxPath ?? (cwd && wslDistroOverride ? translateArgForWsl(cwd) : null)
-  const invocation = `${localePrefix}${editorPrefix}${escapedCommand} ${escapedArgs.join(' ')}`
+  const invocation = `${localePrefix}${editorPrefix}${indexPrefix}${escapedCommand} ${escapedArgs.join(' ')}`
   const enterCwd = linuxCwd
     ? options.cwdFailureExitCode === undefined
       ? `cd ${quotePosixShell(linuxCwd)} && `
@@ -146,6 +150,9 @@ export function resolveCommand(
           ...GIT_OUTPUT_LOCALE_ENV_ARGS,
           ...(options.env?.GIT_EDITOR !== undefined
             ? [`GIT_EDITOR=${options.env.GIT_EDITOR}`]
+            : []),
+          ...(options.env?.GIT_INDEX_FILE !== undefined
+            ? [`GIT_INDEX_FILE=${options.env.GIT_INDEX_FILE}`]
             : []),
           ...(optionalLocks !== undefined ? [`GIT_OPTIONAL_LOCKS=${optionalLocks}`] : []),
           options.wslGitReadEnvironment.gitPath,

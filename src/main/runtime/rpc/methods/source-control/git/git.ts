@@ -5,6 +5,9 @@ import { GIT_COMMIT_MESSAGE_GENERATION_METHODS } from './git-commit-message-gene
 import { GIT_BRANCH_METHODS } from './git-branch-methods'
 import { GIT_DIFF_METHODS } from './git-diff-methods'
 import {
+  CheckpointDiff,
+  CheckpointList,
+  CheckpointRewind,
   GitBranchCompare,
   GitBulkPaths,
   GitBulkStage,
@@ -27,6 +30,27 @@ import {
 
 export const GIT_METHODS = [
   ...GIT_STATUS_METHODS,
+  defineMethod({
+    name: 'checkpoint.list',
+    permission: 'workspace',
+    params: CheckpointList,
+    handler: async ({ worktree, agent }, { runtime }) =>
+      (await runtime.gitCheckpoints(worktree, true)).list(agent)
+  }),
+  defineMethod({
+    name: 'checkpoint.diff',
+    permission: 'workspace',
+    params: CheckpointDiff,
+    handler: async ({ worktree, agent, number, patch }, { runtime }) =>
+      (await runtime.gitCheckpoints(worktree, true)).diff(agent, number, patch === true)
+  }),
+  defineMethod({
+    name: 'checkpoint.rewind',
+    permission: 'workspace',
+    params: CheckpointRewind,
+    handler: async ({ worktree, agent, number }, { runtime }) =>
+      (await runtime.gitCheckpoints(worktree, true)).rewind(agent, number)
+  }),
   defineMethod({
     name: 'git.checkIgnored',
     permission: 'workspace',

@@ -4,6 +4,7 @@ import { BROWSER_HANDLER_GROUPS } from './browser/browser-handler-groups'
 import { HOST_HANDLER_GROUPS } from './host-handler-groups'
 import { WORKTREE_HANDLER_GROUPS } from './worktree-handler-groups'
 import { DESKTOP_PARITY_COMMANDS } from './specs/desktop-parity'
+import { CHECKPOINT_COMMAND_SPECS } from './specs/checkpoint'
 
 export type HandlerGroup = {
   name: string
@@ -18,6 +19,11 @@ export const HANDLER_GROUPS: readonly HandlerGroup[] = [
     name: 'desktop-parity',
     keys: Object.keys(DESKTOP_PARITY_COMMANDS),
     load: async () => (await import('./handlers/desktop-parity.js')).DESKTOP_PARITY_HANDLERS
+  },
+  {
+    name: 'checkpoint',
+    keys: CHECKPOINT_COMMAND_SPECS.map(({ path }) => path.join(' ')),
+    load: async () => (await import('./handlers/checkpoint.js')).CHECKPOINT_HANDLERS
   },
   {
     name: 'core',
