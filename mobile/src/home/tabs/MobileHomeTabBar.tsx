@@ -1,11 +1,4 @@
-import {
-  Bot,
-  CalendarClock,
-  Gauge,
-  LayoutList,
-  Settings,
-  type LucideIcon
-} from 'lucide-react-native'
+import { Bot, Gauge, LayoutList, Settings, type LucideIcon } from 'lucide-react-native'
 import { useEffect, useState } from 'react'
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import Animated, {
@@ -25,7 +18,6 @@ const TAB_ICONS: Record<HomeTabId, LucideIcon> = {
   feed: LayoutList,
   agents: Bot,
   usage: Gauge,
-  automations: CalendarClock,
   settings: Settings
 }
 
@@ -45,7 +37,6 @@ export function MobileHomeTabBar(props: {
     feed: t('home.tabs.feed', 'Feed'),
     agents: t('home.tabs.agents', 'Agents'),
     usage: t('home.tabs.usage', 'Usage'),
-    automations: t('home.tabs.automations', 'Automations'),
     settings: t('common.settings', 'Settings')
   }
   return (

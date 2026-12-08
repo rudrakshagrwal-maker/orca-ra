@@ -12,7 +12,6 @@ import { getHostListActionSheetActions } from '../host-list-action-sheet-actions
 import { triggerMediumImpact } from '../platform/haptics'
 import { useAgentListRowActions } from '../agents/use-agent-list-row-actions'
 import { useOpenMobileTasks } from '../tasks/use-open-mobile-tasks'
-import { useOpenMobileAutomations } from '../automations/use-open-mobile-automations'
 import { colors, spacing } from '../theme/mobile-theme'
 import { themedStyleSheet } from '../theme/themed-styles'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
@@ -33,7 +32,6 @@ import { useMobileHomeData } from './use-mobile-home-data'
 import { useHomeSparePage } from './use-home-spare-page'
 import { HOME_TABS, type HomeTabId } from './tabs/home-tabs'
 import { MobileHomeAgentsTab } from './tabs/MobileHomeAgentsTab'
-import { MobileHomeAutomationsTab } from './tabs/MobileHomeAutomationsTab'
 import { MobileHomeFab } from './tabs/MobileHomeFab'
 import { MobileHomeFeedTab } from './tabs/MobileHomeFeedTab'
 import { MobileHomeSettingsTab } from './tabs/MobileHomeSettingsTab'
@@ -51,7 +49,6 @@ export function MobileHomeScreen() {
   const insets = useSafeAreaInsets()
   const openMobileHostEdit = useOpenMobileHostEdit()
   const openMobileTasks = useOpenMobileTasks()
-  const openMobileAutomations = useOpenMobileAutomations()
   const openMobileAccounts = useOpenMobileAccounts()
   const disconnectHostClient = useDisconnectHostClient()
   const forgetHostClient = useForgetHostClient()
@@ -62,7 +59,6 @@ export function MobileHomeScreen() {
   const [tab, setTab] = useState<HomeTabId>('feed')
   // A tab mounts on first visit and then stays mounted, keeping its scroll and data.
   const [visitedTabs, setVisitedTabs] = useState<ReadonlySet<HomeTabId>>(() => new Set(['feed']))
-  const [automationsHostId, setAutomationsHostId] = useState<string | null>(null)
   const [tabBarHeight, setTabBarHeight] = useState(0)
   const agentActions = useAgentListRowActions(
     tabBarHeight,
@@ -148,8 +144,6 @@ export function MobileHomeScreen() {
     actionTarget != null && data.hostStates[actionTarget.id] === 'connected'
 
   const paired = data.hostCatalogLoaded && data.hostCatalog.length > 0
-  const automationsHostConnected =
-    automationsHostId != null && data.hostStates[automationsHostId] === 'connected'
   const fab =
     tab === 'feed' && paired
       ? {
@@ -162,14 +156,7 @@ export function MobileHomeScreen() {
           onPress: () =>
             data.router.push(newWorkspaceOverlayHref(data.connectedHosts.map((host) => host.id)))
         }
-      : tab === 'automations' && automationsHostId && automationsHostConnected
-        ? {
-            label: t('home.automationsTab.newAutomation', 'New automation'),
-            disabled: false,
-            hint: undefined,
-            onPress: () => openMobileAutomations(automationsHostId, { create: true })
-          }
-        : null
+      : null
   // The floating button covers the last row unless the list can scroll past it.
   const contentBottom = spacing.xl + (fab ? FAB_CLEARANCE : 0)
 
@@ -207,15 +194,6 @@ export function MobileHomeScreen() {
                     stats={data.stats}
                     bottomInset={contentBottom}
                     onOpenAccounts={openMobileAccounts}
-                  />
-                ) : id === 'automations' ? (
-                  <MobileHomeAutomationsTab
-                    hosts={data.sortedHosts}
-                    connectedHosts={data.connectedHosts}
-                    hostStates={data.hostStates}
-                    bottomInset={contentBottom}
-                    onOpenAutomations={(hostId) => openMobileAutomations(hostId)}
-                    onHostChange={setAutomationsHostId}
                   />
                 ) : (
                   <MobileHomeSettingsTab bottomInset={contentBottom} />
