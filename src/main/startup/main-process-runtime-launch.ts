@@ -3,6 +3,7 @@ import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../shared/layout-owner-switch'
 import { placeUnshownLiveTerminalsBestEffort } from '../runtime/terminal/adoption/unshown-live-terminal-placement'
 import { getCanonicalUserDataPath } from '../persistence/loading-store/user-data-path'
 import { OrcaRuntimeRpcServer } from '../runtime/rpc/server/runtime-rpc'
+import { setSessionSearchRpcActivation } from '../runtime/rpc/methods/lazy-session-search-methods'
 import { resolveServePinnedBindHost } from './serve-pinned-bind-host'
 import { isOrcadSidecarLaunch } from '../window/foreground-activation-policy'
 import { getLocalPtyProvider } from '../ipc/pty/provider/registry'
@@ -70,6 +71,13 @@ function installRuntimeRpc(
   const pinnedBindHost = resolveServePinnedBindHost({
     orcadSidecar: isOrcadSidecarLaunch(),
     serveOptions
+  })
+  setSessionSearchRpcActivation(async () => {
+    const store = state.store
+    if (store) {
+      const { activateSessionSearch } = await import('../ai-vault-search/session-search-activation')
+      await activateSessionSearch(store, app.getPath('userData'))
+    }
   })
   const runtimeRpc = new OrcaRuntimeRpcServer({
     runtime,

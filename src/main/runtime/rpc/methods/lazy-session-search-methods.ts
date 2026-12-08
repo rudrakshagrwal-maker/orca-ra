@@ -1,6 +1,11 @@
 import { eraseRpcMethods, type RpcAnyMethodDeclaration } from '../core'
 
 let methods: Promise<readonly RpcAnyMethodDeclaration[]> | undefined
+let activateSearch: (() => Promise<void>) | undefined
+
+export function setSessionSearchRpcActivation(activate: () => Promise<void>): void {
+  activateSearch = activate
+}
 
 export function loadSessionSearchMethods(
   name: string
@@ -22,13 +27,7 @@ async function load(): Promise<readonly RpcAnyMethodDeclaration[]> {
     handler: async (params, context) => {
       // Admission and permission checks run before a request can activate desktop indexing.
       if (method.name === 'aiVault.searchSessions') {
-        const { mainProcessState } = await import('../../../startup/main-process-state')
-        if (mainProcessState.store) {
-          const { app } = await import('electron')
-          const { activateSessionSearch } =
-            await import('../../../ai-vault-search/session-search-activation')
-          await activateSessionSearch(mainProcessState.store, app.getPath('userData'))
-        }
+        await activateSearch?.()
       }
       return method.handler(params, context)
     }
