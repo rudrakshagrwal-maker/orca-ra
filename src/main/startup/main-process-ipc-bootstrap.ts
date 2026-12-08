@@ -19,7 +19,7 @@ import { registerRaTaskHandlers } from '../ipc/ra-tasks'
 import { registerRaRoutineHandlers } from '../ipc/ra-routines'
 
 export function registerMainProcessIpcHandlers(): void {
-  registerRaTaskHandlers()
+  registerRaTaskHandlers(() => state.store?.getSettings())
   registerRaRoutineHandlers()
   ipcMain.handle('app:awaitFirstWindowStartupServices', async () => {
     await Promise.all([
