@@ -1,4 +1,5 @@
 import type { AppState } from '@/store/types'
+import type { DashboardAgentRow } from '@/components/dashboard/useDashboardData'
 import { getIndexedWorktreeMap } from '@/store/slices/worktrees/listing/worktree-catalog-index'
 import { selectEphemeralVmHostLifecycles } from '@/store/slices/ephemeral-vm/ephemeral-vm-lifecycle'
 import {
@@ -194,7 +195,7 @@ export function resolveRaProjectWorkspace(
 
 export function resolveActiveAgentProject(state: AppState, direction: 'up' | 'down') {
   const agentRows = readSidebarAgentRows(state)
-  const liveAgents = new Set(selectLiveSidebarAgents(agentRows))
+  const liveAgents = new Set<DashboardAgentRow>(selectLiveSidebarAgents(agentRows))
   if (!liveAgents.size) {
     return undefined
   }
