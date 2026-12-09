@@ -6,5 +6,4 @@ export const SHOW_SESSION_SEARCH = true
 export const SHOW_SIDEBAR_FILES = true
 export const SHOW_KEEP_AWAKE = true
 export const SHOW_ORCHESTRATION_WALKTHROUGH = true
-export const SHOW_HELP_LINKS = true
 export const SHOW_APP_THEME_SETTINGS = true
