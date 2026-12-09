@@ -499,54 +499,37 @@
   font-size: calc(var(--ra-sidebar-text-size, 13px) - 1px);
 }
 
-/* RA 9 Dec: hover and the open chat light the whole row (title, close, menu), no raised card. */
-/* RA 9 Dec: hover is a hairline outline; the open chat is liquid glass over the painted ground. */
 .ra-side-list .ra-agent-row:not([data-current='true']):is(:hover, :focus-within) {
   border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--foreground) 3%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 9%, transparent);
 }
 
-.ra-side-list .ra-agent-row[data-current='true'] {
-  --ra-glass: var(--foreground);
+.ra-side-list .ra-agent-row[data-current='true'],
+.ra-side-list .ra-project-tree > .ra-heading-line:is(:hover, :focus-within, :active) {
+  position: relative;
   border-radius: var(--radius-md);
-  background:
-    radial-gradient(130% 160% at 0% 0%, color-mix(in srgb, var(--ra-glass) 10%, transparent), transparent 62%),
-    color-mix(in srgb, var(--ra-glass) 2.5%, transparent);
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--ra-glass) 24%, transparent),
-    inset 0 -1px 0 color-mix(in srgb, var(--ra-glass) 5%, transparent),
-    0 8px 24px rgb(0 0 0 / 0.3);
-  backdrop-filter: blur(18px) saturate(180%) brightness(1.08);
+  background: transparent;
+  box-shadow: none;
 }
 
-/* Glass rim: bright at the top-left, gone in the middle, a faint catch-light bottom-right. */
-.ra-side-list .ra-agent-row[data-current='true']::before {
+.ra-side-list .ra-agent-row[data-current='true']::before,
+.ra-side-list .ra-project-tree > .ra-heading-line:is(:hover, :focus-within, :active)::before {
   position: absolute;
   inset: 0;
   padding: 1px;
   border-radius: inherit;
   background: linear-gradient(
     135deg,
-    color-mix(in srgb, var(--ra-glass) 38%, transparent),
-    color-mix(in srgb, var(--ra-glass) 6%, transparent) 38%,
-    transparent 60%,
-    color-mix(in srgb, var(--ra-glass) 16%, transparent)
+    color-mix(in srgb, var(--foreground) 38%, transparent),
+    color-mix(in srgb, var(--foreground) 8%, transparent) 60%,
+    color-mix(in srgb, var(--foreground) 16%, transparent)
   );
   content: '';
   pointer-events: none;
   mask:
     linear-gradient(#000 0 0) content-box exclude,
     linear-gradient(#000 0 0);
-}
-
-/* RA 9 Dec: hovering a project lights its whole line, + button included. */
-.ra-side-list .ra-project-tree > .ra-heading-line {
-  border-radius: var(--radius-md);
-}
-
-.ra-side-list .ra-project-tree > .ra-heading-line:is(:hover, :focus-within) {
-  background: var(--ra-raised);
 }
 
 .ra-side-list .ra-project-tree > .ra-heading-line .ra-company-label:is(:hover, :focus-visible),
