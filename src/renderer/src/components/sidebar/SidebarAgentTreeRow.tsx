@@ -133,7 +133,8 @@ export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
         <span className="ra-agent-copy">
           <span className="ra-agent-line">
             <span className="ra-agent-title">
-              {activity ? (terminalTitle ?? displayLabel) : displayLabel}
+              {/* RA 9 Dec: the row names the session; the icon already names the agent. */}
+              {terminalTitle && terminalTitle !== 'Untitled session' ? terminalTitle : displayLabel}
             </span>
             {usagePause ? <span className="ra-usage-pause">{usagePause}</span> : null}
             {worktreeName ? <span className="ra-agent-worktree">{worktreeName}</span> : null}

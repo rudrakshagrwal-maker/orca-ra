@@ -456,7 +456,8 @@
 }
 
 .ra-project-tree + .ra-project-tree > .ra-heading-line {
-  --ra-project-space-above: var(--ra-tree-project-gap);
+  /* RA 9 Dec: the gap is margin, so hovering a project lights only its own line. */
+  margin-block-start: var(--ra-tree-project-gap);
 }
 
 .ra-project-tree > .ra-heading-line > .ra-company-label {
@@ -464,18 +465,13 @@
   width: auto;
   min-height: var(--ra-tree-project-height);
   flex: 1;
-  padding-block: calc(var(--ra-tree-row-gap) / 2 + var(--ra-project-space-above, 0px))
-    calc(var(--ra-tree-row-gap) / 2);
+  padding-block: calc(var(--ra-tree-row-gap) / 2);
   padding-inline: var(--ra-tree-row-inset);
 }
 
 .ra-side-list :is(.ra-project-plus, .ra-agent-menu) {
   width: var(--ra-tree-action-size);
   height: var(--ra-tree-action-size);
-}
-
-.ra-project-plus {
-  translate: 0 calc(var(--ra-project-space-above, 0px) / 2);
 }
 
 .ra-side-list .ra-agent-row {
@@ -503,9 +499,15 @@
   font-size: calc(var(--ra-sidebar-text-size, 13px) - 1px);
 }
 
-.ra-side-list .ra-agent-row[data-current='true'],
 .ra-side-list .ra-agent-row:not([data-current='true']):is(:hover, :focus-within) {
   background: transparent;
+  box-shadow: none;
+}
+
+/* RA 9 Dec: the open chat is one flat row (title and its menu), no raised card. */
+.ra-side-list .ra-agent-row[data-current='true'] {
+  border-radius: var(--radius-md);
+  background: var(--ra-selection);
   box-shadow: none;
 }
 
@@ -515,11 +517,6 @@
     :focus-visible
   ) {
   background: var(--ra-raised);
-}
-
-.ra-side-list .ra-agent-row[data-current='true'] .ra-agent-pick {
-  background: var(--ra-selection);
-  box-shadow: inset 0 1px 0 var(--ra-selection-edge);
 }
 
 .ra-side-list .ra-agent-line {
