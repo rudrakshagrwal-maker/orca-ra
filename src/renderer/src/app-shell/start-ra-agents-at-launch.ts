@@ -5,8 +5,6 @@ import { selectWorkspaceByHostTarget } from '@/store/workspaces/selection/worksp
 import { activateAndRevealWorkspaceWithOutcome } from '@/lib/workspace/activation/worktree-activation'
 import { launchAgentInNewTabWithOutcome } from '@/lib/agent-session/launch/new-tab/launch-agent-in-new-tab'
 import { settleAgentTabLaunch } from '@/lib/agent-session/launch/new-tab/launch-agent-in-new-tab-host-agents'
-import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
-import { toRuntimeWorktreeSelector } from '@/runtime/rpc/targets/runtime-worktree-selector'
 import { getRepoExecutionHostId, LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host'
 import { getFolderWorkspaceHostId } from '../../../shared/folder-workspaces/folder-workspace-host-id'
 import { getRepoMainWorktreeId } from '../../../shared/worktree/id'
@@ -14,12 +12,6 @@ import { hostWorktreeTarget } from '../../../shared/worktree/host-qualified-iden
 import { folderWorkspaceKey } from '../../../shared/workspace-scope'
 import { createNonSecureContextUuid } from '../../../shared/non-secure-context-uuid'
 import { normalizeRuntimePathForComparison } from '../../../shared/cross-platform-path'
-import { tabHasLivePty } from '../../../shared/tab-has-live-pty'
-import type { RaStartupTasks } from '../../../shared/ra-tasks'
-import type { AgentLaunchResult } from '../../../shared/agent-launch/contracts/agent-launch-intent'
-import { selectStartupTaskAgents, type StartupTaskProject } from './select-startup-task-agents'
-
-const local = { kind: 'local' } as const
 
 function localFolders(state: AppState) {
   return state.folderWorkspaces.filter(
@@ -27,30 +19,6 @@ function localFolders(state: AppState) {
       !folder.isArchived &&
       getFolderWorkspaceHostId(folder, state.projectGroups) === LOCAL_EXECUTION_HOST_ID
   )
-}
-
-function taskProjects(state: AppState): StartupTaskProject[] {
-  return [
-    ...state.repos.flatMap((repo) =>
-      getRepoExecutionHostId(repo) === LOCAL_EXECUTION_HOST_ID
-        ? [
-            { id: getRepoMainWorktreeId(repo), path: repo.path },
-            ...(state.worktreesByRepo[repo.id] ?? [])
-              .filter(
-                (tree) =>
-                  !tree.isMainWorktree &&
-                  !tree.isArchived &&
-                  (tree.hostId ?? LOCAL_EXECUTION_HOST_ID) === LOCAL_EXECUTION_HOST_ID
-              )
-              .map(({ id, path }) => ({ id, path }))
-          ]
-        : []
-    ),
-    ...localFolders(state).map((folder) => ({
-      id: folderWorkspaceKey(folder.id),
-      path: folder.folderPath
-    }))
-  ]
 }
 
 async function openWorkspaceClaude(
@@ -133,66 +101,8 @@ async function openWorkspaceClaude(
   return true
 }
 
-async function launchTaskAgents(plan: RaStartupTasks, isCancelled: () => boolean): Promise<void> {
-  const state = useAppStore.getState()
-  const { rows, inputs } = readSidebarAgentRows(state)
-  const runningTitles = Object.values(state.tabsByWorktree)
-    .flat()
-    .flatMap((tab) =>
-      tab.launchAgent && tabHasLivePty(state.ptyIdsByTabId, tab.id)
-        ? [tab.customTitle ?? '', tab.title, tab.generatedTitle ?? '']
-        : []
-    )
-  runningTitles.push(
-    ...rows
-      .filter(
-        (row) =>
-          row.rowSource === 'live' &&
-          row.agentType !== 'shell' &&
-          !inputs.paneForegroundAgentByPaneKey[row.paneKey]?.shellForeground &&
-          (row.entry.structuredHostOwned || tabHasLivePty(state.ptyIdsByTabId, row.tab.id))
-      )
-      .flatMap(({ tab, entry }) => [
-        tab.customTitle ?? '',
-        tab.title,
-        tab.generatedTitle ?? '',
-        entry.terminalTitle ?? ''
-      ])
-  )
-  for (const task of selectStartupTaskAgents(
-    plan.tasks,
-    taskProjects(state),
-    runningTitles,
-    plan.limit
-  )) {
-    if (isCancelled() || !(await window.api.raTasks?.canStartAgent()) || isCancelled()) {
-      return
-    }
-    try {
-      const launched = await callRuntimeRpc<AgentLaunchResult>(local, 'agent.launch', {
-        agent: task.agent,
-        target: { kind: 'existing', worktree: toRuntimeWorktreeSelector(task.worktreeId) },
-        surface: 'terminal',
-        presentation: 'background',
-        prompt: {
-          text: `Work task ${task.id}: ${task.text}. Claim and close it with tasks.py.`,
-          delivery: 'submit'
-        }
-      })
-      await callRuntimeRpc(local, 'terminal.rename', {
-        terminal: launched.outcome.handle,
-        title: `${task.id} ${task.text}`
-      })
-    } catch (error) {
-      console.warn(`Could not start or name the agent for ${task.id}`, error)
-    }
-  }
-}
-
-export async function startRaAgentsAtLaunch(
-  isCancelled: () => boolean,
-  worktreeRefresh: Promise<unknown>
-): Promise<boolean> {
+// RA 9 Dec: Orca never starts agents on tasks by itself; it only opens the Workspace Claude.
+export async function startRaAgentsAtLaunch(isCancelled: () => boolean): Promise<boolean> {
   if (isCancelled()) {
     return true
   }
@@ -200,15 +110,5 @@ export async function startRaAgentsAtLaunch(
   if (!plan || isCancelled()) {
     return true
   }
-  const workspaceOpened = await openWorkspaceClaude(plan.workspacePath, isCancelled).catch(
-    () => false
-  )
-  if (plan.tasks.length > 0 && !isCancelled()) {
-    void worktreeRefresh
-      .then(() => launchTaskAgents(plan, isCancelled))
-      .catch((error: unknown) => {
-        console.warn('Could not start agents on open tasks', error)
-      })
-  }
-  return workspaceOpened
+  return openWorkspaceClaude(plan.workspacePath, isCancelled).catch(() => false)
 }

@@ -25,7 +25,7 @@ export async function openWorkspaceForAppLaunch(
   }
   if (window.api.raTasks?.claimStartup) {
     void import('./start-ra-agents-at-launch')
-      .then(({ startRaAgentsAtLaunch }) => startRaAgentsAtLaunch(isCancelled, worktreeRefresh))
+      .then(({ startRaAgentsAtLaunch }) => startRaAgentsAtLaunch(isCancelled))
       .then((handled) => {
         if (!handled && !isCancelled()) {
           return openDefaultWorkspaceForAppLaunch(isCancelled, worktreeRefresh, savedSelection)
