@@ -5,6 +5,7 @@ import { useTranslate } from '@/i18n/use-translate'
 export default function Landing({ embedded = false }: { embedded?: boolean }): React.JSX.Element {
   const t = useTranslate()
   const shortcut = useOptionalShortcutLabel('app.newAgentBar')
+  const terminalShortcut = useOptionalShortcutLabel('tab.newTerminal')
 
   return (
     <div className={`ra-landing absolute inset-0${embedded ? ' ra-landing--embedded' : ''}`}>
@@ -21,6 +22,11 @@ export default function Landing({ embedded = false }: { embedded?: boolean }): R
           {t('ra.landing.newAgent', 'Wake one up')}
           {shortcut ? ` ${shortcut}` : ''}
         </button>
+        {terminalShortcut ? (
+          <span className="ra-landing-hint">
+            {t('ra.landing.terminal', 'Terminal')} {terminalShortcut}
+          </span>
+        ) : null}
       </div>
     </div>
   )
