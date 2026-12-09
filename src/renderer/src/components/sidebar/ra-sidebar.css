@@ -499,12 +499,13 @@
   font-size: calc(var(--ra-sidebar-text-size, 13px) - 1px);
 }
 
+/* RA 9 Dec: hover and the open chat light the whole row (title, close, menu), no raised card. */
 .ra-side-list .ra-agent-row:not([data-current='true']):is(:hover, :focus-within) {
-  background: transparent;
+  border-radius: var(--radius-md);
+  background: var(--ra-raised);
   box-shadow: none;
 }
 
-/* RA 9 Dec: the open chat is one flat row (title and its menu), no raised card. */
 .ra-side-list .ra-agent-row[data-current='true'] {
   border-radius: var(--radius-md);
   background: var(--ra-selection);
@@ -512,7 +513,7 @@
 }
 
 .ra-side-list
-  :is(.ra-company-label, .ra-agent-pick, .ra-agent-close, .ra-agent-menu):is(
+  :is(.ra-company-label, .ra-agent-close, .ra-agent-menu):is(
     :hover,
     :focus-visible
   ) {
