@@ -706,6 +706,9 @@
 .ra-state-glyph[data-glyph='think'] {
   color: var(--ra-meta);
 }
+.ra-state-glyph.ra-row-state[data-glyph='think'] {
+  color: var(--worktree-sidebar-foreground);
+}
 .ra-state-glyph[data-glyph='think'] circle {
   animation: ra-dots 1.2s infinite;
 }
