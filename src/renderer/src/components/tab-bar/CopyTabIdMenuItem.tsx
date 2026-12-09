@@ -5,10 +5,13 @@ import { useTranslate } from '@/i18n/use-translate'
 
 export function CopyTabIdMenuItem({
   unifiedTabId,
-  menuKind = 'dropdown'
+  menuKind = 'dropdown',
+  inset = true
 }: {
   unifiedTabId: string
   menuKind?: 'dropdown' | 'context'
+  // Tab menus indent items for their icons; the sidebar row menu has none.
+  inset?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   const Item = menuKind === 'context' ? ContextMenuItem : DropdownMenuItem
@@ -22,7 +25,7 @@ export function CopyTabIdMenuItem({
   }
 
   return (
-    <Item inset onSelect={() => void copyTabId()}>
+    <Item inset={inset} onSelect={() => void copyTabId()}>
       {t('components.tab.bar.CopyTabIdMenuItem.copy', 'Copy Tab ID')}
     </Item>
   )

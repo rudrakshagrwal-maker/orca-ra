@@ -192,7 +192,7 @@ export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
             </DropdownMenuItem>
           ) : null}
           {/* RA 7 Dec: same Copy Tab ID as the tab bar, so a sidebar row can be handed to the CLI or Hermes. */}
-          {dragTabId ? <CopyTabIdMenuItem unifiedTabId={resolveUnifiedTabId(dragTabId)} /> : null}
+          {dragTabId ? <CopyTabIdMenuItem inset={false} unifiedTabId={resolveUnifiedTabId(dragTabId)} /> : null}
           {checkpointWorktreeId && cachePaneKey ? (
             <DropdownMenuItem onSelect={() => setCheckpointsOpen(true)}>
               Checkpoints
