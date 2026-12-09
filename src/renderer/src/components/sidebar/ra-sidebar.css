@@ -540,6 +540,20 @@
     linear-gradient(#000 0 0);
 }
 
+/* RA 9 Dec: hovering a project lights its whole line, + button included. */
+.ra-side-list .ra-project-tree > .ra-heading-line {
+  border-radius: var(--radius-md);
+}
+
+.ra-side-list .ra-project-tree > .ra-heading-line:is(:hover, :focus-within) {
+  background: var(--ra-raised);
+}
+
+.ra-side-list .ra-project-tree > .ra-heading-line .ra-company-label:is(:hover, :focus-visible),
+.ra-side-list .ra-project-tree > .ra-heading-line .ra-project-plus:is(:hover, :focus-visible) {
+  background: transparent;
+}
+
 .ra-side-list
   :is(.ra-company-label, .ra-agent-close, .ra-agent-menu):is(
     :hover,
