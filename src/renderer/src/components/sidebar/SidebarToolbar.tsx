@@ -124,7 +124,6 @@ export default function SidebarToolbar({
           <Monitor size={15} />
         </button>
       </div>
-      <SidebarAgentUsageRows usage={usage} />
       {hostDialog ? (
         <Suspense fallback={null}>
           <AddRemoteHostDialog mode={hostDialog} onOpenChange={onHostDialogChange} />

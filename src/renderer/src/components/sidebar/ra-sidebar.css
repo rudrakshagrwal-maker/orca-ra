@@ -553,24 +553,6 @@
   min-width: 0;
 }
 
-.ra-sidebar-footer > .ra-usage-details {
-  gap: 6px 12px;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 115px), 1fr));
-  padding: 0 12px 8px;
-}
-
-.ra-sidebar-footer > .ra-usage-details .ra-usage-agent {
-  grid-template-columns: auto auto minmax(0, 1fr) auto;
-  gap: 2px 4px;
-  font-size: var(--text-2xs);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.ra-sidebar-footer > .ra-usage-details h2 {
-  color: inherit;
-}
-
 .ra-side-foot {
   display: flex;
   min-width: 0;
