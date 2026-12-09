@@ -91,9 +91,7 @@ export function installEligibleState(
   const e = entry()
   const runtimeOwnerEnvironmentId = overrides.settings?.activeRuntimeEnvironmentId ?? undefined
   useAppStore.setState({
-    settings: {
-      sleepIdleAgentsAfter: 20
-    } as never,
+    settings: {} as never,
     activeWorktreeId: 'wt-active',
     repos: [],
     worktreesByRepo: {

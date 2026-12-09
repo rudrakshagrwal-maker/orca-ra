@@ -95,6 +95,9 @@ export function getEligiblePane(args: {
   )
   if (
     entry.state !== 'done' ||
+    // Codex can finish its turn while its terminal still reports a running background job.
+    entry.programStatus?.state === 'working' ||
+    entry.programStatus?.state === 'blocked' ||
     !isLocalHookConnectionId(entry.connectionId ?? null) ||
     agentTurnEndedUncleanly(entry) ||
     Boolean(entry.subagents?.length) ||
@@ -110,7 +113,8 @@ export function getEligiblePane(args: {
     return null
   }
   // RA: only Claude and Codex sleep; the literal narrows away the open string branch.
-  const agentType = entry.agentType === 'claude' ? 'claude' : entry.agentType === 'codex' ? 'codex' : null
+  const agentType =
+    entry.agentType === 'claude' ? 'claude' : entry.agentType === 'codex' ? 'codex' : null
   if (!agentType || !entry.providerSession) {
     return null
   }

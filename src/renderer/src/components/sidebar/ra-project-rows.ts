@@ -47,7 +47,7 @@ export const selectRaProjectState = (s: AppState) => ({
   sortBy: s.sortBy
 })
 
-function selectLiveSidebarAgents({ rows, inputs }: ReturnType<typeof readSidebarAgentRows>) {
+export function selectLiveSidebarAgents({ rows, inputs }: ReturnType<typeof readSidebarAgentRows>) {
   const live = rows.filter((row) => {
     if (
       row.rowSource !== 'live' ||

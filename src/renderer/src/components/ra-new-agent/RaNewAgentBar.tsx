@@ -12,7 +12,11 @@ import { settleAgentTabLaunch } from '@/lib/agent-session/launch/new-tab/launch-
 import { createNonSecureContextUuid } from '../../../../shared/non-secure-context-uuid'
 import { getActiveSidebarWorkspaceId } from '../../../../shared/workspace-scope'
 import { UNRESOLVED_OWNER_HOST_ID, type ExecutionHostId } from '../../../../shared/execution-host'
-import { buildRaProjects, selectRaProjectState } from '../sidebar/ra-project-rows'
+import {
+  buildRaProjects,
+  selectLiveSidebarAgents,
+  selectRaProjectState
+} from '../sidebar/ra-project-rows'
 import { useSidebarAgentRows } from '../sidebar/use-sidebar-agent-rows'
 import { useSidebarHostScopeOptions } from '../sidebar/worktree-list/controls/use-sidebar-host-scope-options'
 import { sidebarMachineName } from '../sidebar/SidebarToolbar'
@@ -47,6 +51,9 @@ export function RaNewAgentBar({
   const projectState = useAppStore(useShallow(selectRaProjectState))
   const worktrees = useWorktreeMap()
   const agentRows = useSidebarAgentRows()
+  const showSessionWarning =
+    agent !== 'terminal' &&
+    selectLiveSidebarAgents(agentRows).filter((row) => row.rowSource === 'live').length >= 3
   const { hostOptions } = useSidebarHostScopeOptions()
   const store = useAppStore.getState()
   const projects = buildRaProjects(
@@ -235,6 +242,11 @@ export function RaNewAgentBar({
             {error}
           </p>
         ) : null}
+        {showSessionWarning && (
+          <p className="text-xs text-muted-foreground" role="status">
+            Three or more agent sessions are open. Starting another can increase memory use.
+          </p>
+        )}
         <div className="ra-launch-footer">
           <button type="button" tabIndex={-1} disabled={pending} onClick={() => void launch()}>
             <ShortcutKeyCombo keys={['Enter']} keyCapClassName={KEY_CAP} />{' '}

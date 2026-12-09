@@ -6,6 +6,7 @@ import type {
   IdleAgentWakeTarget
 } from '../../../../shared/runtime-terminal-contracts'
 import { agentProviderSessionsEqual } from '../../../../shared/agent-session/lifecycle/agent-session-resume'
+import { getAgentLaunchParents } from '../../runtime-agent-launch-parents'
 import {
   hookRowResumeObservedAt,
   isPaneLocalHookRow
@@ -48,13 +49,17 @@ export abstract class OrcaRuntimeWithIdleAgentHibernation extends OrcaRuntimeWit
       (record.agent !== 'claude' && record.agent !== 'codex') ||
       !record.providerSession.id ||
       row?.state !== 'done' ||
+      Boolean(row.subagents?.length) ||
+      row.programStatus?.state === 'working' ||
+      row.programStatus?.state === 'blocked' ||
       row.agentType !== record.agent ||
       !agentProviderSessionsEqual(record.agent, record.providerSession, row.providerSession) ||
       attention.shownRemotely ||
       attention.preventsIdleSleep ||
       idleMs <= 0 ||
       now - Math.max(attention.lastInputAt ?? 0, attention.lastOutputAt ?? 0, row.stateStartedAt) <
-        idleMs
+        idleMs ||
+      this.hasAttachedChildTerminal(ptyId, record.paneKey)
     ) {
       throw new Error('agent_hibernation_no_longer_eligible')
     }
@@ -72,6 +77,24 @@ export abstract class OrcaRuntimeWithIdleAgentHibernation extends OrcaRuntimeWit
         this.idleAgentSleeps.delete(record.paneKey)
       }
     }
+  }
+
+  private hasAttachedChildTerminal(ptyId: string, paneKey: string): boolean {
+    const parents = getAgentLaunchParents(this)
+    if (!parents?.size) {
+      return false
+    }
+    const handles = this.getExistingTerminalHandlesForPtyId(ptyId)
+    for (const [childHandle, parent] of parents) {
+      if (parent.parentPaneKey !== paneKey && !handles.includes(parent.parentTerminalHandle)) {
+        continue
+      }
+      const childPtyId = this.handles.get(childHandle)?.ptyId
+      if (childPtyId && this.ptysById.get(childPtyId)?.connected) {
+        return true
+      }
+    }
+    return false
   }
 
   /** Resolve only a known hibernated handle, and only to a resumed copy of its provider session. */

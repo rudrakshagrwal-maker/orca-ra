@@ -60,9 +60,7 @@ function snapshot(
 ): AgentHibernationPlannerSnapshot {
   const agentEntry = entry()
   return {
-    settings: {
-      sleepIdleAgentsAfter: 20
-    },
+    settings: {},
     activeWorktreeId: 'wt-active',
     foregroundTerminalTabIds: [],
     tabsByWorktree: { 'wt-bg': [tab()] },
@@ -183,6 +181,24 @@ describe('agent sleep planner', () => {
     expect(
       plannedPaneKeys(snapshot({ agentStatusByPaneKey: { [cleared.paneKey]: cleared } }))
     ).toEqual([cleared.paneKey])
+  })
+
+  it('waits for the Codex program to finish background work after its turn ends', () => {
+    const e = entry({
+      agentType: 'codex',
+      programStatus: { state: 'working', observedAt: OLD }
+    })
+    expect(plannedPaneKeys(snapshot({ agentStatusByPaneKey: { [e.paneKey]: e } }))).toEqual([])
+    e.programStatus = { state: 'idle', observedAt: OLD }
+    expect(plannedPaneKeys(snapshot({ agentStatusByPaneKey: { [e.paneKey]: e } }))).toEqual([
+      e.paneKey
+    ])
+  })
+
+  it('allows default sleep only from thirty minutes of inactivity', () => {
+    const readyAt = OLD + 30 * 60_000
+    expect(plannedWorktrees(snapshot({ now: readyAt - 1 }))).toEqual([])
+    expect(plannedWorktrees(snapshot({ now: readyAt }))).toEqual(['wt-bg'])
   })
 
   it.each([undefined, 'pending', 'dispatched'] as const)(

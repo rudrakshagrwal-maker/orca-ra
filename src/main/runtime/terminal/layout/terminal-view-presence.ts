@@ -111,6 +111,9 @@ export abstract class OrcaRuntimeWithNotifyRemoteTerminalViewPresenceChanged ext
       lastOutputAt: pty?.lastOutputAt ?? null,
       preventsIdleSleep:
         pty?.lastAgentStatus === 'permission' ||
+        pty?.lastExplicitAgentStatus?.state === 'working' ||
+        pty?.lastExplicitAgentStatus?.state === 'blocked' ||
+        pty?.lastExplicitAgentStatus?.state === 'waiting' ||
         this.isPtyAwaitingUserInput(ptyId) ||
         Boolean(
           db &&
@@ -118,6 +121,15 @@ export abstract class OrcaRuntimeWithNotifyRemoteTerminalViewPresenceChanged ext
           (handles.length ? handles : ['']).some((handle) =>
             db.getActiveDispatchForIdentity(handle, paneKey ?? undefined)
           )
+        ) ||
+        Boolean(
+          db &&
+          paneKey &&
+          db
+            .runsBoundToPane(paneKey)
+            .some((run) =>
+              db.listTasksWithDispatch({ runId: run.id }).some((task) => task.dispatch_id)
+            )
         )
     }
   }
