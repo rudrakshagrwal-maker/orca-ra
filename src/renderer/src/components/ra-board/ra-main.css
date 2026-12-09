@@ -1047,20 +1047,30 @@
   background: #0c0c0c;
 }
 
-/* RA 7 Dec: empty main area = an empty terminal pane (same box, fill and font), no logo. */
+/* RA 9 Dec: empty main area = nothing but one small sign in the middle; no pane box. */
 .ra-landing {
+  display: grid;
+  place-items: center;
   background: var(--ra-window);
 }
 
-.ra-landing-pane {
-  position: absolute;
-  inset: var(--ra-pane-gap);
-  padding: 10px 12px;
-  border: 1px solid var(--ra-pane-edge);
-  border-radius: var(--ra-pane-radius);
-  background: var(--ra-pane);
+.ra-landing-sign {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
   color: var(--ra-meta);
-  font: 13px/1.2 'JetBrains Mono', ui-monospace, monospace;
+  font: 13px/1.3 'JetBrains Mono', ui-monospace, monospace;
+  user-select: none;
+}
+
+.ra-landing-face {
+  font-size: 20px;
+  opacity: 0.7;
+}
+
+.ra-landing-hint {
+  font-size: 11px;
+  opacity: 0.6;
 }
 
 /* The empty screen starts at the same top edge as a terminal pane: no extra title strip. */
@@ -1070,10 +1080,6 @@
 
 .ra-landing--embedded {
   background: transparent;
-}
-
-.ra-landing--embedded .ra-landing-pane {
-  inset: 0;
 }
 
 /* RA 7 Dec: agent quick pick (replaces the prompt bar). */
