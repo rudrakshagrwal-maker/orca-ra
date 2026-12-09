@@ -1,7 +1,20 @@
+import { getRuntimePathBasename } from '../../cross-platform-path'
 import type {
   AgentProviderSessionMetadata,
   ResumableTuiAgent
 } from '../../agent-session/lifecycle/agent-session-resume'
+
+function getClaudeResumeId({ id, transcriptPath }: AgentProviderSessionMetadata): string {
+  if (!transcriptPath) {
+    return id
+  }
+  // Claude hooks can report a different ID from the one Claude uses to find the transcript.
+  const transcriptName = getRuntimePathBasename(transcriptPath)
+  const match = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.jsonl$/i.exec(
+    transcriptName
+  )
+  return match?.[1] ?? id
+}
 
 /** Keep per-agent resume argv separate from session metadata; type-only imports avoid runtime cycles. */
 export function getAgentResumeArgv(
@@ -19,7 +32,7 @@ export function getAgentResumeArgv(
             'claude',
             ...(providerSession.effort ? ['--effort', providerSession.effort] : []),
             '--resume',
-            id
+            getClaudeResumeId(providerSession)
           ]
         : null
     case 'cursor':
@@ -91,7 +104,7 @@ export function getAgentResumeArgv(
 const FORK_ARGV: Partial<
   Record<ResumableTuiAgent, (providerSession: AgentProviderSessionMetadata) => string[] | null>
 > = {
-  claude: ({ id }) => ['claude', '--resume', id, '--fork-session'],
+  claude: (session) => ['claude', '--resume', getClaudeResumeId(session), '--fork-session'],
   codex: ({ id }) => ['codex', 'fork', id],
   grok: ({ id }) => ['grok', '--resume', id, '--fork-session'],
   pi: ({ transcriptPath }) => (transcriptPath ? ['pi', '--fork', transcriptPath] : null)

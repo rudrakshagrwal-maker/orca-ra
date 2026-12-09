@@ -198,6 +198,32 @@ describe('buildClaudeResumeLaunchCommand', () => {
 })
 
 describe('buildAgentResumeStartupPlan claude selector guard', () => {
+  it('uses the Claude transcript UUID to resume or fork a session', () => {
+    const transcriptId = '46c445ec-2b3c-4d5e-8f90-a1b2c3d4e5f6'
+    const options = {
+      agent: 'claude',
+      providerSession: {
+        ...providerSession,
+        transcriptPath: `C:\\claude\\projects\\${transcriptId}.jsonl`
+      },
+      cmdOverrides: {},
+      platform: 'darwin'
+    } as const
+
+    expect(buildAgentResumeStartupPlan(options)?.launchCommand).toBe(
+      `claude '--resume' '${transcriptId}'`
+    )
+    expect(buildAgentResumeStartupPlan({ ...options, fork: true })?.launchCommand).toBe(
+      `claude '--resume' '${transcriptId}' '--fork-session'`
+    )
+    expect(
+      buildAgentResumeStartupPlan({
+        ...options,
+        providerSession: { ...providerSession, transcriptPath: '/tmp/transcript.jsonl' }
+      })?.launchCommand
+    ).toBe(`claude '--resume' '${SESSION_ID}'`)
+  })
+
   it.each(SHELLS)(
     'emits one identity-bearing resume for a persisted bare selector ($platform/$shell)',
     ({ platform, shell }) => {
