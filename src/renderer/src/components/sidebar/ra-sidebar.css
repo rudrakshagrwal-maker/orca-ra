@@ -508,17 +508,36 @@
 }
 
 .ra-side-list .ra-agent-row[data-current='true'] {
+  --ra-glass: var(--foreground);
   border-radius: var(--radius-md);
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--foreground) 10%, transparent),
-    color-mix(in srgb, var(--foreground) 3%, transparent)
-  );
+  background:
+    radial-gradient(130% 160% at 0% 0%, color-mix(in srgb, var(--ra-glass) 10%, transparent), transparent 62%),
+    color-mix(in srgb, var(--ra-glass) 2.5%, transparent);
   box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--foreground) 12%, transparent),
-    inset 0 1px 0 color-mix(in srgb, var(--foreground) 18%, transparent),
-    0 6px 18px rgb(0 0 0 / 0.28);
-  backdrop-filter: blur(14px) saturate(150%);
+    inset 0 1px 0 color-mix(in srgb, var(--ra-glass) 24%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--ra-glass) 5%, transparent),
+    0 8px 24px rgb(0 0 0 / 0.3);
+  backdrop-filter: blur(18px) saturate(180%) brightness(1.08);
+}
+
+/* Glass rim: bright at the top-left, gone in the middle, a faint catch-light bottom-right. */
+.ra-side-list .ra-agent-row[data-current='true']::before {
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--ra-glass) 38%, transparent),
+    color-mix(in srgb, var(--ra-glass) 6%, transparent) 38%,
+    transparent 60%,
+    color-mix(in srgb, var(--ra-glass) 16%, transparent)
+  );
+  content: '';
+  pointer-events: none;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
 }
 
 .ra-side-list
