@@ -500,16 +500,25 @@
 }
 
 /* RA 9 Dec: hover and the open chat light the whole row (title, close, menu), no raised card. */
+/* RA 9 Dec: hover is a hairline outline; the open chat is liquid glass over the painted ground. */
 .ra-side-list .ra-agent-row:not([data-current='true']):is(:hover, :focus-within) {
   border-radius: var(--radius-md);
-  background: var(--ra-raised);
-  box-shadow: none;
+  background: color-mix(in srgb, var(--foreground) 3%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 9%, transparent);
 }
 
 .ra-side-list .ra-agent-row[data-current='true'] {
   border-radius: var(--radius-md);
-  background: var(--ra-selection);
-  box-shadow: none;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--foreground) 10%, transparent),
+    color-mix(in srgb, var(--foreground) 3%, transparent)
+  );
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--foreground) 12%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--foreground) 18%, transparent),
+    0 6px 18px rgb(0 0 0 / 0.28);
+  backdrop-filter: blur(14px) saturate(150%);
 }
 
 .ra-side-list
