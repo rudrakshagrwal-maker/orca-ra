@@ -367,10 +367,11 @@
   border-radius: var(--radius-sm);
 }
 
+/* RA 10 Dec: the dot sits in the gutter left of the logo, never on top of it. */
 .ra-agent-icon .ra-needs-dot {
   position: absolute;
-  inset: -1px -2px auto auto;
-  box-shadow: 0 0 0 1px var(--workbench);
+  inset: 50% auto auto -8px;
+  translate: 0 -50%;
 }
 
 .ra-agent-row[data-muted='true']:not([data-current='true'], [data-activity]) .ra-agent-title {
