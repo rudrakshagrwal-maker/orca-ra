@@ -157,10 +157,10 @@
 
 .ra-side-list {
   --ra-tree-indent: 16px;
-  --ra-tree-project-height: 34px;
+  --ra-tree-project-height: 42px;
   --ra-tree-agent-height: 30px;
   --ra-tree-row-gap: 4px;
-  --ra-tree-project-gap: 14px;
+  --ra-tree-project-gap: 4px;
   --ra-tree-action-size: 28px;
   --ra-tree-row-inset: 8px;
   --ra-tree-icon-gap: 6px;
@@ -237,7 +237,7 @@
   /* RA 7 Dec: project names bigger, brighter and easier to click. */
   min-height: 30px;
   padding: 0 8px;
-  color: #b8b8b8;
+  color: var(--worktree-sidebar-foreground);
   font-size: calc(var(--ra-sidebar-text-size, 13px) + 1px);
   font-weight: 500;
 }
@@ -450,6 +450,55 @@
 
 .ra-project-tree {
   --ra-project-agent-level: 1;
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
+}
+
+.ra-project-tree[data-project-open] {
+  border-color: var(--border);
+  background: color-mix(in srgb, var(--worktree-sidebar-foreground) 5%, transparent);
+}
+
+.ra-project-tree[data-project-open] .ra-project-branches > div > ul {
+  margin: 0 4px 5px;
+}
+
+.ra-projects-heading {
+  padding: 7px 12px 4px;
+  color: var(--workbench-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ra-project-icon {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--ra-raised);
+}
+
+.ra-project-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.ra-project-remote,
+.ra-project-globe {
+  flex: none;
+  color: var(--workbench-muted);
+}
+
+.ra-project-remote {
+  font-size: 10px;
+}
+
+.ra-project-globe {
+  margin-inline: 3px 6px;
 }
 
 .ra-project-rail {
@@ -460,18 +509,11 @@
   padding-inline-start: 6px;
 }
 
-.ra-project-rail::before,
 .ra-project-rail-marker {
   position: absolute;
   inset-inline-start: 0;
   width: 1px;
   pointer-events: none;
-}
-
-.ra-project-rail::before {
-  content: '';
-  inset-block: 9px 0;
-  background: linear-gradient(var(--ra-branch-muted), transparent);
 }
 
 .ra-project-rail-marker {
@@ -555,18 +597,19 @@
   margin-block-end: 0;
 }
 
-.ra-project-tree + .ra-project-tree > .ra-heading-line {
-  /* RA 9 Dec: the gap is margin, so hovering a project lights only its own line. */
+.ra-project-tree + .ra-project-tree {
   margin-block-start: var(--ra-tree-project-gap);
 }
 
 .ra-project-tree > .ra-heading-line > .ra-company-label {
-  box-sizing: content-box;
+  min-width: 0;
   width: auto;
   min-height: var(--ra-tree-project-height);
   flex: 1;
-  padding-block: calc(var(--ra-tree-row-gap) / 2);
-  padding-inline: var(--ra-tree-row-inset);
+  gap: 8px;
+  padding: 0 5px 0 10px;
+  font-size: 15px;
+  font-weight: 500;
 }
 
 .ra-project-tree > .ra-heading-line .ra-fold {
@@ -574,7 +617,7 @@
   color: var(--workbench-muted);
 }
 
-.ra-side-list :is(.ra-project-plus, .ra-agent-menu) {
+.ra-side-list :is(.ra-project-plus, .ra-project-more, .ra-agent-menu) {
   width: var(--ra-tree-action-size);
   height: var(--ra-tree-action-size);
 }
@@ -688,6 +731,10 @@
   container-type: inline-size;
 }
 
+.ra-side-foot > button:first-child {
+  margin-inline-end: auto;
+}
+
 .ra-side-foot .ra-awake-button {
   width: 26px;
   height: 26px;
@@ -696,57 +743,6 @@
 
 .ra-side-foot .ra-awake-button[data-holding-awake='true'] {
   background: var(--ra-raised);
-}
-
-.ra-usage-summary-slot {
-  flex: 1;
-  min-width: 0;
-}
-
-.ra-usage-summary {
-  display: inline-flex;
-  max-width: 100%;
-  min-height: 24px;
-  align-items: center;
-  gap: 8px;
-  padding: 0 4px;
-  border-radius: var(--radius-sm);
-  white-space: nowrap;
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-}
-
-.ra-side-foot .ra-usage-summary {
-  color: var(--workbench-muted);
-}
-
-.ra-side-foot .ra-usage-summary:is(:hover, :focus-visible, [data-state='open']) {
-  background: var(--ra-raised);
-  color: var(--workbench-muted);
-}
-
-.ra-usage-summary > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-}
-
-.ra-usage-summary [data-high-usage='true'] {
-  color: var(--agent-attention);
-}
-
-.ra-usage-glyph {
-  display: inline-flex;
-}
-
-.ra-usage-glyph svg path[fill]:not([fill='none']) {
-  fill: currentColor;
-}
-
-@container (max-width: 238px) {
-  .ra-usage-name {
-    display: none;
-  }
 }
 
 .ra-usage-details {
@@ -904,13 +900,11 @@
   padding: 0 12px;
 }
 
-/* RA 7 Dec: every project shows its + (plain, like the toolbar +), not only on hover. */
-.ra-heading-line .ra-heading-action.ra-project-plus {
-  opacity: 1;
-  color: var(--ra-chrome-icon, var(--workbench-muted));
-}
-
 .ra-heading-action.ra-project-plus:is(:hover, :focus-visible) {
   background: var(--ra-raised);
   color: var(--foreground);
+}
+
+.ra-project-tree .ra-heading-action[data-state='open'] {
+  opacity: 1;
 }

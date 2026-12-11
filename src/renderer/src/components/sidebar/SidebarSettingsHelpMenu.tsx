@@ -23,10 +23,12 @@ import { useTranslate } from '@/i18n/use-translate'
 export function SidebarSettingsHelpMenu({
   usage,
   memoryLabel,
+  showLabel = false,
   asSubmenu = false
 }: {
   usage?: ReactNode
   memoryLabel?: string | null
+  showLabel?: boolean
   asSubmenu?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
@@ -121,7 +123,7 @@ export function SidebarSettingsHelpMenu({
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              size="icon-xs"
+              size={showLabel ? 'sm' : 'icon-xs'}
               type="button"
               className="text-muted-foreground"
               aria-label={t(
@@ -130,6 +132,7 @@ export function SidebarSettingsHelpMenu({
               )}
             >
               <Settings className="size-3.5" />
+              {showLabel ? 'Settings' : null}
             </Button>
           </DropdownMenuTrigger>
         </TooltipTrigger>

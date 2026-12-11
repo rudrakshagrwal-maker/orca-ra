@@ -6,6 +6,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { holdPaneFitsUntilWidthTransitionEnds } from '@/lib/pane-manager/terminal-fit/pane-fit-hold'
 
 import Sidebar from '../components/Sidebar'
+import { WorkspaceOverview } from '../components/sidebar/WorkspaceOverview'
 import { trackSidebarLiveWidth } from '../components/sidebar/sidebar-live-width'
 import { RecoverableRenderErrorBoundary } from '../components/error-boundaries/RecoverableRenderErrorBoundary'
 
@@ -266,7 +267,7 @@ export function AppWorkspaceShell(props: { layout: AppChromeLayout }): React.JSX
             </div>
           </div>
         </div>
-        {/* Retain the shell for stable layout while heavy panels disconnect; tasks can unmount it. */}
+        {layout.activeView === 'terminal' ? <WorkspaceOverview /> : null}
       </div>
     </RecoverableRenderErrorBoundary>
   )
