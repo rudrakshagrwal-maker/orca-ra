@@ -1,5 +1,5 @@
 import { memo, useState } from 'react'
-import { Ellipsis, X } from 'lucide-react'
+import { ChevronDown, Ellipsis, X } from 'lucide-react'
 import { AgentStateDot, agentStateLabel, type AgentDotState } from '@/components/AgentStateDot'
 import type { SidebarActivityStatus } from './sidebar-agent-list'
 import { RaAgentTile, RaPaneIconStack, raNeedsYou } from '@/components/ra-board/RaAgentMark'
@@ -23,6 +23,7 @@ type Props = {
   dotState?: AgentDotState
   highlighted: boolean
   isUnvisited?: boolean
+  isWorker?: boolean
   workspaceName?: string
   worktreeName?: string
   path?: string
@@ -51,6 +52,7 @@ export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
   dotState,
   highlighted,
   isUnvisited,
+  isWorker,
   workspaceName,
   worktreeName,
   path,
@@ -118,10 +120,12 @@ export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
         aria-current={highlighted || undefined}
         title={tooltip}
       >
-        <svg className="ra-project-branch" viewBox="0 0 16 10" aria-hidden="true">
-          <path d="M1 0 A8 8 0 0 0 9 8 H15" />
-          <path d="M1 0 A8 8 0 0 0 9 8 H15" pathLength={1} />
-        </svg>
+        {isWorker ? (
+          <svg className="ra-worker-branch" viewBox="0 0 12 16" aria-hidden="true">
+            <path d="M1 0 V7 A7 7 0 0 0 8 14 H11" />
+            <path d="M1 0 V7 A7 7 0 0 0 8 14 H11" pathLength={1} />
+          </svg>
+        ) : null}
         <span className="ra-agent-icon">
           <RaPaneIconStack tabId={dragTabId} paneKey={paneKey}>
             <RaAgentTile agent={agentType} size={15} />
@@ -138,7 +142,9 @@ export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
           <span className="ra-agent-line">
             <span className="ra-agent-title">
               {/* RA 9 Dec: the row names the session (never a shell path); the icon names the agent. */}
-              {terminalTitle && terminalTitle !== 'Untitled session' && !/\.exe$|^[a-z]:[\\/]/i.test(terminalTitle)
+              {terminalTitle &&
+              terminalTitle !== 'Untitled session' &&
+              !/\.exe$|^[a-z]:[\\/]/i.test(terminalTitle)
                 ? terminalTitle
                 : displayLabel}
             </span>
@@ -165,6 +171,17 @@ export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
       ) : null}
       {!usagePause && !activity && dotState === 'working' ? (
         <AgentStateDot state="working" size="md" className="ra-row-state" />
+      ) : null}
+      {canToggleWorkers ? (
+        <button
+          type="button"
+          className="ra-worker-toggle"
+          aria-expanded={childAgentsExpanded}
+          aria-label={`${childAgentsExpanded ? 'Hide' : 'Show'} workers for ${terminalTitle ?? displayLabel}`}
+          onClick={onToggleChildAgents}
+        >
+          <ChevronDown size={12} aria-hidden="true" />
+        </button>
       ) : null}
       {onClose ? (
         <button
@@ -196,7 +213,9 @@ export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
             </DropdownMenuItem>
           ) : null}
           {/* RA 7 Dec: same Copy Tab ID as the tab bar, so a sidebar row can be handed to the CLI or Hermes. */}
-          {dragTabId ? <CopyTabIdMenuItem inset={false} unifiedTabId={resolveUnifiedTabId(dragTabId)} /> : null}
+          {dragTabId ? (
+            <CopyTabIdMenuItem inset={false} unifiedTabId={resolveUnifiedTabId(dragTabId)} />
+          ) : null}
           {checkpointWorktreeId && cachePaneKey ? (
             <DropdownMenuItem onSelect={() => setCheckpointsOpen(true)}>
               Checkpoints

@@ -10,10 +10,6 @@
   color: var(--card-foreground);
 }
 
-.ra-overview[data-collapsed] {
-  flex-basis: auto;
-}
-
 .ra-overview > header {
   display: flex;
   min-height: 40px;
@@ -21,14 +17,8 @@
   justify-content: space-between;
   gap: 6px;
   padding-inline: 12px 7px;
-  border-bottom: 1px solid var(--border);
   font-size: 14px;
   font-weight: 600;
-}
-
-.ra-overview[data-collapsed] > header {
-  padding-inline: 4px;
-  border-bottom: 0;
 }
 
 #workspace-overview-content {
@@ -41,7 +31,7 @@
   display: grid;
   width: 100%;
   align-content: start;
-  gap: 17px;
+  gap: 15px;
   overflow: auto;
   padding: 12px;
   font-size: 13px;
@@ -63,9 +53,8 @@
 .ra-overview-card {
   margin-top: 5px;
   padding: 3px;
-  border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  background: var(--background);
+  background: color-mix(in srgb, var(--card-foreground) 6%, var(--card));
 }
 
 .ra-overview-row {
@@ -112,10 +101,6 @@ a.ra-overview-row:is(:hover, :focus-visible) {
 
 .ra-overview-agent {
   padding-block: 2px 7px;
-}
-
-.ra-overview-agent + .ra-overview-agent {
-  border-top: 1px solid var(--border);
 }
 
 .ra-overview-usage {

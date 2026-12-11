@@ -82,8 +82,7 @@
   -webkit-app-region: no-drag;
 }
 
-.ra-side-icon,
-.ra-machine-button {
+.ra-side-icon {
   position: relative;
   display: grid;
   width: 28px;
@@ -96,14 +95,12 @@
 
 .ra-side-head button:is(:hover, :focus-visible),
 .ra-side-foot button:is(:hover, :focus-visible),
-.ra-side-icon:is(:hover, :focus-visible),
-.ra-machine-button:is(:hover, :focus-visible) {
+.ra-side-icon:is(:hover, :focus-visible) {
   background: transparent;
   color: var(--foreground);
 }
 
 .ra-side-icon svg,
-.ra-machine-button svg,
 .workspace-shell[data-tabs-layout] .sidebar-toggle svg {
   width: 15px;
   height: 15px;
@@ -176,7 +173,6 @@
   list-style: none;
 }
 
-.ra-machine,
 .ra-company {
   margin-bottom: 4px;
 }
@@ -246,7 +242,6 @@
   rotate: -90deg;
 }
 
-.ra-pair-machine,
 .ra-more,
 .ra-empty {
   padding: 5px 7px;
@@ -254,7 +249,6 @@
   font-size: 12px;
 }
 
-.ra-pair-machine:hover,
 .ra-more:hover {
   color: var(--foreground);
 }
@@ -450,6 +444,7 @@
 
 .ra-project-tree {
   --ra-project-agent-level: 1;
+  --ra-branch-ease: cubic-bezier(0.23, 1, 0.32, 1);
   border: 1px solid transparent;
   border-radius: var(--radius-lg);
 }
@@ -464,7 +459,7 @@
 }
 
 .ra-projects-heading {
-  padding: 7px 12px 4px;
+  padding: 7px 12px 6px;
   color: var(--workbench-muted);
   font-size: 12px;
   font-weight: 600;
@@ -472,8 +467,8 @@
 
 .ra-project-icon {
   display: grid;
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   flex: none;
   place-items: center;
   overflow: hidden;
@@ -482,8 +477,8 @@
 }
 
 .ra-project-icon img {
-  width: 100%;
-  height: 100%;
+  width: 18px;
+  height: 18px;
   object-fit: contain;
 }
 
@@ -501,37 +496,6 @@
   margin-inline: 3px 6px;
 }
 
-.ra-project-rail {
-  --ra-branch-ease: cubic-bezier(0.23, 1, 0.32, 1);
-  --ra-branch-muted: color-mix(in srgb, var(--worktree-sidebar-foreground) 24%, transparent);
-  --ra-branch-active: var(--worktree-sidebar-foreground);
-  position: relative;
-  padding-inline-start: 6px;
-}
-
-.ra-project-rail-marker {
-  position: absolute;
-  inset-inline-start: 0;
-  width: 1px;
-  pointer-events: none;
-}
-
-.ra-project-rail-marker {
-  inset-block-start: 0;
-  height: 16px;
-  z-index: 1;
-  opacity: 0;
-  border-radius: 1px;
-  background: var(--ra-branch-active);
-  transition:
-    transform 300ms var(--ra-branch-ease),
-    opacity 150ms ease;
-}
-
-.ra-project-rail-marker[data-visible] {
-  opacity: 1;
-}
-
 .ra-project-branches {
   display: grid;
   grid-template-rows: 0fr;
@@ -547,54 +511,76 @@
   overflow: hidden;
 }
 
-.ra-project-branches > div > ul {
+.ra-worker-toggle {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  color: var(--workbench-muted);
+}
+
+.ra-worker-toggle:is(:hover, :focus-visible) {
+  background: var(--ra-raised);
+  color: var(--foreground);
+}
+
+.ra-worker-toggle[aria-expanded='false'] svg {
+  rotate: -90deg;
+}
+
+.ra-agent-workers > li {
+  --ra-worker-branch-start: calc(
+    var(--ra-tree-row-inset) + (var(--ra-project-agent-level, 0) + var(--ra-agent-depth, 0)) *
+      var(--ra-tree-indent) - 15px
+  );
+  --ra-worker-branch-stroke: color-mix(in srgb, var(--foreground) 26%, transparent);
   position: relative;
 }
 
-.ra-project-branches > div > ul::before {
+.ra-agent-workers > li:not(:last-child)::before {
   position: absolute;
-  inset-block: 0 calc(var(--ra-tree-agent-height) / 2);
-  inset-inline-start: 8px;
+  inset-block: 0;
+  inset-inline-start: calc(var(--ra-worker-branch-start) + 1px);
   width: 1px;
-  background: var(--ra-branch-muted);
+  background: var(--ra-worker-branch-stroke);
   content: '';
   pointer-events: none;
 }
 
-.ra-project-branch {
-  display: none;
+.ra-agent-workers .ra-agent-row {
+  position: relative;
 }
 
-.ra-project-branches .ra-project-branch {
-  display: block;
+.ra-worker-branch {
   position: absolute;
-  inset-inline-start: 7.5px;
-  inset-block-start: calc(50% - 8px);
-  width: 16px;
-  height: 10px;
+  inset-inline-start: var(--ra-worker-branch-start);
+  inset-block-start: calc(50% - 14px);
+  width: 12px;
+  height: 16px;
   overflow: visible;
   fill: none;
-  stroke: var(--ra-branch-muted);
+  stroke: var(--ra-worker-branch-stroke);
   stroke-linecap: round;
   pointer-events: none;
 }
 
-.ra-project-branches .ra-project-branch path:last-child {
-  stroke: var(--ra-branch-active);
+.ra-worker-branch path:last-child {
+  stroke: var(--foreground);
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
-  transition: stroke-dashoffset 400ms var(--ra-branch-ease);
+  transition: stroke-dashoffset 400ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-.ra-project-branches[data-open='true']
-  .ra-agent-row[data-current='true']
-  .ra-project-branch
-  path:last-child {
+.ra-agent-row[data-current='true'] .ra-worker-branch path:last-child {
   stroke-dashoffset: 0;
 }
 
-.ra-company.ra-project-tree {
-  margin-block-end: 0;
+@starting-style {
+  .ra-agent-row[data-current='true'] .ra-worker-branch path:last-child {
+    stroke-dashoffset: 1;
+  }
 }
 
 .ra-project-tree + .ra-project-tree {
@@ -653,31 +639,20 @@
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 9%, transparent);
 }
 
-.ra-side-list .ra-agent-row[data-current='true'],
-.ra-side-list .ra-project-tree > .ra-heading-line:is(:hover, :focus-within, :active) {
+.ra-side-list .ra-agent-row[data-current='true'] {
   position: relative;
   border-radius: var(--radius-md);
-  background: transparent;
+  background: var(--ra-selection);
   box-shadow: none;
 }
 
-.ra-side-list .ra-agent-row[data-current='true']::before,
-.ra-side-list .ra-project-tree > .ra-heading-line:is(:hover, :focus-within, :active)::before {
-  position: absolute;
-  inset: 0;
-  padding: 1px;
-  border-radius: inherit;
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--foreground) 38%, transparent),
-    color-mix(in srgb, var(--foreground) 8%, transparent) 60%,
-    color-mix(in srgb, var(--foreground) 16%, transparent)
-  );
-  content: '';
-  pointer-events: none;
-  mask:
-    linear-gradient(#000 0 0) content-box exclude,
-    linear-gradient(#000 0 0);
+.ra-side-list .ra-project-tree > .ra-heading-line:is(:hover, :focus-within) {
+  border-radius: var(--radius-md);
+  background: var(--ra-raised);
+}
+
+.ra-project-tree .ra-agent-row:not([data-current='true']):is(:hover, :focus-within) {
+  box-shadow: none;
 }
 
 .ra-side-list .ra-project-tree > .ra-heading-line .ra-company-label:is(:hover, :focus-visible),
@@ -884,8 +859,7 @@
   .workspace-sidebar-column,
   .ra-sidebar,
   .ra-project-branches,
-  .ra-project-rail-marker,
-  .ra-project-branches .ra-project-branch path:last-child {
+  .ra-worker-branch path:last-child {
     transition: none;
   }
   .ra-state-glyph *,

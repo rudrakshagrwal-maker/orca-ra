@@ -1,15 +1,13 @@
-import {
-  ArrowUpRight,
-  Folder,
-  Globe,
-  Laptop,
-  PanelRightClose,
-  PanelRightOpen,
-  Server
-} from 'lucide-react'
-import { useState } from 'react'
+import { ArrowUpRight, Folder, Globe, Laptop, Server } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import { Button } from '@/components/ui/button'
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuTrigger
+} from '@/components/ui/context-menu'
 import { getExecutionHostHealthLabel } from '@/runtime/hosts/display/runtime-host-copy'
 import { useAppStore } from '@/store'
 import { selectRepoByIdForActiveWorkspace } from '@/store/repos/active-workspace-repository'
@@ -214,30 +212,25 @@ function ActiveWorkspaceOverview() {
   )
 }
 
-export function WorkspaceOverview() {
-  const [open, setOpen] = useState(true)
-  const Icon = open ? PanelRightClose : PanelRightOpen
+export function WorkspaceOverview({ children }: { children?: ReactNode }) {
+  const open = useAppStore((state) => state.rightSidebarOpen)
+  const close = useAppStore((state) => state.setRightSidebarOpen)
+  if (!open) {
+    return null
+  }
   return (
-    <aside aria-label="Overview" className="ra-overview" data-collapsed={!open || undefined}>
-      <header>
-        {open ? <h2>Overview</h2> : null}
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          aria-expanded={open}
-          aria-controls={open ? 'workspace-overview-content' : undefined}
-          aria-label={open ? 'Hide overview' : 'Show overview'}
-          title={open ? 'Hide overview' : 'Show overview'}
-          onClick={() => setOpen(!open)}
-        >
-          <Icon size={15} />
-        </Button>
-      </header>
-      {open ? (
-        <div id="workspace-overview-content">
-          <ActiveWorkspaceOverview />
-        </div>
-      ) : null}
+    <aside aria-label="Overview" className="ra-overview">
+      <ContextMenu>
+        <ContextMenuTrigger asChild>
+          <header>
+            <h2>Overview</h2>
+          </header>
+        </ContextMenuTrigger>
+        <ContextMenuContent>
+          <ContextMenuItem onSelect={() => close(false)}>Close Overview</ContextMenuItem>
+        </ContextMenuContent>
+      </ContextMenu>
+      <div id="workspace-overview-content">{children ?? <ActiveWorkspaceOverview />}</div>
     </aside>
   )
 }

@@ -29,7 +29,6 @@ import SidebarToolbar from './SidebarToolbar'
 import { SidebarAgentToolbar } from './SidebarAgentToolbar'
 import { SidebarAgentGroups } from './SidebarAgentGroups'
 import { SidebarAgentSearch } from './SidebarAgentSearch'
-import type { AddRemoteHostMode } from './host-admission/ssh/AddRemoteHostDialog'
 import { activateWorktreeAgentPane } from './workspace-card/activity/use-worktree-agent-activation'
 import { activateRetainedAgentRow } from './workspace-card/activity/activate-retained-agent-row'
 import { getFocusedAgentPaneKeyForWorktree } from './workspace-card/activity/focused-agent-row-highlight'
@@ -130,7 +129,6 @@ const SidebarAgentList = memo(function SidebarAgentList({
     tabsAbove
   })
   const [retired, setRetired] = useState<ReadonlyMap<string, number>>(new Map())
-  const [hostDialog, setHostDialog] = useState<AddRemoteHostMode | null>(null)
   const allOpen = useSidebarBoardOpen()
 
   const tree = useMemo(
@@ -270,19 +268,6 @@ const SidebarAgentList = memo(function SidebarAgentList({
     setStatusOpen(false)
     setQuery('')
     setGroup('Machine')
-    const target = allProjects.find(({ id }) => id === project)
-    const host = target?.hostId ?? 'unknown-host'
-    for (const key of [
-      host === 'unknown-host'
-        ? 'ra:sidebar-group:unknown-host'
-        : `ra:sidebar-group:machine:${host}`,
-      `ra:sidebar-group:mc:${host}:${project}`,
-      `ra:sidebar-group:mc:${host}:${project}:${state.activeWorktreeId}`
-    ]) {
-      if (useAppStore.getState().collapsedGroups.has(key)) {
-        toggleCollapsed(key)
-      }
-    }
     requestAnimationFrame(() => {
       const selected = listNode.current?.querySelector('[aria-current="true"]')
       const heading = listNode.current?.querySelector(
@@ -291,7 +276,7 @@ const SidebarAgentList = memo(function SidebarAgentList({
       const element = selected ?? heading
       element?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
     })
-  }, [allProjects, setGroup, setStatusOpen, toggleCollapsed, worktrees])
+  }, [setGroup, setStatusOpen, worktrees])
 
   useEffect(() => {
     window.addEventListener(SCROLL_TO_CURRENT_WORKSPACE_REVEAL_REQUEST_EVENT, reveal)
@@ -386,10 +371,9 @@ const SidebarAgentList = memo(function SidebarAgentList({
           projects={projects}
           hosts={hosts.filter((host) => includesHost(host.id))}
           renderRows={renderRows}
-          onHostDialogChange={setHostDialog}
         />
       </div>
-      <SidebarToolbar hostDialog={hostDialog} onHostDialogChange={setHostDialog} />
+      <SidebarToolbar />
     </>
   )
 })

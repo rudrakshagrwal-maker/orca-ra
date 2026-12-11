@@ -13,9 +13,10 @@ import safureIcon from '@/assets/project-safure.png'
 import orcaIcon from '../../../../../resources/logo.svg'
 import { launchInWorkspace } from '../ra-new-agent/launch-in-workspace'
 import { RA_AGENT_LAUNCH_OPTIONS } from '../ra-new-agent/ra-agent-launch-options'
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { ChevronDown, Ellipsis, Globe, Laptop, PencilRuler, Plus } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { ChevronDown, Ellipsis, Globe, PencilRuler, Plus } from 'lucide-react'
 import { openProjectBoardFromUi } from '@/lib/editor/file-operations/open-project-board'
+import { SCROLL_TO_CURRENT_WORKSPACE_REVEAL_REQUEST_EVENT } from '@/lib/workspace/navigation/scroll-to-current-workspace-status'
 import { useAppStore } from '@/store'
 import { useNowSnapshot } from '@/hooks/use-now'
 import {
@@ -26,9 +27,7 @@ import {
   type SidebarRow,
   type buildSidebarProjects
 } from './sidebar-agent-list'
-import { groupSidebarProjectsByHost } from './sidebar-project-order'
-import { pairSidebarMachine, sidebarMachineName } from './SidebarToolbar'
-import type { AddRemoteHostMode } from './host-admission/ssh/AddRemoteHostDialog'
+import { sidebarMachineName } from './SidebarToolbar'
 import type { SidebarHostOption } from './worktree-list/controls/sidebar-host-options'
 
 export const SIDEBAR_AGENT_GROUPS = ['Machine', 'Company', 'State', 'Time'] as const
@@ -52,56 +51,6 @@ function ProjectBranches({ open, children }: { open: boolean; children: ReactNod
   )
 }
 
-function ProjectRail({ children }: { children: ReactNode }) {
-  const container = useRef<HTMLDivElement>(null)
-  const marker = useRef<HTMLSpanElement>(null)
-  useLayoutEffect(() => {
-    const root = container.current
-    const indicator = marker.current
-    if (!root || !indicator) {
-      return
-    }
-    let frame = 0
-    const place = (): void => {
-      const heading = root
-        .querySelector('.ra-project-branches:not([inert]) .ra-agent-row[data-current="true"]')
-        ?.closest('.ra-project-tree')
-        ?.querySelector('.ra-heading-line')
-      if (heading) {
-        const rect = heading.getBoundingClientRect()
-        const y = rect.top + rect.height / 2 - root.getBoundingClientRect().top
-        indicator.style.transform = `translateY(${y}px) translateY(-50%)`
-      }
-      indicator.toggleAttribute('data-visible', Boolean(heading))
-    }
-    const schedule = (): void => {
-      cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(place)
-    }
-    place()
-    const changes = new MutationObserver(schedule)
-    changes.observe(root, {
-      subtree: true,
-      childList: true,
-      attributes: true,
-      attributeFilter: ['data-current', 'inert']
-    })
-    const sizes = new ResizeObserver(schedule)
-    sizes.observe(root)
-    return () => {
-      changes.disconnect()
-      sizes.disconnect()
-      cancelAnimationFrame(frame)
-    }
-  }, [])
-  return (
-    <div className="ra-project-rail" ref={container}>
-      <span className="ra-project-rail-marker" ref={marker} aria-hidden="true" />
-      {children}
-    </div>
-  )
-}
-
 export function SidebarAgentGroups({
   group,
   search,
@@ -110,8 +59,7 @@ export function SidebarAgentGroups({
   matches,
   projects,
   hosts,
-  renderRows,
-  onHostDialogChange
+  renderRows
 }: {
   group: (typeof SIDEBAR_AGENT_GROUPS)[number]
   search: string
@@ -121,7 +69,6 @@ export function SidebarAgentGroups({
   projects: ReturnType<typeof buildSidebarProjects>
   hosts: SidebarHostOption[]
   renderRows: (items: SidebarRow[]) => ReactNode
-  onHostDialogChange: (mode: AddRemoteHostMode | null) => void
 }): React.JSX.Element {
   const collapsed = useAppStore((s) => s.collapsedGroups)
   const toggleCollapsed = useAppStore((s) => s.toggleCollapsedGroup)
@@ -132,6 +79,12 @@ export function SidebarAgentGroups({
   const activeWorktreeId = useAppStore((state) => state.activeWorktreeId)
   const activeHostId = useAppStore((state) => state.activeWorkspaceExecutionHostId)
   const [projectFold, setProjectFold] = useState<{ active: string | null; open: string | null }>()
+  useEffect(() => {
+    const reveal = () => setProjectFold(undefined)
+    window.addEventListener(SCROLL_TO_CURRENT_WORKSPACE_REVEAL_REQUEST_EVENT, reveal)
+    return () =>
+      window.removeEventListener(SCROLL_TO_CURRENT_WORKSPACE_REVEAL_REQUEST_EVENT, reveal)
+  }, [])
   const projectIcon = (id: string, label: string) => {
     const repo = repoById.get(id)
     const logo = projectLogos[label.toLowerCase()]
@@ -143,8 +96,8 @@ export function SidebarAgentGroups({
           <RepoIconGlyph
             repoIcon={repo?.repoIcon}
             color={repo?.badgeColor}
-            className="size-5 shrink-0"
-            iconClassName="size-4"
+            className="size-[18px] shrink-0"
+            iconClassName="size-[18px]"
           />
         )}
       </span>
@@ -173,17 +126,11 @@ export function SidebarAgentGroups({
     )
   }
 
-  const section = (
-    id: string,
-    label: string,
-    content: ReactNode,
-    machine?: (typeof hosts)[number]
-  ) => {
+  const section = (id: string, label: string, content: ReactNode) => {
     const key = `ra:sidebar-group:${id}`
     const open = !!search || !collapsed.has(key)
-    const Icon = machine ? (machine.kind === 'local' ? Laptop : Globe) : ChevronDown
     return (
-      <section key={id} className={machine ? 'ra-machine' : 'ra-company'}>
+      <section key={id} className="ra-company">
         <div className="ra-heading-line">
           <button
             type="button"
@@ -192,25 +139,9 @@ export function SidebarAgentGroups({
             aria-disabled={!!search}
             onClick={search ? undefined : () => toggleCollapsed(key)}
           >
-            <Icon size={machine ? 14 : 9} aria-hidden="true" />
+            <ChevronDown size={9} aria-hidden="true" />
             <span className="ra-agent-title">{label}</span>
-            {machine ? (
-              <ChevronDown className="ra-fold ml-auto" size={12} aria-hidden="true" />
-            ) : null}
           </button>
-          {machine ? (
-            <button
-              type="button"
-              className="ra-heading-action"
-              aria-label={`New session on ${label}`}
-              title={`New session on ${label}`}
-              onClick={() =>
-                useAppStore.getState().openModal('add-repo', { sessionHostId: machine.id })
-              }
-            >
-              <Plus size={13} />
-            </button>
-          ) : null}
         </div>
         {open ? content : null}
       </section>
@@ -235,16 +166,12 @@ export function SidebarAgentGroups({
       (target === activeWorktreeId || items.some((row) => row.tab.worktreeId === activeWorktreeId))
     )
   })
-  const activeProjectKey = activeProject
-    ? group === 'Machine'
-      ? `mc:${hosts.some((host) => host.id === activeProject.hostId) ? activeProject.hostId : 'unknown-host'}:${activeProject.id}`
-      : `company:${activeProject.id}`
-    : null
+  const projectKey = ({ id, hostId }: (typeof groupedProjects)[number]) =>
+    `${group}:${hostId ?? 'unknown'}:${id}`
+  const activeProjectKey = activeProject ? projectKey(activeProject) : null
   const openProject = projectFold?.active === activeProjectKey ? projectFold.open : activeProjectKey
   const toggleProject = (id: string) =>
     setProjectFold({ active: activeProjectKey, open: openProject === id ? null : id })
-  const projectsByHost = groupSidebarProjectsByHost(groupedProjects, hosts)
-  const unlisted = projectsByHost.get('unknown-host') ?? []
   function openAgentBar(workspaceId: string): void {
     window.dispatchEvent(new CustomEvent('ra:open-new-agent', { detail: { workspaceId } }))
   }
@@ -256,7 +183,10 @@ export function SidebarAgentGroups({
     const workspaceId = target ?? items[0]?.tab.worktreeId
     const open = !!search || openProject === key
     const host = hosts.find((candidate) => candidate.id === hostId)
-    const remote = host && host.kind !== 'local'
+    const transport =
+      host?.kind ??
+      (hostId?.startsWith('ssh:') ? 'ssh' : hostId?.startsWith('runtime:') ? 'runtime' : null)
+    const remote = transport === 'ssh' || transport === 'runtime'
     const openProjectSettings = () => {
       const store = useAppStore.getState()
       store.openSettingsTarget({ pane: 'repo', repoId: id, hostId: host?.id })
@@ -292,8 +222,11 @@ export function SidebarAgentGroups({
             {projectIcon(id, label)}
             <span className="truncate">{label}</span>
             {remote ? (
-              <span className="ra-project-remote" title={sidebarMachineName(host)}>
-                {host.kind === 'ssh' ? 'SSH' : 'Remote'}
+              <span
+                className="ra-project-remote"
+                title={host ? sidebarMachineName(host) : undefined}
+              >
+                {transport === 'ssh' ? 'SSH' : 'Remote'}
               </span>
             ) : null}
             {items.length ? (
@@ -355,53 +288,15 @@ export function SidebarAgentGroups({
       </div>
     )
   }
-  const companiesForMachine = (groups: typeof groupedProjects, hostId: string) =>
-    groups.map((project) =>
-      projectRow(project, `mc:${hostId}:${project.id}`, renderRows(project.items))
-    )
   const flatGroups =
     group === 'State' || group === 'Time'
       ? groupSidebarRows(matches, group, today).filter(([, items]) => items.length)
       : null
   const content =
     group === 'Machine' ? (
-      <>
-        {hosts.map((host) => {
-          const hostProjects = projectsByHost.get(host.id) ?? []
-          if ((search || activityOnly) && !hostProjects.length) {
-            return null
-          }
-          const unpaired = host.kind === 'ssh' && !host.aliasHostIds?.length
-          const unavailable =
-            host.kind !== 'local' &&
-            !hostProjects.some(({ items }) => items.length) &&
-            (host.health === 'disconnected' || host.health === 'error' || host.health === 'blocked')
-          return section(
-            `machine:${host.id}`,
-            sidebarMachineName(host),
-            <>
-              {unpaired || unavailable ? (
-                <button
-                  type="button"
-                  className="ra-pair-machine"
-                  onClick={() => void pairSidebarMachine(host, onHostDialogChange)}
-                >
-                  pair this machine
-                </button>
-              ) : null}
-              {companiesForMachine(hostProjects, host.id)}
-            </>,
-            host
-          )
-        })}
-        {unlisted.length
-          ? section(
-              'unknown-host',
-              'Unknown machine',
-              companiesForMachine(unlisted, 'unknown-host')
-            )
-          : null}
-      </>
+      groupedProjects.map((project) =>
+        projectRow(project, projectKey(project), renderRows(project.items))
+      )
     ) : group === 'Company' ? (
       <>
         {matches.some((row) => row.pinned)
@@ -414,7 +309,7 @@ export function SidebarAgentGroups({
           const live = items.filter((row) => row.state !== 'Done')
           return projectRow(
             project,
-            `company:${id}`,
+            projectKey(project),
             <>
               {items.length ? renderRows([...live, ...shown]) : null}
               {done.length > shown.length ? (
@@ -439,7 +334,7 @@ export function SidebarAgentGroups({
       {group === 'Machine' || group === 'Company' ? (
         <>
           <h2 className="ra-projects-heading">Projects</h2>
-          <ProjectRail>{content}</ProjectRail>
+          {content}
         </>
       ) : (
         content

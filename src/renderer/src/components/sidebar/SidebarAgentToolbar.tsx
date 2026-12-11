@@ -59,6 +59,8 @@ export function SidebarAgentToolbar({
   const paletteShortcut = useShortcutKeyDetails('app.commandPalette')
   const tabsLayoutShortcut = useShortcutKeyDetails('app.toggleWorkspaceTabsLayout')
   const activityShortcut = useShortcutKeyDetails('app.toggleSidebarActivity')
+  const overviewShortcut = useShortcutKeyDetails('sidebar.right.toggle')
+  const overviewOpen = useAppStore((state) => state.rightSidebarOpen)
   return (
     <div className="ra-side-head">
       <DropdownMenu modal={false} open={sidebarMenuOpen} onOpenChange={setSidebarMenuOpen}>
@@ -150,6 +152,10 @@ export function SidebarAgentToolbar({
             Toggle tabs layout
             <ShortcutKeyCombo {...tabsLayoutShortcut} className="ml-auto" />
           </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => useAppStore.getState().toggleRightSidebar()}>
+            {overviewOpen ? 'Hide Overview' : 'Show Overview'}
+            <ShortcutKeyCombo {...overviewShortcut} className="ml-auto" />
+          </DropdownMenuItem>
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>Group sessions by</DropdownMenuSubTrigger>
             <DropdownMenuSubContent>
@@ -159,7 +165,7 @@ export function SidebarAgentToolbar({
               >
                 {GROUPS.map((name) => (
                   <DropdownMenuRadioItem key={name} value={name}>
-                    {name}
+                    {name === 'Machine' ? 'Projects' : name}
                   </DropdownMenuRadioItem>
                 ))}
               </DropdownMenuRadioGroup>

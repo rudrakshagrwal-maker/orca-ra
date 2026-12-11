@@ -79,6 +79,7 @@ export function SidebarAgentRows({
       >
         <SidebarAgentTreeRow
           agentType={row.agentType}
+          isWorker={depth > 0}
           dragTabId={!row.closed && row.agent?.rowSource !== 'subagent' ? row.tab.id : undefined}
           paneKey={row.agent?.activationPaneKey ?? row.agent?.paneKey}
           cachePaneKey={row.agent?.rowSource !== 'subagent' ? row.agent?.paneKey : undefined}
