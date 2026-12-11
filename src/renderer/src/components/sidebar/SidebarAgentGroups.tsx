@@ -9,7 +9,7 @@ import { RaAgentTile } from '@/components/ra-board/RaAgentMark'
 import { RepoIconGlyph } from '@/components/repo/repo-icon'
 import { launchInWorkspace } from '../ra-new-agent/launch-in-workspace'
 import { RA_AGENT_LAUNCH_OPTIONS } from '../ra-new-agent/ra-agent-launch-options'
-import { useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown, Globe, Laptop, PencilRuler, Plus } from 'lucide-react'
 import { openProjectBoardFromUi } from '@/lib/editor/file-operations/open-project-board'
 import { useAppStore } from '@/store'
@@ -31,6 +31,64 @@ export const SIDEBAR_AGENT_GROUPS = ['Machine', 'Company', 'State', 'Time'] as c
 type ActivityGrouping = 'session' | 'priority'
 
 const startOfDay = (now: number): number => new Date(now).setHours(0, 0, 0, 0)
+
+function ProjectBranches({ open, children }: { open: boolean; children: ReactNode }) {
+  return (
+    <div className="ra-project-branches" data-open={open} inert={!open || undefined}>
+      <div>{children}</div>
+    </div>
+  )
+}
+
+function ProjectRail({ children }: { children: ReactNode }) {
+  const container = useRef<HTMLDivElement>(null)
+  const marker = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const root = container.current
+    const indicator = marker.current
+    if (!root || !indicator) {
+      return
+    }
+    let frame = 0
+    const place = (): void => {
+      const heading = root
+        .querySelector('.ra-project-branches:not([inert]) .ra-agent-row[data-current="true"]')
+        ?.closest('.ra-project-tree')
+        ?.querySelector('.ra-heading-line')
+      if (heading) {
+        const rect = heading.getBoundingClientRect()
+        const y = rect.top + rect.height / 2 - root.getBoundingClientRect().top
+        indicator.style.transform = `translateY(${y}px) translateY(-50%)`
+      }
+      indicator.toggleAttribute('data-visible', Boolean(heading))
+    }
+    const schedule = (): void => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(place)
+    }
+    place()
+    const changes = new MutationObserver(schedule)
+    changes.observe(root, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['data-current', 'inert']
+    })
+    const sizes = new ResizeObserver(schedule)
+    sizes.observe(root)
+    return () => {
+      changes.disconnect()
+      sizes.disconnect()
+      cancelAnimationFrame(frame)
+    }
+  }, [])
+  return (
+    <div className="ra-project-rail" ref={container}>
+      <span className="ra-project-rail-marker" ref={marker} aria-hidden="true" />
+      {children}
+    </div>
+  )
+}
 
 export function SidebarAgentGroups({
   group,
@@ -122,7 +180,7 @@ export function SidebarAgentGroups({
               <Icon size={machine ? 14 : 9} aria-hidden="true" />
             )}
             <span className="ra-agent-title">{label}</span>
-            {machine ? (
+            {machine || isProject ? (
               <ChevronDown className="ra-fold ml-auto" size={12} aria-hidden="true" />
             ) : null}
           </button>
@@ -140,7 +198,11 @@ export function SidebarAgentGroups({
             </button>
           ) : null}
         </div>
-        {open ? content : null}
+        {isProject ? (
+          <ProjectBranches open={open}>{content}</ProjectBranches>
+        ) : open ? (
+          content
+        ) : null}
       </section>
     )
   }
@@ -227,7 +289,7 @@ export function SidebarAgentGroups({
               </DropdownMenu>
             ) : null}
           </div>
-          {open && items.length ? renderRows(items) : null}
+          {items.length ? <ProjectBranches open={open}>{renderRows(items)}</ProjectBranches> : null}
         </div>
       )
     })
@@ -307,7 +369,7 @@ export function SidebarAgentGroups({
 
   return (
     <>
-      {content}
+      {group === 'Machine' || group === 'Company' ? <ProjectRail>{content}</ProjectRail> : content}
       {!(flatGroups?.length ?? (matches.length || groupedProjects.length)) ? (
         <div className="ra-empty">{search ? 'No agents match' : 'No agents'}</div>
       ) : null}

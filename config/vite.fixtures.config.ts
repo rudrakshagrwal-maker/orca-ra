@@ -7,6 +7,10 @@ export default mergeConfig(webConfig, {
   tsconfig: resolve('config/tsconfig.web.json'),
   cacheDir: resolve('.cache/vite/fixtures'),
   base: '/',
+  // Match Vitest so emitted JavaScript beside a source file can't shadow the fixture target.
+  resolve: {
+    extensions: ['.mts', '.ts', '.tsx', '.mjs', '.js', '.jsx', '.json']
+  },
   server: {
     host: '127.0.0.1',
     warmup: {

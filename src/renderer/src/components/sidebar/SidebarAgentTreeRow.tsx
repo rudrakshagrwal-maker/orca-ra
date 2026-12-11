@@ -118,6 +118,10 @@ export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
         aria-current={highlighted || undefined}
         title={tooltip}
       >
+        <svg className="ra-project-branch" viewBox="0 0 16 10" aria-hidden="true">
+          <path d="M1 0 A8 8 0 0 0 9 8 H15" />
+          <path d="M1 0 A8 8 0 0 0 9 8 H15" pathLength={1} />
+        </svg>
         <span className="ra-agent-icon">
           <RaPaneIconStack tabId={dragTabId} paneKey={paneKey}>
             <RaAgentTile agent={agentType} size={15} />

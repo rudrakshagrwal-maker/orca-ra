@@ -452,6 +452,105 @@
   --ra-project-agent-level: 1;
 }
 
+.ra-project-rail {
+  --ra-branch-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --ra-branch-muted: color-mix(in srgb, var(--worktree-sidebar-foreground) 24%, transparent);
+  --ra-branch-active: var(--worktree-sidebar-foreground);
+  position: relative;
+  padding-inline-start: 6px;
+}
+
+.ra-project-rail::before,
+.ra-project-rail-marker {
+  position: absolute;
+  inset-inline-start: 0;
+  width: 1px;
+  pointer-events: none;
+}
+
+.ra-project-rail::before {
+  content: '';
+  inset-block: 9px 0;
+  background: linear-gradient(var(--ra-branch-muted), transparent);
+}
+
+.ra-project-rail-marker {
+  inset-block-start: 0;
+  height: 16px;
+  z-index: 1;
+  opacity: 0;
+  border-radius: 1px;
+  background: var(--ra-branch-active);
+  transition:
+    transform 300ms var(--ra-branch-ease),
+    opacity 150ms ease;
+}
+
+.ra-project-rail-marker[data-visible] {
+  opacity: 1;
+}
+
+.ra-project-branches {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 300ms var(--ra-branch-ease);
+}
+
+.ra-project-branches[data-open='true'] {
+  grid-template-rows: 1fr;
+}
+
+.ra-project-branches > div {
+  min-block-size: 0;
+  overflow: hidden;
+}
+
+.ra-project-branches > div > ul {
+  position: relative;
+}
+
+.ra-project-branches > div > ul::before {
+  position: absolute;
+  inset-block: 0 calc(var(--ra-tree-agent-height) / 2);
+  inset-inline-start: 8px;
+  width: 1px;
+  background: var(--ra-branch-muted);
+  content: '';
+  pointer-events: none;
+}
+
+.ra-project-branch {
+  display: none;
+}
+
+.ra-project-branches .ra-project-branch {
+  display: block;
+  position: absolute;
+  inset-inline-start: 7.5px;
+  inset-block-start: calc(50% - 8px);
+  width: 16px;
+  height: 10px;
+  overflow: visible;
+  fill: none;
+  stroke: var(--ra-branch-muted);
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.ra-project-branches .ra-project-branch path:last-child {
+  stroke: var(--ra-branch-active);
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 400ms var(--ra-branch-ease);
+}
+
+.ra-project-branches[data-open='true']
+  .ra-agent-row[data-current='true']
+  .ra-project-branch
+  path:last-child {
+  stroke-dashoffset: 0;
+}
+
 .ra-company.ra-project-tree {
   margin-block-end: 0;
 }
@@ -468,6 +567,11 @@
   flex: 1;
   padding-block: calc(var(--ra-tree-row-gap) / 2);
   padding-inline: var(--ra-tree-row-inset);
+}
+
+.ra-project-tree > .ra-heading-line .ra-fold {
+  opacity: 1;
+  color: var(--workbench-muted);
 }
 
 .ra-side-list :is(.ra-project-plus, .ra-agent-menu) {
@@ -538,11 +642,7 @@
   background: transparent;
 }
 
-.ra-side-list
-  :is(.ra-company-label, .ra-agent-close, .ra-agent-menu):is(
-    :hover,
-    :focus-visible
-  ) {
+.ra-side-list :is(.ra-company-label, .ra-agent-close, .ra-agent-menu):is(:hover, :focus-visible) {
   background: var(--ra-raised);
 }
 
@@ -786,7 +886,10 @@
 
 @media (prefers-reduced-motion: reduce) {
   .workspace-sidebar-column,
-  .ra-sidebar {
+  .ra-sidebar,
+  .ra-project-branches,
+  .ra-project-rail-marker,
+  .ra-project-branches .ra-project-branch path:last-child {
     transition: none;
   }
   .ra-state-glyph *,
