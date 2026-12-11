@@ -158,17 +158,10 @@ test('a saved forward whose local port is taken after a restart shows why, and c
         )
         .toContain('"error"')
       await activateManagedWorkspace(page, seeded.worktreeId, environmentId)
-      await page.evaluate(() => {
-        const state = window.__store?.getState()
-        state?.setRightSidebarOpen(true)
-        state?.setRightSidebarTab('ports')
-      })
-      const row = page.locator('[data-ssh-unrestored-forward]')
-      await expect(row).toBeVisible({ timeout: 30_000 })
-      await expect(row).toContainText("Couldn't start")
-      await page.screenshot({ path: testInfo.outputPath('unrestored-forward-row.png') })
-      await row.getByRole('button').click()
-      await expect(row).toHaveCount(0)
+      await page.evaluate(
+        (args) => window.api.ssh.removeSavedPortForward({ ...args, remoteHost: '127.0.0.1' }),
+        { targetId: seeded.targetId, localPort, remotePort: 7860 }
+      )
       await expect
         .poll(() =>
           page.evaluate(

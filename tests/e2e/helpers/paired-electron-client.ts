@@ -25,6 +25,8 @@ import {
 } from './nested-runtime-same-id-pairing'
 import { createPairedWebClientUrl, type PairedWebClientOptions } from './paired-web-client-url'
 import { selectPairedRuntimeEnvironment } from './paired-client-runtime-environment'
+import { RuntimeClient } from '../../../src/cli/runtime/client'
+import type { PairingCreateOfferResult } from '../../../src/shared/remote-runtime/pairing/pairing-create-offer-contract'
 
 export { rePairPairedElectronClient } from './paired-client-runtime-environment'
 
@@ -86,35 +88,47 @@ async function removeProfile(userDataDir: string): Promise<void> {
 export async function createRuntimeDesktopPairingOffer(
   hubPage: Page
 ): Promise<RuntimeDesktopPairingOffer> {
-  return hubPage.evaluate(async () => {
-    const offer = await window.api.mobile.getRuntimePairingUrl({
+  const userDataDir = await hubPage.evaluate(() => window.api.e2e.getConfig().userDataDir)
+  if (!userDataDir) {
+    throw new Error('HUB runtime did not expose an E2E userDataDir')
+  }
+  const { result: offer } = await new RuntimeClient(userDataDir).call<PairingCreateOfferResult>(
+    'pairing.createOffer',
+    {
+      scope: 'runtime',
       address: '127.0.0.1',
       rotate: true
-    })
-    if (!offer.available || !offer.pairingUrl) {
-      throw new Error('HUB runtime did not provide a desktop pairing URL')
     }
-    return {
-      pairingUrl: offer.pairingUrl,
-      ...(offer.webClientUrl ? { webClientUrl: offer.webClientUrl } : {})
-    }
-  })
+  )
+  if (!offer.available || !offer.pairingUrl) {
+    throw new Error('HUB runtime did not provide a desktop pairing URL')
+  }
+  return {
+    pairingUrl: offer.pairingUrl,
+    ...(offer.webClientUrl ? { webClientUrl: offer.webClientUrl } : {})
+  }
 }
 
 /** The phone QR a desktop shows in Settings, minted LAN-only so no Relay is involved. */
 export async function createDesktopMobilePairingOffer(
   desktopPage: Page
 ): Promise<RuntimeDesktopPairingOffer> {
-  return desktopPage.evaluate(async () => {
-    const offer = await window.api.mobile.getPairingQR({
+  const userDataDir = await desktopPage.evaluate(() => window.api.e2e.getConfig().userDataDir)
+  if (!userDataDir) {
+    throw new Error('Desktop runtime did not expose an E2E userDataDir')
+  }
+  const { result: offer } = await new RuntimeClient(userDataDir).call<PairingCreateOfferResult>(
+    'pairing.createOffer',
+    {
+      scope: 'mobile',
       address: '127.0.0.1',
-      connectionMode: 'local-only'
-    })
-    if (!offer.available) {
-      throw new Error(`Desktop did not mint a mobile pairing offer: ${JSON.stringify(offer)}`)
+      relay: false
     }
-    return { pairingUrl: offer.pairingUrl }
-  })
+  )
+  if (!offer.available) {
+    throw new Error(`Desktop did not mint a mobile pairing offer: ${JSON.stringify(offer)}`)
+  }
+  return { pairingUrl: offer.pairingUrl }
 }
 
 export async function launchPairedWebClient(

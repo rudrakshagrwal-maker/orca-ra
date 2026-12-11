@@ -44,9 +44,10 @@ test.describe('file explorer Copy on Windows', () => {
     await writeFile(path.join(source, FILE_NAME), 'copied through the clipboard\n')
 
     await page.evaluate(async (source) => {
-      await window.__store!.getState().addRepoPath(source, 'folder')
+      const store = window.__store!.getState()
+      await store.addNonGitFolder(source)
+      store.showRightSidebarFiles()
     }, source)
-    await page.getByRole('option').filter({ hasText: 'workspace' }).click()
     await page
       .locator('[data-orca-explorer-shell]')
       .getByRole('button', { name: FILE_NAME, exact: true })

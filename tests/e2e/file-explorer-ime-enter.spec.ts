@@ -18,12 +18,10 @@ for (const { operation, redispatch } of cases) {
     registerPostElectronShutdownCleanup(() => rm(folder, { recursive: true, force: true }))
     await writeFile(path.join(folder, 'original.md'), 'Keep this content\n')
     await page.evaluate(async (folder) => {
-      await window.__store!.getState().addRepoPath(folder, 'folder')
+      const store = window.__store!.getState()
+      await store.addNonGitFolder(folder)
+      store.showRightSidebarFiles()
     }, folder)
-    await page
-      .getByRole('option')
-      .filter({ hasText: path.basename(folder) })
-      .click()
     const explorer = page.locator('[data-orca-explorer-shell]')
     await explorer
       .getByRole('button', { name: 'original.md', exact: true })

@@ -17,9 +17,7 @@ test('preserves highlighted editor text across worktree tab switches', async ({
   await waitForSessionReady(orcaPage)
   await activateGoldenWorktree(orcaPage, testRepoPath, fixture.worktreePath)
   await orcaPage.evaluate(() => {
-    const state = window.__store?.getState()
-    state?.setRightSidebarTab('explorer')
-    state?.setRightSidebarOpen(true)
+    window.__store?.getState().showRightSidebarFiles()
   })
 
   const explorer = orcaPage.locator('[data-orca-explorer-shell]')

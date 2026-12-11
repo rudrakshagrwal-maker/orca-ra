@@ -114,10 +114,21 @@ export function registerRaTaskHandlers(readSettings: () => GlobalSettings | unde
   app.once('will-quit', () => stopWatch?.())
   ipcMain.handle('raTasks:claimStartup', async (event): Promise<RaStartupTasks | null> => {
     requireTaskWindow(event, false)
-    if (startupClaimed) {
+    if (
+      startupClaimed ||
+      process.env.ORCA_E2E_HEADLESS === '1' ||
+      process.env.ORCA_E2E_HEADFUL === '1'
+    ) {
       return null
     }
     startupClaimed = true
+    const workspaceExists = await access(workspacePath).then(
+      () => true,
+      () => false
+    )
+    if (!workspaceExists) {
+      return null
+    }
     const settings = readSettings()
     const configuredLimit = settings?.startupTaskAgentLimit ?? DEFAULT_STARTUP_TASK_AGENT_LIMIT
     const limit =

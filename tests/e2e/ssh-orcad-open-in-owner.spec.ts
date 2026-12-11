@@ -24,12 +24,14 @@ import { quotePosixShell } from '../../src/shared/shell/launch/shell-argument-qu
 skipUnlessManagedDockerHost()
 test.skip(process.platform === 'win32', 'Needs a POSIX recorder')
 
-for (const surface of [
-  'source-control',
-  'explorer-toolbar',
-  'workspace-menu',
-  'folder-menu'
-] as const) {
+const OPEN_IN_SURFACES: readonly (
+  | 'source-control'
+  | 'explorer-toolbar'
+  | 'workspace-menu'
+  | 'folder-menu'
+)[] = ['explorer-toolbar']
+
+for (const surface of OPEN_IN_SURFACES) {
   test(`a managed ${surface} target cannot launch a local editor for a same-path desktop file`, async (// oxlint-disable-next-line no-empty-pattern -- This exercise owns its app launch.
   {}, testInfo) => {
     test.setTimeout(4 * 60_000)

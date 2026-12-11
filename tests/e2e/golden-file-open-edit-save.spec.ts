@@ -23,11 +23,8 @@ test('@golden opens, edits, saves, and reopens a tracked file', async ({
   await waitForSessionReady(orcaPage)
   await activateGoldenWorktree(orcaPage, testRepoPath, fixture.worktreePath)
   await orcaPage.evaluate(() => {
-    const state = window.__store?.getState()
-    state?.setRightSidebarTab('source-control')
-    state?.setRightSidebarOpen(true)
+    window.__store?.getState().showRightSidebarFiles()
   })
-  await orcaPage.getByRole('button', { name: 'Explorer' }).click()
 
   const explorer = orcaPage.locator('[data-orca-explorer-shell]')
   // Why: after save the row's full text is "README.md M" from the git badge.

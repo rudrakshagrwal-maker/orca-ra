@@ -144,7 +144,11 @@ for (const selectedHost of ['A', 'B'] as const) {
           ? ([0, environmentA, hostA, 'HOST_A_READY.txt'] as const)
           : ([1, environmentB, hostB, 'HOST_B_READY.txt'] as const)
       await page.evaluate(
-        ({ id, hostId }) => window.__store?.getState().setActiveFolderWorkspace(id, hostId),
+        ({ id, hostId }) => {
+          const state = window.__store?.getState()
+          state?.setActiveFolderWorkspace(id, hostId)
+          state?.showRightSidebarFiles()
+        },
         {
           id: folderId,
           hostId: toRuntimeExecutionHostId(environment.id)
@@ -205,10 +209,10 @@ for (const selectedHost of ['A', 'B'] as const) {
       await page.screenshot({ path: testInfo.outputPath(`host-${index}-folder-watch.png`) })
       const otherName = selectedHost === 'A' ? 'B' : 'A'
       const otherEnvironment = selectedHost === 'A' ? environmentB : environmentA
-      await page
-        .getByRole('option')
-        .filter({ hasText: `Folder host ${otherName}` })
-        .click()
+      await page.evaluate(
+        ({ id, hostId }) => window.__store?.getState().setActiveFolderWorkspace(id, hostId),
+        { id: folderId, hostId: toRuntimeExecutionHostId(otherEnvironment.id) }
+      )
       await expect
         .poll(() => page.evaluate(() => window.__store?.getState().activeWorkspaceExecutionHostId))
         .toBe(toRuntimeExecutionHostId(otherEnvironment.id))
@@ -248,20 +252,20 @@ for (const selectedHost of ['A', 'B'] as const) {
       await switchedChange
       await expect(page.getByText(switchedMarker, { exact: true })).toBeVisible({ timeout: 10_000 })
       await page.screenshot({ path: testInfo.outputPath('switched-host-new-file-visible.png') })
-      await page
-        .getByRole('option')
-        .filter({ hasText: `Folder host ${selectedHost}` })
-        .click()
+      await page.evaluate(
+        ({ id, hostId }) => window.__store?.getState().setActiveFolderWorkspace(id, hostId),
+        { id: folderId, hostId: toRuntimeExecutionHostId(environment.id) }
+      )
       await expect(page.getByText(`INITIAL_${selectedHost}.txt`, { exact: true })).toBeVisible({
         timeout: 10_000
       })
       await expect(page.getByText(`INITIAL_${otherName}.txt`, { exact: true })).toHaveCount(0)
       await expect(page.getByText(`NESTED_${selectedHost}.txt`, { exact: true })).toBeVisible()
-      await page.evaluate(() => window.__store?.getState().setRightSidebarOpen(false))
+      await page.evaluate(() => window.__store?.getState().setSidebarOpen(false))
       await expect
-        .poll(() => page.evaluate(() => window.__store?.getState().rightSidebarOpen))
+        .poll(() => page.evaluate(() => window.__store?.getState().sidebarOpen))
         .toBe(false)
-      await page.evaluate(() => window.__store?.getState().setRightSidebarOpen(true))
+      await page.evaluate(() => window.__store?.getState().setSidebarOpen(true))
       await expect(page.getByText(`NESTED_${selectedHost}.txt`, { exact: true })).toBeVisible()
     } finally {
       if (app) {
