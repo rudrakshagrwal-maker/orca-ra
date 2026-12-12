@@ -389,7 +389,7 @@ const SidebarAgentList = memo(function SidebarAgentList({
           onHostDialogChange={setHostDialog}
         />
       </div>
-      <SidebarToolbar hostDialog={hostDialog} onHostDialogChange={setHostDialog} />
+      <SidebarToolbar hosts={hosts} hostDialog={hostDialog} onHostDialogChange={setHostDialog} />
     </>
   )
 })
