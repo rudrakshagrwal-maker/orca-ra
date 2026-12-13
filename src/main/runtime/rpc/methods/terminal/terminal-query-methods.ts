@@ -1,4 +1,5 @@
 import { defineMethod } from '../../core'
+import { readTerminalChat } from './terminal-chat-read'
 import { TerminalTabCommand } from '../../../../../shared/rpc-contract/terminal-tab-command-params'
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../../shared/layout-owner-switch'
 import { remoteFileContentBudget } from '../files/files-remote-content-budget'
@@ -8,6 +9,7 @@ import {
   TerminalInspectProcess,
   TerminalListParams,
   TerminalRead,
+  TerminalReadChat,
   TerminalReadKittyFile,
   TerminalRecoverPane,
   TerminalRename,
@@ -120,6 +122,14 @@ export const TERMINAL_QUERY_METHODS = [
         limit: params.limit,
         screen: params.screen
       })
+    })
+  }),
+  defineMethod({
+    name: 'terminal.readChat',
+    permission: 'workspace',
+    params: TerminalReadChat,
+    handler: async (params, { runtime }) => ({
+      chat: await readTerminalChat(runtime, params.terminal, params.cursor, params.limit)
     })
   }),
   defineMethod({

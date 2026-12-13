@@ -52,6 +52,12 @@ export const TerminalClose = TerminalHandle.extend({
   originalPresentation: TerminalSurfaceCloseCapture.optional()
 })
 
+export const TerminalReadChat = z.strictObject({
+  terminal: requiredString('Missing terminal handle'),
+  cursor: z.string().min(1).max(2048).optional(),
+  limit: z.number().int().min(1).max(100).optional()
+})
+
 export const TerminalReadKittyFile = TerminalHandle.extend({
   path: z
     .string()

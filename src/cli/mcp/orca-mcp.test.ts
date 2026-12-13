@@ -41,7 +41,7 @@ async function exchange(client: RuntimeClient, ...frames: string[]) {
   return chunks.map((chunk) => JSON.parse(chunk))
 }
 
-it('negotiates stdio and advertises the seven tools', async () => {
+it('negotiates stdio and advertises the Orca tools', async () => {
   const { client } = fakeRuntime({})
   const [initialized, listed] = await exchange(
     client,
@@ -60,9 +60,32 @@ it('negotiates stdio and advertises the seven tools', async () => {
     'send_to_agent',
     'wait_agent',
     'read_agent',
+    'read_agent_chat',
     'list_tasks',
     'get_task'
   ])
+})
+
+it('reads the next saved chat page for the selected terminal', async () => {
+  const chat = {
+    handle: 'term_agent',
+    source: 'transcript',
+    messages: [{ role: 'assistant', text: 'Earlier reply' }],
+    nextCursor: 'next',
+    hasMore: false,
+    warnings: []
+  }
+  const { client, call } = fakeRuntime({ 'terminal.readChat': { chat } })
+  const [reply] = await exchange(
+    client,
+    callTool(1, 'read_agent_chat', { id: 'term_agent', cursor: 'prior', limit: 1 })
+  )
+  expect(reply.result.structuredContent).toEqual(chat)
+  expect(call).toHaveBeenCalledWith('terminal.readChat', {
+    terminal: 'term_agent',
+    cursor: 'prior',
+    limit: 1
+  })
 })
 
 it('lists identified agents with a usable handle and reads and waits on that handle', async () => {

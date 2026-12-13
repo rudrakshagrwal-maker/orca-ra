@@ -60,7 +60,7 @@ function readFixture(overrides: Record<string, unknown> = {}) {
   })
 }
 
-describe('orca terminal read --screen', () => {
+describe('orca terminal read modes', () => {
   useWorktreeAwarenessEnvironment({
     callMock,
     serveOrcaAppMock,
@@ -68,6 +68,42 @@ describe('orca terminal read --screen', () => {
     addEnvironmentFromPairingCodeMock,
     listEnvironmentsMock,
     spawnMock
+  })
+
+  it('passes a transcript cursor unchanged to the read-only chat method', async () => {
+    const chat = {
+      handle: 'term_abc',
+      source: 'transcript',
+      messages: [{ role: 'user', text: 'First prompt' }],
+      hasMore: false,
+      nextCursor: 'end',
+      warnings: []
+    }
+    queueFixtures(callMock, okFixture('req_chat', { chat }))
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
+    try {
+      await main(
+        [
+          'terminal',
+          'read',
+          '--terminal',
+          'term_abc',
+          '--transcript',
+          '--cursor',
+          'prior',
+          '--json'
+        ],
+        '/tmp/repo'
+      )
+      expect(callMock).toHaveBeenCalledWith('terminal.readChat', {
+        terminal: 'term_abc',
+        cursor: 'prior',
+        limit: undefined
+      })
+      expect(JSON.parse(logSpy.mock.calls.flat().join('\n')).result.chat).toEqual(chat)
+    } finally {
+      logSpy.mockRestore()
+    }
   })
 
   // Older hosts strip the unknown screen key and return a stream read.

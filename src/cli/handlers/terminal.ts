@@ -10,6 +10,7 @@ import type {
   RuntimeTerminalWait
 } from '../../shared/runtime-types'
 import type { CommandHandler } from '../dispatch'
+import type { RuntimeTerminalChatPage } from '../../shared/terminal/runtime-terminal-chat'
 import { shouldUseRendererBackedInteractiveTerminal } from '../codex-command-classification'
 import {
   formatTerminalCreate,
@@ -26,6 +27,7 @@ import {
 import {
   getOptionalPositiveIntegerFlag,
   getOptionalStringFlag,
+  getPresentStringFlag,
   getRequiredStringFlag,
   getRequiredStringFlagAllowingEmpty
 } from '../flags'
@@ -113,6 +115,24 @@ export const TERMINAL_HANDLERS: Record<string, CommandHandler> = {
     printResult(result, json, formatTerminalShow)
   },
   'terminal read': async ({ flags, client, cwd, json }) => {
+    if (flags.get('transcript') === true) {
+      if (flags.has('screen')) {
+        throw new RuntimeClientError('invalid_argument', 'Choose either --transcript or --screen.')
+      }
+      const result = await client.call<{ chat: RuntimeTerminalChatPage }>('terminal.readChat', {
+        terminal: await getTerminalHandle(flags, cwd, client),
+        cursor: getPresentStringFlag(flags, 'cursor'),
+        limit: getOptionalPositiveIntegerFlag(flags, 'limit')
+      })
+      printResult(result, json, ({ chat }) =>
+        [
+          ...chat.messages.map(({ role, text }) => `${role}: ${text}`),
+          ...chat.warnings,
+          ...(chat.hasMore ? [`Continue with --transcript --cursor ${chat.nextCursor}`] : [])
+        ].join('\n\n')
+      )
+      return
+    }
     const cursorFlag = getOptionalStringFlag(flags, 'cursor')
     const cursor =
       cursorFlag !== undefined && /^\d+$/.test(cursorFlag)

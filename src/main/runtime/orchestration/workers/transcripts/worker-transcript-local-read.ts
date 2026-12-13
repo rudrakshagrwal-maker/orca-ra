@@ -79,7 +79,8 @@ export async function readForwardLocalWorkerTranscriptPage(
   startOffset: number,
   limit: number,
   decode: NativeChatLineDecoder,
-  expectedBoundaryCheckpoint?: string
+  expectedBoundaryCheckpoint?: string,
+  maxPageBytes?: number
 ): Promise<LocalTranscriptReadResult> {
   const sourceIdentity = await readLocalTranscriptSourceIdentity(filePath)
   if (!sourceIdentity) {
@@ -115,7 +116,8 @@ export async function readForwardLocalWorkerTranscriptPage(
             scanEnd,
             fileSize,
             limit,
-            decode
+            decode,
+            maxPageBytes
           })
     const afterCheckpoint = await readLocalTranscriptHandleBoundaryCheckpoint(handle, startOffset)
     const boundaryCheckpoint = await readLocalTranscriptHandleBoundaryCheckpoint(
@@ -147,6 +149,7 @@ async function scanForwardPage(args: {
   fileSize: number
   limit: number
   decode: NativeChatLineDecoder
+  maxPageBytes?: number
 }): Promise<LocalTranscriptPage> {
   const messages: NativeChatMessage[] = []
   let pendingChunks: Buffer[] = []
@@ -159,6 +162,7 @@ async function scanForwardPage(args: {
   let malformedRecordCount = 0
   let oversizedRecordCount = 0
   let nextOffset = args.startOffset
+  let pageBytes = 0
   let absoluteOffset = args.startOffset
   // Positional reads keep the shared handle open for the boundary checks after an early return.
   while (absoluteOffset < args.scanEnd) {
@@ -173,8 +177,8 @@ async function scanForwardPage(args: {
     while (newline >= 0) {
       retainPart(chunk.subarray(segmentStart, newline))
       const lineEnd = absoluteOffset + newline + 1
-      if (!droppingOversizedRecord) {
-        decodeLine()
+      if (!droppingOversizedRecord && !appendLine()) {
+        return successfulPage(true)
       }
       resetLine(lineEnd)
       nextOffset = lineEnd
@@ -215,24 +219,30 @@ async function scanForwardPage(args: {
     pendingStart = nextStart
   }
 
-  function decodeLine(): void {
+  function appendLine(): boolean {
     let line = Buffer.concat(pendingChunks).toString('utf8')
     if (line.endsWith('\r')) {
       line = line.slice(0, -1)
     }
     if (!line) {
-      return
+      return true
     }
     try {
       JSON.parse(line)
     } catch {
       malformedRecordCount++
-      return
+      return true
     }
     const message = args.decode(line, transcriptFallbackId(args.filePath, pendingStart))
     if (message) {
+      if (args.maxPageBytes !== undefined) {
+        const bytes = Buffer.byteLength(JSON.stringify(message)) + 1
+        if (messages.length > 0 && pageBytes + bytes > args.maxPageBytes) return false
+        pageBytes += bytes
+      }
       messages.push(message)
     }
+    return true
   }
 
   function successfulPage(limited: boolean, scanLimited = false): LocalTranscriptPage {

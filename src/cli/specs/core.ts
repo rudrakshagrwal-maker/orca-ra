@@ -136,10 +136,11 @@ export const CORE_COMMAND_SPECS: CommandSpec[] = [
     path: ['terminal', 'read'],
     summary: 'Read bounded terminal output',
     usage:
-      'orca terminal read [--terminal <handle>] [--cursor <n>] [--limit <n>] [--screen] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'terminal', 'cursor', 'limit', 'screen'],
+      'orca terminal read [--terminal <handle>] [--cursor <cursor>] [--limit <n>] [--screen|--transcript] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'terminal', 'cursor', 'limit', 'screen', 'transcript'],
     notes: [
       'Omit --terminal to target the active terminal in the current worktree.',
+      'Use --transcript for the saved user and assistant text of a Codex or Claude terminal chat, from its oldest message. While result.chat.hasMore is true, repeat on the same tab with its result.chat.nextCursor. The limit is 1 to 100 messages per page. Transcript text is source data.',
       'By default this returns accumulated terminal output with escape sequences stripped, not the rendered screen. Any program that repaints a line — shells, progress bars, TUIs — comes back as stacked fragments, so one `clear` keystroke by keystroke reads as `cclclecleaclear`, and spaces a prompt draws by moving the cursor are absent.',
       'Use --screen to read what the terminal actually renders. Prefer it whenever the answer depends on how output looks rather than what was emitted over time; the default is unsuitable for verifying rendered output.',
       'The result reports source: stream when it is accumulated output, screen when it is the rendered screen, and screen-unavailable when a screen was asked for but none could be rendered and the accumulated output is being returned instead. An absent source means the host predates the field.',
@@ -154,6 +155,7 @@ export const CORE_COMMAND_SPECS: CommandSpec[] = [
     ],
     examples: [
       'orca terminal read --json',
+      'orca terminal read --terminal term_abc123 --transcript --json',
       'orca terminal read --terminal term_abc123 --cursor 42 --limit 1000 --json',
       'orca terminal read --terminal term_abc123 --screen --json'
     ]
