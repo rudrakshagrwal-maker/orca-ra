@@ -1,8 +1,10 @@
 import type { TabGroup, TabGroupLayoutNode } from '../../../../../shared/tab-types'
+import {
+  projectTabGroupLayoutLeaves,
+  type TabGroupLayoutRect
+} from '../../../../../shared/workspace-layout/tab-group-layout-tree'
 import type { TabSplitTarget } from '@/store/slices/tabs/tabs-slice-contract'
 
-type LayoutRect = { left: number; top: number; right: number; bottom: number }
-type LayoutLeaf = { groupId: string; rect: LayoutRect; layoutOrder: number }
 type NeighborSide = 'right' | 'left' | 'below' | 'above'
 type Neighbor = { side: NeighborSide; position: number }
 
@@ -18,35 +20,6 @@ type Rank = readonly [number, number, number, number]
 const EPSILON = 1e-9
 const SIDE_ORDER = { right: 0, left: 1, below: 2, above: 3 } as const
 
-function clampRatio(ratio: number | undefined): number {
-  return typeof ratio === 'number' && Number.isFinite(ratio) && ratio > 0 && ratio < 1 ? ratio : 0.5
-}
-
-/** Leaves in stable tree order, each projected into the unit square by its split ratios. */
-function projectLayoutLeaves(layout: TabGroupLayoutNode): LayoutLeaf[] {
-  const leaves: LayoutLeaf[] = []
-  const visit = (node: TabGroupLayoutNode, rect: LayoutRect): void => {
-    if (node.type === 'leaf') {
-      if (rect.right - rect.left > EPSILON && rect.bottom - rect.top > EPSILON) {
-        leaves.push({ groupId: node.groupId, rect, layoutOrder: leaves.length })
-      }
-      return
-    }
-    const ratio = clampRatio(node.ratio)
-    if (node.direction === 'horizontal') {
-      const split = rect.left + (rect.right - rect.left) * ratio
-      visit(node.first, { ...rect, right: split })
-      visit(node.second, { ...rect, left: split })
-    } else {
-      const split = rect.top + (rect.bottom - rect.top) * ratio
-      visit(node.first, { ...rect, bottom: split })
-      visit(node.second, { ...rect, top: split })
-    }
-  }
-  visit(layout, { left: 0, top: 0, right: 1, bottom: 1 })
-  return leaves
-}
-
 function overlaps(a0: number, a1: number, b0: number, b1: number): boolean {
   return Math.min(a1, b1) - Math.max(a0, b0) > EPSILON
 }
@@ -56,7 +29,10 @@ function touches(a: number, b: number): boolean {
 }
 
 /** Shared edge with positive overlap; corner-only contact is not adjacency. */
-export function findNeighbor(source: LayoutRect, target: LayoutRect): Neighbor | null {
+export function findNeighbor(
+  source: TabGroupLayoutRect,
+  target: TabGroupLayoutRect
+): Neighbor | null {
   const verticalOverlap = overlaps(source.top, source.bottom, target.top, target.bottom)
   const horizontalOverlap = overlaps(source.left, source.right, target.left, target.right)
   if (verticalOverlap && touches(source.right, target.left)) {
@@ -96,7 +72,7 @@ export function pickAdjacentLinkOpenGroupId(input: {
   sourceGroupId: string
   facts?: ReadonlyMap<string, { hasMatchingDestination: boolean; showsDestinationSurface: boolean }>
 }): string | null {
-  const leaves = projectLayoutLeaves(input.layout)
+  const leaves = projectTabGroupLayoutLeaves(input.layout)
   const liveGroups = new Set(input.groups.map((group) => group.id))
   const source = leaves.find((leaf) => leaf.groupId === input.sourceGroupId)
   if (!source || !liveGroups.has(source.groupId)) {

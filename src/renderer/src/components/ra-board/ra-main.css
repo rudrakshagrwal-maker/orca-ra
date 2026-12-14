@@ -69,7 +69,7 @@
 
 .workspace-shell[data-tabs-layout='left']:not([data-workspace-topbar])
   .ra-main
-  [data-tab-group-strip-id],
+  :is([data-tab-group-strip-id], .ra-merged-tab-strips),
 .workspace-shell[data-tabs-layout='left']:not([data-workspace-topbar]) #titlebar-tabs > * {
   display: none;
 }
@@ -89,6 +89,24 @@
   border: 0;
   background: transparent;
   -webkit-app-region: drag;
+}
+
+.ra-merged-tab-strips {
+  display: flex;
+  flex: none;
+  height: var(--ra-tab-strip-height);
+  margin-bottom: var(--ra-pane-gap);
+  -webkit-app-region: drag;
+}
+
+.ra-main .ra-merged-tab-strips [data-tab-group-strip-id] {
+  flex: 1 1 0;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.ra-main .ra-merged-tab-strips [data-ra-projected-tab-strip] {
+  border-inline-start: 1px solid var(--ra-hairline);
 }
 
 .workspace-shell[data-tabs-layout] .titlebar,
@@ -188,6 +206,7 @@
 }
 
 .workspace-shell[data-workspace-topbar] .ra-main [data-ra-top-edge-right] .ra-topbar-actions-spacer,
+.workspace-shell[data-workspace-topbar] .ra-main .ra-topbar-actions-spacer[data-ra-top-edge-right],
 .workspace-shell[data-workspace-topbar]
   .ra-main
   [data-ra-browser-zoom='true']
@@ -589,6 +608,12 @@
   color: var(--ra-main-text);
   border-color: var(--workbench-line);
   background: var(--ra-raised);
+}
+
+.ra-main [data-ra-strip-focused='false'] .ra-tabbar [data-active='true']:not(:hover) {
+  color: var(--ra-row-text);
+  border-color: transparent;
+  background-color: transparent;
 }
 
 .ra-tabbar [data-active='true'] > span.bg-tab-active-indicator {

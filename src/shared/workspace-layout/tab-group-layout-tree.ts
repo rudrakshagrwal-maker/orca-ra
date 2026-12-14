@@ -204,3 +204,37 @@ export function moveGroupLeafBesideBranch(
   const rest = removeGroupLayoutLeaf(root, groupId)
   return rest && besideBranch(rest)
 }
+
+export type TabGroupLayoutRect = { left: number; top: number; right: number; bottom: number }
+type LayoutLeaf = { groupId: string; rect: TabGroupLayoutRect; layoutOrder: number }
+
+const EPSILON = 1e-9
+
+function clampRatio(ratio: number | undefined): number {
+  return typeof ratio === 'number' && Number.isFinite(ratio) && ratio > 0 && ratio < 1 ? ratio : 0.5
+}
+
+/** Leaves in stable tree order, each projected into the unit square by its split ratios. */
+export function projectTabGroupLayoutLeaves(layout: TabGroupLayoutNode): LayoutLeaf[] {
+  const leaves: LayoutLeaf[] = []
+  const visit = (node: TabGroupLayoutNode, rect: TabGroupLayoutRect): void => {
+    if (node.type === 'leaf') {
+      if (rect.right - rect.left > EPSILON && rect.bottom - rect.top > EPSILON) {
+        leaves.push({ groupId: node.groupId, rect, layoutOrder: leaves.length })
+      }
+      return
+    }
+    const ratio = clampRatio(node.ratio)
+    if (node.direction === 'horizontal') {
+      const split = rect.left + (rect.right - rect.left) * ratio
+      visit(node.first, { ...rect, right: split })
+      visit(node.second, { ...rect, left: split })
+    } else {
+      const split = rect.top + (rect.bottom - rect.top) * ratio
+      visit(node.first, { ...rect, bottom: split })
+      visit(node.second, { ...rect, top: split })
+    }
+  }
+  visit(layout, { left: 0, top: 0, right: 1, bottom: 1 })
+  return leaves
+}

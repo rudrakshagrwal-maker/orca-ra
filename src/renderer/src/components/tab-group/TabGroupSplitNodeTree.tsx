@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { holdPaneFits } from '@/lib/pane-manager/terminal-fit/pane-fit-hold'
 import type { TabGroupLayoutNode } from '../../../../shared/tab-types'
 import { useAppStore } from '../../store'
@@ -6,6 +6,7 @@ import TabGroupPanel, { type TabGroupPanelTabStrip } from './TabGroupPanel'
 import type { HoveredTabInsertion } from './useTabDragSplit'
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/layout-owner-switch'
 import { setGroupRatioThroughLayoutOwner } from './tab-group-layout-owner-commands'
+import { getTabGroupTitlebarPlacement } from './tab-group-titlebar-placement'
 
 const MIN_RATIO = 0.15
 const MAX_RATIO = 0.85
@@ -157,6 +158,9 @@ function SplitNode({
   isWorktreeActive,
   hasSplitGroups,
   tabStrip,
+  titlebarPlacement,
+  titlebarTargets,
+  setTitlebarTarget,
   markdownAnnotationsEnabled,
   touchesTopEdge,
   touchesRightEdge,
@@ -175,6 +179,9 @@ function SplitNode({
   isWorktreeActive: boolean
   hasSplitGroups: boolean
   tabStrip: TabGroupPanelTabStrip
+  titlebarPlacement: ReturnType<typeof getTabGroupTitlebarPlacement>
+  titlebarTargets: ReadonlyMap<string, HTMLDivElement>
+  setTitlebarTarget: (groupId: string, node: HTMLDivElement | null) => void
   markdownAnnotationsEnabled: boolean
   touchesTopEdge: boolean
   touchesRightEdge: boolean
@@ -190,6 +197,7 @@ function SplitNode({
   const recordFeatureInteraction = useAppStore((state) => state.recordFeatureInteraction)
 
   if (node.type === 'leaf') {
+    const placement = titlebarPlacement.placements.get(node.groupId)
     return (
       <TabGroupPanel
         groupId={node.groupId}
@@ -199,6 +207,10 @@ function SplitNode({
         isFocused={isWorktreeActive && node.groupId === focusedGroupId}
         hasSplitGroups={hasSplitGroups}
         tabStrip={tabStrip}
+        hostsTitlebarStrips={titlebarPlacement.hosts.has(node.groupId)}
+        setTitlebarTarget={setTitlebarTarget}
+        titlebarOrder={placement?.order}
+        titlebarTarget={placement && titlebarTargets.get(placement.hostGroupId)}
         markdownAnnotationsEnabled={markdownAnnotationsEnabled}
         touchesRightEdge={touchesRightEdge}
         touchesLeftEdge={touchesLeftEdge}
@@ -233,6 +245,9 @@ function SplitNode({
           isWorktreeActive={isWorktreeActive}
           hasSplitGroups={hasSplitGroups}
           tabStrip={tabStrip}
+          titlebarPlacement={titlebarPlacement}
+          titlebarTargets={titlebarTargets}
+          setTitlebarTarget={setTitlebarTarget}
           markdownAnnotationsEnabled={markdownAnnotationsEnabled}
           touchesTopEdge={touchesTopEdge}
           touchesRightEdge={isHorizontal ? false : touchesRightEdge}
@@ -265,6 +280,9 @@ function SplitNode({
           isWorktreeActive={isWorktreeActive}
           hasSplitGroups={hasSplitGroups}
           tabStrip={tabStrip}
+          titlebarPlacement={titlebarPlacement}
+          titlebarTargets={titlebarTargets}
+          setTitlebarTarget={setTitlebarTarget}
           markdownAnnotationsEnabled={markdownAnnotationsEnabled}
           touchesTopEdge={isHorizontal ? touchesTopEdge : false}
           touchesRightEdge={touchesRightEdge}
@@ -305,6 +323,20 @@ export function TabGroupSplitNodeTree({
   /** True when the host's own chrome bounds the tree's bottom edge (no border-b to paint). */
   rootTouchesBottomEdge?: boolean
 }): React.JSX.Element {
+  const titlebarPlacement = useMemo(() => getTabGroupTitlebarPlacement(layout), [layout])
+  const [titlebarTargets, setTitlebarTargets] = useState(() => new Map<string, HTMLDivElement>())
+  const setTitlebarTarget = useCallback((groupId: string, node: HTMLDivElement | null) => {
+    setTitlebarTargets((current) => {
+      const next = new Map(current)
+      if (node) {
+        next.set(groupId, node)
+      } else {
+        next.delete(groupId)
+      }
+      return next
+    })
+  }, [])
+
   return (
     <SplitNode
       node={layout}
@@ -314,6 +346,9 @@ export function TabGroupSplitNodeTree({
       isWorktreeActive={isWorktreeActive}
       hasSplitGroups={layout.type === 'split'}
       tabStrip={tabStrip}
+      titlebarPlacement={titlebarPlacement}
+      titlebarTargets={titlebarTargets}
+      setTitlebarTarget={setTitlebarTarget}
       markdownAnnotationsEnabled={markdownAnnotationsEnabled}
       touchesTopEdge={true}
       touchesRightEdge={true}

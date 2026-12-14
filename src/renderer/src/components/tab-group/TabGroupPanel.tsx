@@ -1,5 +1,6 @@
 import { backgroundJobsDisabled } from '../../../../shared/fork-background-policy'
 import { Suspense, useCallback, useContext, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Maximize2, Minimize2, X } from 'lucide-react'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { useDroppable } from '@dnd-kit/core'
@@ -10,22 +11,16 @@ import {
   ContextMenuTrigger
 } from '@/components/ui/context-menu'
 import { useAppStore } from '../../store/index'
-import TabBar from '../tab-bar/TabBar'
 import { TabGroupPaneActionsMenu } from './TabGroupPaneActionsMenu'
+import { TabGroupTabBar } from './TabGroupTabBar'
 
 import { useTabGroupWorkspaceModel } from './useTabGroupWorkspaceModel'
-import { closeTerminalTab } from '../terminal/terminal-tab-actions'
-import { resolveGroupTabFromVisibleId } from './tab-group-visible-id'
 import { getTabPaneBodyDroppableId, type HoveredTabInsertion } from './useTabDragSplit'
 import { tabGroupBodyAnchorName } from './tab-group-body-anchor'
 import { registerTabGroupBody } from './tab-group-body-geometry'
 import { observeTabGroupBodyGridSize } from '@/runtime/sync-runtime-graph/graph-sync-scheduler'
 import { useTranslate } from '@/i18n/use-translate'
-import { toVisibleTabType, type TabGroup } from '../../../../shared/tab-types'
 import { isStructuredTab } from '../../../../shared/agent-session/view/structured-agent-session-tab'
-import type { ClientHostedBrowserRow } from '../../../../shared/client-hosted-browser-rows'
-import { useClientHostedBrowserRows } from '@/runtime/browser/client-hosting/client-hosted-browser-row-state'
-import { resolveClientHostedBrowserRowStripGroupId } from '../tab-bar/client-hosted-browser-row-strip-placement'
 import { useEditorGroupFileDropOwner } from '../editor/use-editor-group-file-drop-owner'
 import { UNFOCUSED_SPLIT_GROUP_OPACITY } from './split-group-dim'
 import { useWindowBackdropActive } from '@/app-shell/appearance/window-backdrop'
@@ -37,9 +32,6 @@ import { WorkspaceTabCreateTarget } from '@/app-shell/chrome/workspace-tabs-chro
 import Landing from '../Landing'
 
 const EditorPanel = lazy(() => import('../editor/EditorPanel'))
-const EMPTY_GROUPS: readonly TabGroup[] = []
-const EMPTY_CLIENT_HOSTED_ROWS: readonly ClientHostedBrowserRow[] = []
-
 export type TabGroupPanelTabStrip = 'attached' | 'external'
 
 export default function TabGroupPanel({
@@ -49,6 +41,10 @@ export default function TabGroupPanel({
   isFocused,
   hasSplitGroups,
   tabStrip = 'attached',
+  hostsTitlebarStrips = false,
+  setTitlebarTarget,
+  titlebarOrder,
+  titlebarTarget,
   markdownAnnotationsEnabled = true,
   touchesRightEdge,
   touchesLeftEdge,
@@ -67,6 +63,10 @@ export default function TabGroupPanel({
   isFocused: boolean
   hasSplitGroups: boolean
   tabStrip?: TabGroupPanelTabStrip
+  hostsTitlebarStrips?: boolean
+  setTitlebarTarget?: (groupId: string, node: HTMLDivElement | null) => void
+  titlebarOrder?: number
+  titlebarTarget?: HTMLDivElement
   markdownAnnotationsEnabled?: boolean
   touchesRightEdge: boolean
   touchesLeftEdge: boolean
@@ -84,33 +84,21 @@ export default function TabGroupPanel({
   const sidebarOpen = useAppStore((state) => state.sidebarOpen)
   const model = useTabGroupWorkspaceModel({ groupId, worktreeId })
   const [zoomedBrowserId, setZoomedBrowserId] = useState<string>()
-  const {
-    activeTab,
-    agentSessionItems,
-    browserItems,
-    commands,
-    editorItems,
-    tabBarOrder,
-    terminalTabs
-  } = model
+  const { activeTab, commands } = model
   const browser = tabStrip === 'attached' && activeTab?.contentType === 'browser' ? activeTab : null
   const browserZoomed = Boolean(
     hasSplitGroups && browser && zoomedBrowserId === browser.id && isFocused
   )
+  const hostsTitlebar = tabStrip === 'attached' && hostsTitlebarStrips
+  const projectsStrip = titlebarOrder !== undefined && !browserZoomed
+  const inSharedTitlebar = (hostsTitlebar || projectsStrip) && !browserZoomed
+  const attachTitlebarTarget = useCallback(
+    (node: HTMLDivElement | null) => setTitlebarTarget?.(groupId, node),
+    [groupId, setTitlebarTarget]
+  )
   const showsSplitLanding = useAppStore((state) =>
     isSplitLandingGroup(state, worktreeId, model.group ?? undefined)
   )
-  // Why: one strip owns the worktree's client-hosted rows, or every split repeats them.
-  const ownsClientHostedRows = useAppStore(
-    (state) =>
-      resolveClientHostedBrowserRowStripGroupId(
-        state.groupsByWorktree[worktreeId] ?? EMPTY_GROUPS
-      ) === groupId
-  )
-  const worktreeClientHostedRows = useClientHostedBrowserRows(worktreeId)
-  const clientHostedRows = ownsClientHostedRows
-    ? worktreeClientHostedRows
-    : EMPTY_CLIENT_HOSTED_ROWS
   const { setNodeRef: setBodyDropRef } = useDroppable({
     id: getTabPaneBodyDroppableId(groupId),
     data: {
@@ -146,115 +134,52 @@ export default function TabGroupPanel({
     [bodyAnchorName]
   )
 
-  const tabBar = (
-    <TabBar
-      tabs={terminalTabs}
-      activeTabId={
-        activeTab?.contentType === 'terminal'
-          ? activeTab.entityId
-          : activeTab?.contentType === 'agent-session'
-            ? activeTab.id
-            : null
+  const tabStripElement = (
+    <div
+      className="@container/tab-strip h-[32px] shrink-0 border-b border-border bg-tab-bar"
+      data-tab-group-strip-id={groupId}
+      data-ra-top-edge-right={
+        !hostsTitlebar && (reserveClosedExplorerToggleSpace || browserZoomed) ? true : undefined
       }
-      groupId={groupId}
-      onCloseSplitPane={hasSplitGroups ? commands.closeGroup : undefined}
-      worktreeId={worktreeId}
-      expandedPaneByTabId={model.expandedPaneByTabId}
-      onActivate={commands.activateTerminal}
-      onClose={(terminalId) => {
-        const item = resolveGroupTabFromVisibleId(model.groupTabs, terminalId)
-        if (item?.contentType === 'terminal' || item?.contentType === 'agent-session') {
-          commands.closeItem(item.id)
-          return
-        }
-        // Why: agent quick-launch can briefly desync unified/runtime tab ids before the host snapshot lands, so still route close through the shared helper.
-        closeTerminalTab(terminalId, { reason: 'user' })
-      }}
-      onCloseOthers={(visibleId) => {
-        // Why: TabBar emits entityId for terminals/browsers but unifiedTabId for editors; match both so the menu works on every tab kind.
-        const item = resolveGroupTabFromVisibleId(model.groupTabs, visibleId)
-        if (item) {
-          commands.closeOthers(item.id)
-        }
-      }}
-      onCloseToRight={(visibleId) => {
-        const item = resolveGroupTabFromVisibleId(model.groupTabs, visibleId)
-        if (item) {
-          commands.closeToRight(item.id)
-        }
-      }}
-      onCloseToLeft={(visibleId) => {
-        const item = resolveGroupTabFromVisibleId(model.groupTabs, visibleId)
-        if (item) {
-          commands.closeToLeft(item.id)
-        }
-      }}
-      onNewTerminalTab={commands.newTerminalTab}
-      newTabMenuTarget={isVisible && (isFocused || !hasSplitGroups) ? tabCreateTarget : null}
-      onNewTerminalWithShell={commands.newTerminalWithShell}
-      onNewBrowserTab={commands.newBrowserTab}
-
-      onOpenEntry={commands.openEntry}
-      onNewFileTab={commands.newFileTab}
-      onSetCustomTitle={commands.setTabCustomTitle}
-      onSetTabColor={commands.setTabColor}
-      onTogglePaneExpand={commands.toggleTerminalPaneExpand}
-      editorFiles={editorItems}
-      browserTabs={browserItems}
-      clientHostedBrowserRows={clientHostedRows}
-      groupActiveTabId={activeTab?.id ?? null}
-      agentSessionTabs={agentSessionItems}
-      activeFileId={
-        activeTab?.contentType === 'terminal' ||
-        activeTab?.contentType === 'agent-session' ||
-        activeTab?.contentType === 'browser' ||
-        activeTab?.contentType === 'simulator'
-          ? null
-          : activeTab?.id
-      }
-      activeBrowserTabId={activeTab?.contentType === 'browser' ? activeTab.entityId : null}
-      activeSimulatorTabId={activeTab?.contentType === 'simulator' ? activeTab.id : null}
-      activeTabType={toVisibleTabType(activeTab?.contentType ?? 'editor')}
-      onActivateFile={commands.activateEditor}
-      onCloseFile={commands.closeItem}
-      onActivateBrowserTab={commands.activateBrowser}
-      onActivateAgentSession={commands.activateAgentSession}
-      onCloseBrowserTab={(browserTabId) => {
-        const item = model.groupTabs.find(
-          (candidate) => candidate.entityId === browserTabId && candidate.contentType === 'browser'
-        )
-        if (item) {
-          commands.closeItem(item.id)
-        }
-      }}
-      onDuplicateBrowserTab={commands.duplicateBrowserTab}
-      onCloseAllFiles={commands.closeAllEditorTabsInGroup}
-      onMakePreviewFilePermanent={(_fileId, tabId) => {
-        if (!tabId) {
-          return
-        }
-        const item = model.groupTabs.find((candidate) => candidate.id === tabId)
-        if (!item) {
-          return
-        }
-        commands.makePreviewFilePermanent(item.entityId, item.id)
-      }}
-      onPinFile={(_fileId, tabId) => {
-        if (!tabId) {
-          return
-        }
-        const item = model.groupTabs.find((candidate) => candidate.id === tabId)
-        if (!item) {
-          return
-        }
-        commands.pinFile(item.entityId, item.id)
-      }}
-      tabBarOrder={tabBarOrder}
-      hoveredTabInsertion={hoveredTabInsertion}
-    />
+      data-ra-strip-focused={hasSplitGroups ? isFocused : undefined}
+      data-ra-projected-tab-strip={projectsStrip || undefined}
+      data-terminal-focus-release-surface="true"
+      data-worktree-id={worktreeId}
+      style={projectsStrip ? { order: titlebarOrder } : undefined}
+      onPointerDown={hostsTitlebar ? commands.focusGroup : undefined}
+      onFocusCapture={hostsTitlebar ? commands.focusGroup : undefined}
+    >
+      <div className="flex h-full items-stretch">
+        {!hostsTitlebar && (reserveCollapsedSidebarHeaderSpace || browserZoomed) ? (
+          <div className="ra-tab-leading-space" data-sidebar-open={sidebarOpen} />
+        ) : null}
+        <div className="min-w-0 flex-1 h-full">
+          <TabGroupTabBar
+            groupId={groupId}
+            worktreeId={worktreeId}
+            model={model}
+            hasSplitGroups={hasSplitGroups}
+            newTabMenuTarget={
+              !inSharedTitlebar && isVisible && (isFocused || !hasSplitGroups)
+                ? tabCreateTarget
+                : null
+            }
+            hoveredTabInsertion={hoveredTabInsertion}
+          />
+        </div>
+        {hasSplitGroups ? (
+          <div className="ra-group-actions">
+            <TabGroupPaneActionsMenu isFocused={isFocused} onCloseGroup={commands.closeGroup} />
+          </div>
+        ) : null}
+        {!hostsTitlebar && !projectsStrip ? (
+          <div className="ra-topbar-actions-spacer" aria-hidden="true" />
+        ) : null}
+      </div>
+    </div>
   )
 
-  return (
+  const panel = (
     <div
       data-slot="workspace-tab-group"
       data-ra-group-focused={hasSplitGroups ? isFocused : undefined}
@@ -281,28 +206,11 @@ export default function TabGroupPanel({
       onPointerDown={commands.focusGroup}
       onFocusCapture={commands.focusGroup}
     >
-      {tabStrip !== 'attached' ? null : (
-        <div
-          className="@container/tab-strip h-[32px] shrink-0 border-b border-border bg-tab-bar"
-          data-tab-group-strip-id={groupId}
-          data-ra-top-edge-right={reserveClosedExplorerToggleSpace || undefined}
-          data-terminal-focus-release-surface="true"
-          data-worktree-id={worktreeId}
-        >
-          <div className="flex h-full items-stretch">
-            {reserveCollapsedSidebarHeaderSpace ? (
-              <div className="ra-tab-leading-space" data-sidebar-open={sidebarOpen} />
-            ) : null}
-            <div className="min-w-0 flex-1 h-full">{tabBar}</div>
-            {hasSplitGroups ? (
-              <div className="ra-group-actions">
-                <TabGroupPaneActionsMenu isFocused={isFocused} onCloseGroup={commands.closeGroup} />
-              </div>
-            ) : null}
-            <div className="ra-topbar-actions-spacer" aria-hidden="true" />
-          </div>
-        </div>
-      )}
+      {tabStrip === 'attached' && !hostsTitlebar
+        ? projectsStrip
+          ? titlebarTarget && createPortal(tabStripElement, titlebarTarget)
+          : tabStripElement
+        : null}
 
       {browser ? (
         <ContextMenu>
@@ -412,5 +320,25 @@ export default function TabGroupPanel({
         {/* Why: terminal/browser/simulator/structured-chat panes render at the worktree level; tab activation only changes overlay visibility and never remounts a live surface. */}
       </div>
     </div>
+  )
+
+  return hostsTitlebar ? (
+    <div className="flex flex-1 min-w-0 min-h-0 flex-col overflow-hidden">
+      <div className="ra-merged-tab-strips">
+        {reserveCollapsedSidebarHeaderSpace || browserZoomed ? (
+          <div className="ra-tab-leading-space" data-sidebar-open={sidebarOpen} />
+        ) : null}
+        {tabStripElement}
+        <div ref={attachTitlebarTarget} className={browserZoomed ? 'hidden' : 'contents'} />
+        <div
+          className="ra-topbar-actions-spacer order-last"
+          data-ra-top-edge-right={reserveClosedExplorerToggleSpace || browserZoomed || undefined}
+          aria-hidden="true"
+        />
+      </div>
+      {panel}
+    </div>
+  ) : (
+    panel
   )
 }
