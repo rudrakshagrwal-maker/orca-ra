@@ -113,7 +113,7 @@ export function resolveLinkOpenSidePlacement(input: {
   const groupIds = new Set(groups.map((group) => group.id))
   const liveGroups = layout
     ? new Set(
-        projectLayoutLeaves(layout)
+        projectTabGroupLayoutLeaves(layout)
           .map((leaf) => leaf.groupId)
           .filter((id) => groupIds.has(id))
       )
