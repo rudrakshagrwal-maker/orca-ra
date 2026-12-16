@@ -55,6 +55,10 @@ function readSurfaceFlag(flags: Flags): AgentLaunchSurface | undefined {
 }
 
 export function parseCliAgent(value: string): TuiAgent {
+  // RA: agy is the executable name for the same roster entry.
+  if (value === 'agy') {
+    value = 'antigravity'
+  }
   if (!isForkTuiAgent(value)) {
     throw new RuntimeClientError('invalid_argument', `Unknown TUI agent "${value}"`)
   }

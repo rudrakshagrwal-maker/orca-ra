@@ -19,6 +19,9 @@ import {
   taskActionOutput,
   taskListOutput
 } from './ra-task-cli-output'
+import type { Repo } from '../../shared/repo-types'
+import { isRepoOnCatalogHost } from '../../shared/execution-host'
+import { taskHandoff } from './ra-task-handoff'
 import { watchRaTaskFile } from './ra-task-file-watch'
 
 const tasksDirectory = join(homedir(), 'Documents', 'Obsidian Vault', 'Claude')
@@ -105,10 +108,22 @@ async function readTasks(): Promise<TaskSnapshot> {
   })
   const completed = parseTaskCompletionLog(log)
   const completedIds = new Set(completed.map((task) => task.id))
-  return { open: open.filter((task) => !completedIds.has(task.id)), completed }
+  return { workspacePath, open: open.filter((task) => !completedIds.has(task.id)), completed }
 }
 
-export function registerRaTaskHandlers(readSettings: () => GlobalSettings | undefined): void {
+export function registerRaTaskHandlers(
+  readSettings: () => GlobalSettings | undefined,
+  getRepo?: (id: string) => Repo | null | undefined
+): void {
+  // RA: only the main process resolves the registered local project path.
+  ipcMain.handle('raTasks:handoff', (event, id: unknown, enabled: unknown) => {
+    requireTaskWindow(event, false)
+    const repo = getRepo?.(z.string().min(1).parse(id))
+    if (!repo || !isRepoOnCatalogHost(repo)) {
+      throw new Error('Choose a local project.')
+    }
+    return taskHandoff(repo.path, z.boolean().optional().parse(enabled))
+  })
   let stopWatch: (() => void) | undefined
   let startupClaimed = false
   app.once('will-quit', () => stopWatch?.())

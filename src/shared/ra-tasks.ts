@@ -6,6 +6,7 @@ export type TaskOwner = (typeof TASK_OWNERS)[number]
 
 type TaskIdentity = {
   id: string
+  project?: string
   company: TaskCompany
   task: string
   owner: TaskOwner
@@ -21,7 +22,24 @@ export type OpenTask = TaskIdentity & {
 
 export type CompletedTask = TaskIdentity & { completedAt: string }
 
-export type TaskSnapshot = { open: OpenTask[]; completed: CompletedTask[] }
+export type TaskSnapshot = { workspacePath?: string; open: OpenTask[]; completed: CompletedTask[] }
+
+// RA: keep CLI company codes out of project labels.
+export const taskProjects = {
+  EV: 'EcoValley',
+  SAFURE: 'SAFURE',
+  A2Z: 'A2Z Livestock',
+  SIDE: 'Side-Projects',
+  SETUP: 'Workspace'
+} as const
+
+export function taskProject(task: TaskIdentity): string {
+  return task.project?.trim() || taskProjects[task.company]
+}
+
+export function canRunTask(task: OpenTask | CompletedTask): task is OpenTask {
+  return 'state' in task && task.state === 'todo' && !task.blocked_on.trim()
+}
 
 export const DEFAULT_STARTUP_TASK_AGENT_LIMIT = 2
 
@@ -48,6 +66,7 @@ export type TaskAction =
   | { command: 'start' | 'done' | 'release' | 'unblock'; id: string }
 
 export type RaTasksApi = {
+  handoff: (repoId: string, enabled?: boolean) => Promise<boolean>
   getSnapshot: () => Promise<TaskSnapshot>
   claimStartup: () => Promise<RaStartupTasks | null>
   canStartAgent: () => Promise<boolean>

@@ -43,7 +43,7 @@ export const ORCHESTRATION_WORKER_COMMAND_SPECS: CommandSpec[] = [
       'When reusing --terminal, pass --worktree for that terminal; current means the coordinator worktree.',
       "Reusing a settled worker's terminal with --terminal before its autoReleaseAt cancels that automatic release; after it, the start is refused while the release runs.",
       'A terminal the user kept open takes --terminal work and stays kept open.',
-      '--agent takes codex, claude, hermes, or dsh.',
+      '--agent takes codex, claude, antigravity (agy), hermes, or dsh.',
       '--brief-file is an alias for --spec-file. With --wait, block for this Dispatch result (default 1800 seconds; --timeout sets the result wait in seconds). Timeout leaves the worker running and exits 1 with its IDs. --timeout-ms still controls startup readiness.',
       '--model supports Claude and Codex provider model ids; --effort requires --model. Neither can combine with --terminal.',
       'Finished workers close on their own unless started with --keep-open; a worker started in a new worktree (new-child or new-top-level) is kept open, so release it when no one will use its chat.',

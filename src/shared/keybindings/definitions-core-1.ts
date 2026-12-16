@@ -46,6 +46,8 @@ export const KEYBINDING_DEFINITION_CORE_1: readonly KeybindingDefinition[] = [
   {
     id: 'app.commandPalette',
     title: 'Command Palette',
+    // RA: Ctrl+K also opens the palette with terminal-first shortcuts.
+    allowInTerminal: true,
     group: 'Global',
     scope: 'global',
     searchKeywords: ['shortcut', 'commands', 'palette'],

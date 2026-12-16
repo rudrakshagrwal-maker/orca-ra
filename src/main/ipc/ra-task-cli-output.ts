@@ -7,6 +7,7 @@ import { TASK_COMPANIES, TASK_OWNERS, type CompletedTask } from '../../shared/ra
 const identity = z.object({
   id: z.string().regex(/^T[0-9]{3,}$/),
   company: z.enum(TASK_COMPANIES),
+  project: z.string().optional(),
   task: z.string().min(1),
   owner: z.enum(TASK_OWNERS)
 })
@@ -33,7 +34,7 @@ export function parseTaskCliOutput<T>(
   } catch {
     if (code !== 0) {
       const lines = stripVTControlCharacters(stderr).split(/\r\n?|\n|[\u2028\u2029]/u)
-      for (const line of lines.reverse()) {
+      for (const line of lines.toReversed()) {
         const detail = sanitizeAgentFailureDetail(redactString(line))
         if (detail) {
           throw new Error(detail)
@@ -66,5 +67,5 @@ export function parseTaskCompletionLog(log: string): CompletedTask[] {
       completed.push({ ...identity.parse({ id, company, owner, task }), completedAt })
     }
   }
-  return completed.reverse()
+  return completed.toReversed()
 }

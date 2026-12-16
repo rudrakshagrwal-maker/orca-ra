@@ -11,7 +11,8 @@ import { LOCAL_EXECUTION_HOST_ID, type ExecutionHostId } from '../../../../share
 export async function launchInWorkspace(
   workspaceId: string,
   agent: TuiAgent | 'terminal',
-  hostId: ExecutionHostId = LOCAL_EXECUTION_HOST_ID
+  hostId: ExecutionHostId = LOCAL_EXECUTION_HOST_ID,
+  task?: { prompt: string; label: string }
 ): Promise<void> {
   const opened = activateAndRevealWorkspaceWithOutcome(workspaceId, {
     navigationIntent: 'user-open',
@@ -25,19 +26,28 @@ export async function launchInWorkspace(
     await openNewTerminalTabInWorkspace(useAppStore.getState, workspaceId)
     return
   }
-  const outcome = await settleAgentTabLaunch(
-    launchAgentInNewTabWithOutcome({
-      requestId: createNonSecureContextUuid(),
-      agent,
-      worktreeId: workspaceId,
-      selectedExecutionHostId: hostId,
-      workspaceExecutionHostId: hostId,
-      requestedSurface: 'terminal',
-      prompt: '',
-      promptDelivery: 'submit-after-ready'
-    })
-  )
+  const launch = launchAgentInNewTabWithOutcome({
+    requestId: createNonSecureContextUuid(),
+    agent,
+    worktreeId: workspaceId,
+    selectedExecutionHostId: hostId,
+    workspaceExecutionHostId: hostId,
+    requestedSurface: 'terminal',
+    prompt: task?.prompt ?? '',
+    quickCommandLabel: task?.label,
+    promptDelivery: 'submit-after-ready'
+  })
+  const outcome = await settleAgentTabLaunch(launch)
   if (outcome.kind === 'cancelled' || outcome.kind === 'failed') {
     throw new Error('Could not start the agent.')
+  }
+  if (
+    task &&
+    launch &&
+    !('refused' in launch) &&
+    launch.promptDeliveryResult &&
+    !(await launch.promptDeliveryResult).delivered
+  ) {
+    throw new Error('Brief delivery unconfirmed. Check the agent tab before retrying.')
   }
 }

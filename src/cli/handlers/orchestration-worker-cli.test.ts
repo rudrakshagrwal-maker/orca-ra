@@ -70,7 +70,7 @@ describe('orchestration worker-start CLI contract', () => {
     expect(process.exitCode).toBe(1)
   })
 
-  it.each(['codex', 'claude', 'hermes', 'dsh'])(
+  it.each(['codex', 'claude', 'hermes', 'dsh', 'antigravity', 'agy'])(
     'starts %s from a brief and prints only the final report',
     async (agent) => {
       const directory = await mkdtemp(join(tmpdir(), 'orca-brief-'))
@@ -124,7 +124,7 @@ describe('orchestration worker-start CLI contract', () => {
         expect(callMock).toHaveBeenCalledWith(
           'orchestration.workerStart',
           expect.objectContaining({
-            agent,
+            agent: agent === 'agy' ? 'antigravity' : agent,
             spec: 'Inspect the parser. Preserve `$quotes` and newlines.\nReport findings.'
           })
         )

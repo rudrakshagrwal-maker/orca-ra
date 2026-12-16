@@ -67,7 +67,7 @@ export function useGlobalKeybindings(args: { layout: AppChromeLayout }): void {
       )()
     )
 
-    const dispatchShortcutInput = (input: ShortcutDispatchInput): void => {
+    const dispatchShortcutInput = (input: ShortcutDispatchInput, event?: KeyboardEvent): void => {
       const state = readShortcutState()
       const {
         activeWorktreeId,
@@ -131,6 +131,10 @@ export function useGlobalKeybindings(args: { layout: AppChromeLayout }): void {
 
       for (const actionId of handlers.keys()) {
         if (matchAppShortcut(actionId) && handlers.get(actionId)?.()) {
+          // RA: prevent the same Ctrl+K from clearing a legacy terminal or reaching the PTY.
+          if (context === 'terminal' && actionId === 'app.commandPalette') {
+            event?.stopImmediatePropagation()
+          }
           return
         }
       }
@@ -174,19 +178,22 @@ export function useGlobalKeybindings(args: { layout: AppChromeLayout }): void {
         })
         return
       }
-      dispatchShortcutInput({
-        isComposing: e.isComposing,
-        altGraph: e.getModifierState('AltGraph'),
-        key: e.key,
-        code: e.code,
-        altKey: e.altKey,
-        metaKey: e.metaKey,
-        ctrlKey: e.ctrlKey,
-        shiftKey: e.shiftKey,
-        target: e.target,
-        defaultPrevented: e.defaultPrevented,
-        preventDefault: () => e.preventDefault()
-      })
+      dispatchShortcutInput(
+        {
+          isComposing: e.isComposing,
+          altGraph: e.getModifierState('AltGraph'),
+          key: e.key,
+          code: e.code,
+          altKey: e.altKey,
+          metaKey: e.metaKey,
+          ctrlKey: e.ctrlKey,
+          shiftKey: e.shiftKey,
+          target: e.target,
+          defaultPrevented: e.defaultPrevented,
+          preventDefault: () => e.preventDefault()
+        },
+        e
+      )
     }
 
     const onKeyUp = (e: KeyboardEvent): void => {

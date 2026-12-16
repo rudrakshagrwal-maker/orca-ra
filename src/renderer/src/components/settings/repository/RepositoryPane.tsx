@@ -1,5 +1,6 @@
 import type { GhAccountBinding } from '../../../../../shared/github/account-binding'
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Switch } from '@/components/ui/switch'
 import type { OrcaHooks, RepoHookSettings } from '../../../../../shared/orca-yaml-hook-types'
 import type { Project, ProjectUpdateArgs } from '../../../../../shared/project-types'
 import type { Repo } from '../../../../../shared/repo-types'
@@ -76,6 +77,39 @@ type RepositoryPaneProps = {
   ) => void | Promise<unknown>
   /** Lets the repository's text pickers save model lists its host reports. */
   writeSourceControlAiSettings?: (patch: SourceControlAiSettingsPatch) => Promise<void>
+}
+
+// RA: read the folder's own instructions each time settings open.
+function TaskHandoffSwitch({ repoId }: { repoId: string }): React.JSX.Element {
+  const [enabled, setEnabled] = useState<boolean>()
+  const [error, setError] = useState('')
+  useEffect(() => {
+    void window.api
+      .raTasks!.handoff(repoId)
+      .then(setEnabled, (reason: Error) => setError(reason.message))
+  }, [repoId])
+  return (
+    <div>
+      <label className="flex min-h-11 items-center justify-between gap-4 text-sm">
+        Hand extra tasks to Codex or agy
+        <Switch
+          checked={enabled ?? false}
+          disabled={enabled === undefined}
+          onCheckedChange={(next) => {
+            setEnabled(undefined)
+            setError('')
+            void window.api.raTasks!.handoff(repoId, next).then(setEnabled, (reason: Error) => {
+              setError(reason.message)
+              setEnabled(!next)
+            })
+          }}
+        />
+      </label>
+      <p className="text-settings-detail text-muted-foreground">
+        {error || 'Updates AGENTS.md in this project. Only independent tasks qualify.'}
+      </p>
+    </div>
+  )
 }
 
 export function RepositoryPane({
@@ -332,6 +366,9 @@ export function RepositoryPane({
               forceVisible={forceFullPaneForRepoMatch}
             />
           </>
+        ) : null}
+        {selectedHostId === 'local' && window.api.raTasks?.handoff ? (
+          <TaskHandoffSwitch key={repo.id} repoId={repo.id} />
         ) : null}
       </SettingsGroup>
     ) : null,
