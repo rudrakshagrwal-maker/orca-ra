@@ -70,15 +70,18 @@ describe('pty dispatcher delivery resync', () => {
     dataCallback?.({ id: 'pty-1', data: 'world!!', rawLength: 7 })
     dataCallback?.({ id: 'pty-2', data: 'abc' })
 
-    expect(ackDataMock).toHaveBeenNthCalledWith(1, 'pty-1', 5, 5)
-    expect(ackDataMock).toHaveBeenNthCalledWith(2, 'pty-1', 7, 12)
-    expect(ackDataMock).toHaveBeenNthCalledWith(3, 'pty-2', 3, 3)
-
+    // RA: cumulative totals update synchronously while IPC ACKs coalesce across the microtask turn.
+    expect(ackDataMock).not.toHaveBeenCalled()
     resyncRequestCallback?.({ requestId: 7 })
     expect(respondDeliveryResyncMock).toHaveBeenCalledWith({
       requestId: 7,
       processedCharsByPty: { 'pty-1': 12, 'pty-2': 3 }
     })
+
+    await Promise.resolve()
+    expect(ackDataMock).toHaveBeenCalledTimes(2)
+    expect(ackDataMock).toHaveBeenNthCalledWith(1, 'pty-1', 12, 12)
+    expect(ackDataMock).toHaveBeenNthCalledWith(2, 'pty-2', 3, 3)
 
     exitCallback?.({ id: 'pty-1', code: 0 })
     resyncRequestCallback?.({ requestId: 8 })

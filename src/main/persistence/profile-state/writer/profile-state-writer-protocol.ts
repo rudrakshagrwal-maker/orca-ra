@@ -5,6 +5,8 @@ export type ProfileStateWriterInitialization = {
   databasePath: string
   profileId: string
   revision: number
+  // RA: idle reopens skip startup catch-up so legacy document refreshes stay hourly.
+  skipLegacyCatchUp?: boolean
 }
 
 export type ProfileStateWriterCommand =
@@ -52,7 +54,8 @@ export function isProfileStateWriterInitialization(
     value.databasePath.length > 0 &&
     typeof value.profileId === 'string' &&
     value.profileId.length > 0 &&
-    isProfileStateRevision(value.revision)
+    isProfileStateRevision(value.revision) &&
+    (value.skipLegacyCatchUp === undefined || typeof value.skipLegacyCatchUp === 'boolean')
   )
 }
 

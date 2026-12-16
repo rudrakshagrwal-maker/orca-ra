@@ -4,6 +4,11 @@ import type { Mode2031ReplyScanState } from '../../../../shared/terminal/protoco
 
 export type PendingPtyData = {
   data: string
+  // RA: chunked backlog storage when pending output exceeds a single flush window.
+  chunks?: string[]
+  headIndex?: number
+  headOffset?: number
+  totalChars?: number
   startSeq?: number
   rawLength?: number
   transformed?: true

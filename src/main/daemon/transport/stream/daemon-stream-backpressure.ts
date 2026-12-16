@@ -1,21 +1,24 @@
 import type { Socket } from 'node:net'
 import { STREAM_ENTRY_OVERHEAD_BYTES } from './daemon-stream-entry-accounting'
+import {
+  accumulateClientBacklogs,
+  copySessionMapInto,
+  EMPTY_SESSION_MAP,
+  type ClientBacklog
+} from './daemon-stream-backpressure-accounting'
 
 const HIGH_WATER_BYTES = 4 * 1024 * 1024
 const LOW_WATER_BYTES = 1024 * 1024
 const SESSION_HIGH_WATER_BYTES = 64 * 1024
 const SESSION_LOW_WATER_BYTES = 32 * 1024
 
-type ClientBacklog = {
-  queuedChars: Map<string, number>
-  queuedMetadataBytes: Map<string, number>
-  pendingWriteBytes: Map<string, number>
-}
-
 /** Counts held strings and socket writes together, including small writes that bypass the hold. */
 export class DaemonStreamBackpressure {
   private readonly clients = new Map<string, ClientBacklog>()
   private readonly pausedSessions = new Set<string>()
+  // RA: reuse per-refresh scratch collections instead of allocating Maps/Sets per PTY chunk.
+  private readonly bytesBySession = new Map<string, number>()
+  private readonly accountedSessions = new Set<string>()
   // Keep-tail dropping bounds stalled consumers; pausing again would freeze the shell behind them.
   private readonly stallReleasedSessions = new Set<string>()
   private pressured = false
@@ -35,11 +38,11 @@ export class DaemonStreamBackpressure {
   setQueued(
     clientId: string,
     queuedChars: ReadonlyMap<string, number>,
-    queuedMetadataBytes: ReadonlyMap<string, number> = new Map()
+    queuedMetadataBytes: ReadonlyMap<string, number> = EMPTY_SESSION_MAP
   ): void {
     const client = this.getOrCreateClient(clientId)
-    client.queuedChars = new Map(queuedChars)
-    client.queuedMetadataBytes = new Map(queuedMetadataBytes)
+    copySessionMapInto(client.queuedChars, queuedChars)
+    copySessionMapInto(client.queuedMetadataBytes, queuedMetadataBytes)
     this.pruneClient(clientId, client)
     this.refresh()
   }
@@ -74,33 +77,17 @@ export class DaemonStreamBackpressure {
   }
 
   refresh(): void {
-    const bytesBySession = new Map<string, number>()
-    // Include droppable data: stall release ends only when all queued and in-flight bytes leave.
-    const accountedSessions = new Set<string>()
-    let total = 0
-    for (const [clientId, client] of this.clients) {
-      for (const [sessionId, chars] of client.queuedChars) {
-        accountedSessions.add(sessionId)
-        // Background data has its own keep-tail budget; only its undroppable frames need pausing.
-        if (this.isDroppable(sessionId)) {
-          continue
-        }
-        const bytes = 2 * chars
-        total += bytes
-        if (this.ownsSession(clientId, sessionId)) {
-          bytesBySession.set(sessionId, (bytesBySession.get(sessionId) ?? 0) + bytes)
-        }
-      }
-      for (const counts of [client.queuedMetadataBytes, client.pendingWriteBytes]) {
-        for (const [sessionId, bytes] of counts) {
-          accountedSessions.add(sessionId)
-          total += bytes
-          if (this.ownsSession(clientId, sessionId)) {
-            bytesBySession.set(sessionId, (bytesBySession.get(sessionId) ?? 0) + bytes)
-          }
-        }
-      }
-    }
+    const bytesBySession = this.bytesBySession
+    const accountedSessions = this.accountedSessions
+    const trackAccounted = this.stallReleasedSessions.size > 0
+    const total = accumulateClientBacklogs({
+      clients: this.clients,
+      bytesBySession,
+      accountedSessions,
+      trackAccounted,
+      isDroppable: this.isDroppable,
+      ownsSession: this.ownsSession
+    })
     if (total >= HIGH_WATER_BYTES) {
       this.pressured = true
     } else if (total <= LOW_WATER_BYTES) {
@@ -122,11 +109,14 @@ export class DaemonStreamBackpressure {
         }
       }
     }
-    for (const sessionId of this.stallReleasedSessions) {
-      // Resume ordinary pausing only after this session has no remaining backlog.
-      if (!accountedSessions.has(sessionId)) {
-        this.stallReleasedSessions.delete(sessionId)
+    if (trackAccounted) {
+      for (const sessionId of this.stallReleasedSessions) {
+        // Resume ordinary pausing only after this session has no remaining backlog.
+        if (!accountedSessions.has(sessionId)) {
+          this.stallReleasedSessions.delete(sessionId)
+        }
       }
+      accountedSessions.clear()
     }
   }
 

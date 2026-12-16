@@ -10,6 +10,8 @@ import {
 } from '../../../shared/ai-vault/scanning/ai-vault-session-depth'
 
 export const AI_VAULT_CACHE_TTL_MS = 15_000
+// RA: expire retained full host legs after 10 minutes idle.
+const LAST_FULL_HOST_LEGS_TTL_MS = 10 * 60_000
 
 type CachedHostLeg = {
   dependency?: AiVaultProjectionDependency
@@ -31,17 +33,21 @@ const lastFullHostLegs = new Map<
     result: AiVaultListResult
     dependency?: AiVaultProjectionDependency
     release?: () => void
+    expiresAt: number
   }
 >()
 const LAST_FULL_HOST_LEGS_MAX = 8
 let expiryTimer: ReturnType<typeof setTimeout> | null = null
 
 function scheduleHostLegExpiry(): void {
-  if (expiryTimer !== null || cachedHostLegs.size === 0) {
+  if (expiryTimer !== null || (cachedHostLegs.size === 0 && lastFullHostLegs.size === 0)) {
     return
   }
   let earliest = Infinity
   for (const entry of cachedHostLegs.values()) {
+    earliest = Math.min(earliest, entry.expiresAt)
+  }
+  for (const entry of lastFullHostLegs.values()) {
     earliest = Math.min(earliest, entry.expiresAt)
   }
   expiryTimer = setTimeout(
@@ -133,15 +139,27 @@ function rememberFullHostLeg(
   }
   const previous = lastFullHostLegs.get(cacheKey)
   if (result.unchanged) {
-    return previous?.depth === depth &&
+    if (
+      previous &&
+      previous.expiresAt > Date.now() &&
+      previous.depth === depth &&
       previous.dependency?.key === dependency?.key &&
       (previous.dependency?.isCurrent() ?? true) &&
       previous.result.fingerprint === result.fingerprint
-      ? { ...previous.result, scannedAt: result.scannedAt }
-      : result
+    ) {
+      previous.expiresAt = Date.now() + LAST_FULL_HOST_LEGS_TTL_MS
+      return { ...previous.result, scannedAt: result.scannedAt }
+    }
+    return result
   }
   dropEntry(lastFullHostLegs, cacheKey)
-  lastFullHostLegs.set(cacheKey, { depth, result, dependency, release: dependency?.retain() })
+  lastFullHostLegs.set(cacheKey, {
+    depth,
+    result,
+    dependency,
+    release: dependency?.retain(),
+    expiresAt: Date.now() + LAST_FULL_HOST_LEGS_TTL_MS
+  })
   for (const oldest of lastFullHostLegs.keys()) {
     if (lastFullHostLegs.size <= LAST_FULL_HOST_LEGS_MAX) {
       break
@@ -155,6 +173,11 @@ function pruneExpiredHostLegs(now: number): void {
   for (const [cacheKey, entry] of cachedHostLegs) {
     if (entry.expiresAt <= now) {
       dropEntry(cachedHostLegs, cacheKey)
+    }
+  }
+  for (const [cacheKey, entry] of lastFullHostLegs) {
+    if (entry.expiresAt <= now) {
+      dropEntry(lastFullHostLegs, cacheKey)
     }
   }
 }

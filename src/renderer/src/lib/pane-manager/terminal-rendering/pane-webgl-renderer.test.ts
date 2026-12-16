@@ -5,10 +5,18 @@ import { resumePaneRendering, suspendPaneRendering } from './pane-rendering-cont
 import { attachWebgl, disposeWebgl } from './pane-webgl-renderer'
 
 let loseContext: () => void
+let lastAllocatedContextLost = vi.fn()
 vi.mock('./terminal-webgl-addon-loader', () => ({
   setTerminalWebglAddonLoadHandlers: () => {},
   getTerminalWebglAddonConstructor: () =>
     class {
+      _renderer = {
+        _canvas: Object.assign(document.createElement('canvas'), { width: 640, height: 480 }),
+        _gl: {
+          getExtension: (name: string) =>
+            name === 'WEBGL_lose_context' ? { loseContext: lastAllocatedContextLost } : null
+        }
+      }
       onContextLoss(listener: () => void) {
         loseContext = listener
       }
@@ -55,5 +63,33 @@ it('recovers visible panes within the loss cap and stops retrying hidden or disp
     disposeWebgl(pane)
     vi.restoreAllMocks()
     vi.useRealTimers()
+  }
+})
+
+it('releases an allocated WebGL context when loadAddon throws during attachment', () => {
+  lastAllocatedContextLost = vi.fn()
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test stub exercises attachWebgl failure cleanup only.
+  const pane = {
+    id: 2,
+    gpuRenderingEnabled: true,
+    webglAttachmentDeferred: false,
+    webglDisabledAfterContextLoss: false,
+    webglAddon: null,
+    terminal: {
+      loadAddon: vi.fn(() => {
+        throw new Error('activation failed')
+      }),
+      refresh: vi.fn(),
+      rows: 24
+    }
+  } as unknown as ManagedPaneInternal
+  try {
+    attachWebgl(pane)
+    expect(lastAllocatedContextLost).toHaveBeenCalledOnce()
+    expect(pane.webglAddon).toBeNull()
+    expect(pane.webglAttachFailedSinceRecovery).toBe(true)
+  } finally {
+    vi.restoreAllMocks()
   }
 })

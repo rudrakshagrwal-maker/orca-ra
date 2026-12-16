@@ -375,6 +375,8 @@ export function attachWebgl(pane: ManagedPaneInternal): void {
   } catch (err) {
     pane.webglAttachFailedSinceRecovery = true
     console.warn('[terminal] WebGL unavailable for pane', pane.id, '— using DOM renderer:', err)
+    // RA: release any context allocated before loadAddon threw.
+    releaseXtermWebglContext(webglAddon)
     try {
       webglAddon?.dispose()
     } catch {}

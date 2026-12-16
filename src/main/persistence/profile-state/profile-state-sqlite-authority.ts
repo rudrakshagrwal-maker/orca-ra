@@ -65,7 +65,8 @@ export class ProfileStateSqliteAuthority implements ProfileStateAuthority {
     return initialization
   }
 
-  initializeFromRevision(revision: number): void {
+  // RA: forward skipLegacyCatchUp so idle writer reopens do not rewrite legacy blobs on every wake.
+  initializeFromRevision(revision: number, skipLegacyCatchUp = false): void {
     this.assertActive()
     if (this.observedRevision !== undefined || !Number.isSafeInteger(revision) || revision < 0) {
       throw new Error('Invalid profile state worker revision handoff')
@@ -73,7 +74,7 @@ export class ProfileStateSqliteAuthority implements ProfileStateAuthority {
     assertProfileStateRevisionOnDisk(this.databasePath, this.profileId, revision)
     this.observedRevision = revision
     this.assertCurrentRevision()
-    this.legacyDocuments.startWriterThread(this.writableDatabase?.db)
+    this.legacyDocuments.startWriterThread(this.writableDatabase?.db, skipLegacyCatchUp)
   }
 
   get revision(): number {

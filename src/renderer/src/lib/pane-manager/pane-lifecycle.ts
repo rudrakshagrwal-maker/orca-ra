@@ -42,8 +42,6 @@ export function openTerminal(
     linkTooltip,
     terminalTuiScrollSensitivity,
     fitAddon,
-    searchAddon,
-    serializeAddon,
     unicode11Addon,
     webLinksAddon
   } = pane
@@ -52,10 +50,8 @@ export function openTerminal(
   // Pane-level tooltips reach the true corner; terminal.element sits inside xterm padding.
   container.appendChild(linkTooltip)
 
-  // WebGL must load after open().
+  // RA: SearchAddon and SerializeAddon load lazily on first access; WebGL loads after open().
   terminal.loadAddon(fitAddon)
-  terminal.loadAddon(searchAddon)
-  terminal.loadAddon(serializeAddon)
   terminal.loadAddon(unicode11Addon)
   terminal.loadAddon(webLinksAddon)
   attachTerminalMouseWheelMultiplier(terminal, {
@@ -190,12 +186,16 @@ export function disposePane(
   // Detach pending and live image addons before terminal teardown, including their canvases/parser handlers.
   detachInlineImages(pane)
   disposeWebgl(pane)
-  try {
-    pane.searchAddon.dispose()
-  } catch {}
-  try {
-    pane.serializeAddon.dispose()
-  } catch {}
+  if (pane.disposeLazyAddons) {
+    pane.disposeLazyAddons()
+  } else {
+    try {
+      pane.searchAddon.dispose()
+    } catch {}
+    try {
+      pane.serializeAddon.dispose()
+    } catch {}
+  }
   try {
     pane.unicode11Addon.dispose()
   } catch {}

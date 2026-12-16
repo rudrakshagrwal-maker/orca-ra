@@ -77,6 +77,8 @@ describe('dispatcher delivery before attachment and during exit', () => {
 
     dispatcherCallback?.({ id: 'pty-early', data: 'setup starts here\r\n', rawLength: 19 })
     expect(onData).not.toHaveBeenCalled()
+    // RA: acks batch within one microtask.
+    await Promise.resolve()
     expect(window.api.pty.ackData).toHaveBeenCalledWith('pty-early', 19, 19)
 
     resolveSpawn({ id: 'pty-early' })

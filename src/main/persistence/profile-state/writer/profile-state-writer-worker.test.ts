@@ -2,8 +2,9 @@ import { build } from 'esbuild'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { ProfileStateSqliteAuthority } from '../profile-state-sqlite-authority'
+import { ProfileStateWorkerAuthority } from '../profile-state-worker-authority'
 import { ProfileStateRevisionConflictError } from '../documents/profile-state-document-validation'
 import { openProfileStateDatabase } from '../database/profile-state-database'
 import { readProfileStateSnapshot } from '../documents/profile-state-documents'
@@ -243,5 +244,33 @@ describe('persistent profile state write worker', () => {
     expect(profileStateWriterFailureOutcome(failure)).toBe('indeterminate')
     await client.close()
     expect(readState(f.path, f.profileId)).toEqual({ settings: { theme: 'dark' } })
+  })
+
+  // RA: verify idle writer retirement preserves assertWritable and reopens without losing writes.
+  it('keeps assertWritable valid and reopens cleanly during an in-flight idle stop', async () => {
+    const f = fixture()
+    const originalClose = ProfileStateWriteWorkerClient.prototype.close
+    const closeStarted = Promise.withResolvers<void>()
+    const closeSpy = vi
+      .spyOn(ProfileStateWriteWorkerClient.prototype, 'close')
+      .mockImplementation(function (this: ProfileStateWriteWorkerClient, options) {
+        const closing = originalClose.call(this, options)
+        closeStarted.resolve()
+        return closing
+      })
+    try {
+      const authority = new ProfileStateWorkerAuthority(f.initialization, {
+        workerPath,
+        writerIdleStopMs: 0
+      })
+      await authority.ready
+      await closeStarted.promise
+      expect(() => authority.assertWritable()).not.toThrow()
+      await authority.writeSerializedDomains([{ domain: 'settings', payload: '{"reopened":true}' }])
+      await authority.close()
+      expect(readState(f.path, f.profileId)).toEqual({ settings: { reopened: true } })
+    } finally {
+      closeSpy.mockRestore()
+    }
   })
 })

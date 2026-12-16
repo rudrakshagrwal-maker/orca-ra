@@ -7,6 +7,9 @@ import type {
 } from './profile-state-store-factory'
 import { createLiveProfileStateStore } from './profile-state-live-store-factory'
 
+// RA: retire the ~15-20 MB desktop profile-state writer isolate after 2 minutes idle.
+export const DESKTOP_PROFILE_WRITER_IDLE_STOP_MS = 120_000
+
 export type ProfileStateStartupRuntime = 'desktop' | 'orcad'
 
 export type ProfileStateStartupAuthorityOptions = Omit<
@@ -41,7 +44,9 @@ export async function createProfileStateStoreForStartup(
   }
   return createLiveProfileStateStore(options, {
     onSaveDelayChanged: options.onPersistenceSaveDelayChanged,
-    writerIdleStopMs: options.writerIdleStopMs,
+    writerIdleStopMs:
+      options.writerIdleStopMs ??
+      (options.runtime === 'desktop' ? DESKTOP_PROFILE_WRITER_IDLE_STOP_MS : undefined),
     onFailure:
       options.onPersistenceFailure ??
       ((error) =>

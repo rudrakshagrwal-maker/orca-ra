@@ -132,7 +132,8 @@ try {
     )
   }
   authority = new ProfileStateSqliteAuthority(initialization.databasePath, initialization.profileId)
-  authority.initializeFromRevision(initialization.revision)
+  // RA: honor skipLegacyCatchUp on idle writer reopen.
+  authority.initializeFromRevision(initialization.revision, initialization.skipLegacyCatchUp)
   reply({ id: 0, ok: true, revision: authority.revision })
   port.on('message', (value: unknown) => {
     void accept(value)

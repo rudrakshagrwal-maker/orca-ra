@@ -7,6 +7,7 @@ import type {
 import { ProfileStateBackupRotation } from './backup/profile-state-backup-rotation'
 import { runProfileStateBackupWorker } from './backup/profile-state-backup-worker'
 import { quarantineProfileStateDatabase } from './recovery/profile-state-database-quarantine'
+import { ProfileStateIdleWriterStop } from './writer/profile-state-idle-writer-stop'
 import { ProfileStateWriteWorkerClient } from './writer/profile-state-writer-worker-client'
 import { ProfileStateWriterError } from './writer/profile-state-writer-errors'
 import type { ProfileStateWriterInitialization } from './writer/profile-state-writer-protocol'
@@ -31,8 +32,8 @@ export class ProfileStateWorkerAuthority implements AsyncProfileStateAuthority {
   private writer: ProfileStateWriteWorkerClient | null
   private stoppedRevision: number | undefined
   private stopping: Promise<void> | undefined
-  private idleTimer: ReturnType<typeof setTimeout> | undefined
   private inFlight = 0
+  private readonly idleStop: ProfileStateIdleWriterStop
   private readonly reopenPolicy = new ProfileStateWriterReopenPolicy()
   /** Abort while idle-stopped has no writer to fault, so it is remembered here instead. */
   private stoppedFailure: Error | undefined
@@ -45,7 +46,13 @@ export class ProfileStateWorkerAuthority implements AsyncProfileStateAuthority {
   ) {
     this.writer = new ProfileStateWriteWorkerClient(initialization, options)
     this.backups = this.createBackups()
-    this.scheduleIdleStopAfterReady()
+    this.idleStop = new ProfileStateIdleWriterStop({
+      delayMs: options.writerIdleStopMs,
+      getWriter: () => this.writer,
+      canSchedule: () => !this.closing && this.inFlight === 0 && Boolean(this.writer),
+      onStop: (writer) => this.stopIdleWriter(writer)
+    })
+    this.idleStop.scheduleAfterReady()
   }
 
   get ready(): Promise<void> {
@@ -57,7 +64,8 @@ export class ProfileStateWorkerAuthority implements AsyncProfileStateAuthority {
   }
 
   assertWritable(): void {
-    if (this.writer) {
+    // RA: an in-flight idle stop reopens cleanly on the next write rather than faulting admission.
+    if (this.writer && !this.stopping) {
       this.writer.assertWritable()
     } else if (this.stoppedFailure) {
       throw this.stoppedFailure
@@ -67,7 +75,7 @@ export class ProfileStateWorkerAuthority implements AsyncProfileStateAuthority {
   }
 
   async abort(): Promise<void> {
-    this.cancelIdleStop()
+    this.idleStop.cancel()
     if (this.stopping) {
       await this.stopping
     }
@@ -133,7 +141,7 @@ export class ProfileStateWorkerAuthority implements AsyncProfileStateAuthority {
 
   /** By default a graceful shutdown, which also brings the downgrade copy current. */
   close(options: { refreshLegacyDocuments?: boolean } = {}): Promise<void> {
-    this.cancelIdleStop()
+    this.idleStop.cancel()
     this.writer?.stopAdmission()
     this.closing ??= this.finishClose(options.refreshLegacyDocuments !== false)
     return this.closing
@@ -157,7 +165,7 @@ export class ProfileStateWorkerAuthority implements AsyncProfileStateAuthority {
         )
         this.backups = this.createBackups()
         this.closing = undefined
-        this.scheduleIdleStopAfterReady()
+        this.idleStop.scheduleAfterReady()
         try {
           await this.writer.ready
           this.assertWritable()
@@ -205,13 +213,13 @@ export class ProfileStateWorkerAuthority implements AsyncProfileStateAuthority {
 
   /** A running writer dispatches synchronously, as before; only a stopped one is reopened first. */
   private run<T>(command: (writer: ProfileStateWriteWorkerClient) => Promise<T>): Promise<T> {
-    this.cancelIdleStop()
+    this.idleStop.cancel()
     this.inFlight += 1
     const writer = this.writer
     const result = writer && !this.stopping ? command(writer) : this.reopen().then(command)
     return result.finally(() => {
       this.inFlight -= 1
-      this.scheduleIdleStop()
+      this.idleStop.schedule()
     })
   }
 
@@ -230,7 +238,7 @@ export class ProfileStateWorkerAuthority implements AsyncProfileStateAuthority {
     }
     this.reopenPolicy.admit()
     const writer = new ProfileStateWriteWorkerClient(
-      { ...this.initialization, revision: this.requireStoppedRevision() },
+      { ...this.initialization, revision: this.requireStoppedRevision(), skipLegacyCatchUp: true },
       // A retriable failure is not "saving has stopped"; forgetFailedReopen reports only terminal ones.
       { ...this.options, reportInitializationFailure: false }
     )
@@ -261,65 +269,25 @@ export class ProfileStateWorkerAuthority implements AsyncProfileStateAuthority {
   }
 
   get writerIdleStopPending(): boolean {
-    return this.idleTimer !== undefined
+    return this.idleStop.pending
   }
 
-  private scheduleIdleStopAfterReady(): void {
-    void this.writer?.ready.then(
-      () => this.scheduleIdleStop(),
-      () => {}
-    )
-  }
-
-  private scheduleIdleStop(): void {
-    const delay = this.options.writerIdleStopMs
-    if (
-      delay === undefined ||
-      this.idleTimer ||
-      this.closing ||
-      this.inFlight > 0 ||
-      !this.writer
-    ) {
-      return
-    }
-    this.idleTimer = setTimeout(() => {
-      this.idleTimer = undefined
-      this.stopIdleWriter()
-    }, delay)
-    this.idleTimer.unref?.()
-  }
-
-  private cancelIdleStop(): void {
-    clearTimeout(this.idleTimer)
-    this.idleTimer = undefined
-  }
-
-  private stopIdleWriter(): void {
-    const writer = this.writer
-    if (!writer || this.closing || this.inFlight > 0 || this.stopping) {
-      return
-    }
-    let revision: number
-    try {
-      // A faulted writer stays in place so assertWritable keeps reporting its failure.
-      writer.assertWritable()
-      revision = writer.acknowledgedRevision
-    } catch {
-      return
-    }
-    this.stopping = writer
-      .close({ refreshLegacyDocuments: true })
-      .then(() => {
+  private stopIdleWriter(writer: ProfileStateWriteWorkerClient): void {
+    const stopping = this.idleStop.close(
+      writer,
+      () => this.writer === writer && !this.closing && this.inFlight === 0 && !this.stopping,
+      (revision) => {
         if (this.writer === writer) {
           this.writer = null
           this.stoppedRevision = revision
         }
-      })
-      // The writer's own fault handling reports a failed close; it stays as the faulted writer.
-      .catch(() => {})
-      .finally(() => {
+      }
+    )
+    if (stopping) {
+      this.stopping = stopping.finally(() => {
         this.stopping = undefined
       })
+    }
   }
 
   get writerReopenCount(): number {

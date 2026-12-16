@@ -12,7 +12,7 @@ import {
   PTY_DISPATCHER_READY_WATCHDOG_MS
 } from './constants'
 import { makeDroppedOutputPayload } from './pending'
-import { resolveSynchronizedOutputSafeSplit } from '../../../../shared/terminal/protocol/escape/terminal-synchronized-output-scan'
+import { pendingPtyDataLength, takePendingPtyFlushSlice } from './pending-pty-chunks'
 import { makePtyDataPayload, sendModelRestoreNeededMarker, sendPtyDataToRenderer } from './payload'
 import { warnIfDroppingHiddenBytesForVisiblePty } from './debug-snapshot'
 import type { PtyIpcSession } from '../session'
@@ -109,8 +109,9 @@ export function flushPendingData(session: PtyIpcSession): void {
         session.pendingData.remove(selection)
         session.pendingOverflowMarkedPtys.delete(id)
         session.updateProducerFlowControl(id)
-        const drop = recordHiddenRendererPtyDataDrop(id, pending.data.length)
-        warnIfDroppingHiddenBytesForVisiblePty(session, id, pending.data.length)
+        const pendingChars = pendingPtyDataLength(pending)
+        const drop = recordHiddenRendererPtyDataDrop(id, pendingChars)
+        warnIfDroppingHiddenBytesForVisiblePty(session, id, pendingChars)
         if (drop.shouldEmitRestoreMarker) {
           sendModelRestoreNeededMarker(
             session,
@@ -137,16 +138,16 @@ export function flushPendingData(session: PtyIpcSession): void {
         writes++
         continue
       }
-      const { data } = pending
       const indivisible = pending.transformed === true
+      // RA: drain one bounded flush window without slicing the entire backlog string.
       // Keep synchronized frames intact or xterm holds painting until the closing escape or its timeout.
-      const splitAt = indivisible
-        ? data.length
-        : resolveSynchronizedOutputSafeSplit(data, PTY_BATCH_FLUSH_CHUNK_CHARS)
-      const chunk = indivisible ? data : data.slice(0, splitAt)
-      const remaining = indivisible ? '' : data.slice(splitAt)
-      if (remaining) {
-        const nextPending: PendingPtyData = { data: remaining }
+      const { chunk, remainder } = takePendingPtyFlushSlice(
+        pending,
+        PTY_BATCH_FLUSH_CHUNK_CHARS,
+        indivisible
+      )
+      if (remainder) {
+        const nextPending: PendingPtyData = remainder
         if (typeof pending.startSeq === 'number') {
           nextPending.startSeq = pending.startSeq + chunk.length
         }

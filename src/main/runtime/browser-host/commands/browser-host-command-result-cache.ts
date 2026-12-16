@@ -5,13 +5,17 @@ import type {
   BrowserHostCommandRecord
 } from './browser-host-command-state'
 
+// RA: expire settled host browser command results after idle periods.
+const COMMAND_RESULT_TTL_MS = 5 * 60_000
+
 export class BrowserHostCommandResultCache {
   private readonly settledRecords = new Map<
     BrowserHostCommandRecord,
-    { page: BrowserHostCommandPageState; bytes: number }
+    { page: BrowserHostCommandPageState; bytes: number; expiresAt: number }
   >()
   private bytesByPage = new WeakMap<BrowserHostCommandPageState, number>()
   private bytes = 0
+  private expiryTimer: ReturnType<typeof setTimeout> | null = null
 
   constructor(
     private readonly limits: ReturnType<typeof resolveBrowserHostCommandCacheLimits>,
@@ -24,7 +28,11 @@ export class BrowserHostCommandResultCache {
       this.evict(page, record.event.commandSequence, record)
       return
     }
-    this.settledRecords.set(record, { page, bytes })
+    this.settledRecords.set(record, {
+      page,
+      bytes,
+      expiresAt: Date.now() + COMMAND_RESULT_TTL_MS
+    })
     this.bytesByPage.set(page, (this.bytesByPage.get(page) ?? 0) + bytes)
     this.bytes += bytes
     while (
@@ -40,18 +48,55 @@ export class BrowserHostCommandResultCache {
       }
       this.evict(oldest[1].page, oldest[0].event.commandSequence, oldest[0])
     }
+    this.scheduleExpiry()
   }
 
   releasePage(page: BrowserHostCommandPageState): void {
     for (const sequence of page.settledSequences.slice()) {
       this.evict(page, sequence)
     }
+    if (this.settledRecords.size === 0) {
+      this.clearExpiryTimer()
+    }
   }
 
   clear(): void {
+    this.clearExpiryTimer()
     this.settledRecords.clear()
     this.bytesByPage = new WeakMap()
     this.bytes = 0
+  }
+
+  private clearExpiryTimer(): void {
+    if (this.expiryTimer !== null) {
+      clearTimeout(this.expiryTimer)
+      this.expiryTimer = null
+    }
+  }
+
+  private scheduleExpiry(): void {
+    if (this.expiryTimer !== null || this.settledRecords.size === 0) {
+      return
+    }
+    const oldest = this.settledRecords.values().next().value
+    if (!oldest) {
+      return
+    }
+    this.expiryTimer = setTimeout(
+      () => {
+        this.expiryTimer = null
+        const now = Date.now()
+        for (const [record, meta] of this.settledRecords) {
+          if (meta.expiresAt > now) {
+            break
+          }
+          this.evict(meta.page, record.event.commandSequence, record)
+        }
+        this.scheduleExpiry()
+      },
+      Math.max(0, oldest.expiresAt - Date.now())
+    )
+    this.expiryTimer.unref?.()
   }
 
   private evict(

@@ -7,8 +7,9 @@ import {
   visibleRendererPtys,
   activeRendererPtys
 } from './visibility-state'
-import { PTY_BATCH_INTERVAL_MS } from './constants'
+import { INTERACTIVE_REDRAW_MAX_CHARS, PTY_BATCH_INTERVAL_MS } from './constants'
 import { appendPendingPtyData, makeDroppedOutputPayload, toDroppedOutputSentinel } from './pending'
+import { pendingPtyDataLength, pendingPtyDataText } from './pending-pty-chunks'
 import { sendModelRestoreNeededMarker, sendPtyDataToRenderer } from './payload'
 import { shouldSendInteractiveOutputNow } from './interactive'
 import { requestDeliveryResyncForGatedPty } from './accounting'
@@ -51,7 +52,7 @@ function asDropSentinel(session: PtyIpcSession, pending: PendingPtyData): Pendin
   if (pending.droppedOutput === true) {
     return pending
   }
-  session.pendingDroppedChars += pending.data.length
+  session.pendingDroppedChars += pendingPtyDataLength(pending)
   return toDroppedOutputSentinel(pending)
 }
 
@@ -132,16 +133,19 @@ export function acceptPtyDataForRenderer(
     pending.droppedOutput === true &&
     !overflowMarkedBeforeAppend &&
     session.pendingOverflowMarkedPtys.has(payload.id)
+  // RA: skip materializing chunked backlogs once they exceed the interactive redraw ceiling.
   const nextData =
     pending.droppedOutput === true
       ? makeDroppedOutputPayload(payload.id, pending).data
-      : pending.data
+      : pendingPtyDataLength(pending) > INTERACTIVE_REDRAW_MAX_CHARS
+        ? null
+        : pendingPtyDataText(pending)
   const isInteractiveOutput = shouldSendInteractiveOutputNow(
     payload.id,
     nextData,
     performance.now()
   )
-  if (isInteractiveOutput && session.rendererPtyDispatcherReady) {
+  if (isInteractiveOutput && nextData !== null && session.rendererPtyDispatcherReady) {
     if (!session.canSendPtyDataToRenderer(payload.id, { interactive: true })) {
       session.setPendingPtyData(payload.id, pending)
       if (shouldEmitPendingCapRestoreMarker) {
