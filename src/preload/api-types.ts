@@ -12,6 +12,7 @@ import type {
 } from '../shared/rpc-contract/desktop-command-params'
 
 import type { AiVaultApi } from './api/ai-vault-api'
+import type { ProjectWindowApi, ProjectView } from '../shared/project-window'
 import type { RaTasksApi } from '../shared/ra-tasks'
 import type { RaRoutinesApi } from '../shared/ra-routines'
 import type { AppApi, E2EApi, PlatformApi } from './api/app-api'
@@ -70,7 +71,19 @@ import type { FolderWorkspacesApi, SparsePresetsApi, WorktreeApi } from './api/w
 // Flattens contracts that share one PreloadApi key: an intersection is not type-identical to the flat shape.
 type Merged<T> = { [K in keyof T]: T[K] }
 
+// RA: only the viewer receives this bridge.
+export type ProjectViewer = {
+  preview: TerminalPreviewApi
+  onView: (callback: (view: ProjectView) => void) => void
+  onFocus: (callback: (ptyId: string) => void) => void
+  active: (ptyId: string) => void
+  ready: () => void
+  close: () => void
+}
+
 export type PreloadApi = {
+  // RA: only the original desktop renderer owns the project.
+  projectWindow?: ProjectWindowApi
   raTasks?: RaTasksApi
   raRoutines?: RaRoutinesApi
   app: AppApi

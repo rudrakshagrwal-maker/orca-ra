@@ -25,7 +25,7 @@ import { selectLiveSidebarAgents, selectRaProjectState } from './sidebar/ra-proj
 import { activateWorktreeAgentPane } from './sidebar/workspace-card/activity/use-worktree-agent-activation'
 import { addRaTask, useRaTaskData } from '@/hooks/use-ra-task-data'
 import { startRaTask, liveTaskId } from './ra-new-agent/ra-task-start'
-import { taskProject, type OpenTask, type CompletedTask } from '../../../shared/ra-tasks'
+import type { OpenTask, CompletedTask } from '../../../shared/ra-tasks'
 
 // RA: freeze destinations on open so live title changes cannot move the keyboard selection.
 function destinations() {
@@ -140,14 +140,15 @@ function destinations() {
       agent.select()
       return
     }
-    const status =
-      'completedAt' in task
-        ? 'Done today'
-        : task.blocked_on || (task.state === 'todo' ? 'Ready' : 'Working')
-    toast(task.task, { description: [taskProject(task), task.owner, status].join(' · ') })
+    window.dispatchEvent(new CustomEvent('ra:open-tasks', { detail: task.id }))
   }
   return {
     places: [
+      {
+        id: 'tasks',
+        title: 'Tasks',
+        select: () => window.dispatchEvent(new Event('ra:open-tasks'))
+      },
       {
         id: 'all',
         title: 'All agents',

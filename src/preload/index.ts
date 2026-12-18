@@ -154,6 +154,20 @@ const api = {
   stats: statsApi,
 
   aiVault: aiVaultApi,
+  // RA: the desktop alone can choose and update the project.
+  projectWindow: {
+    menu: (view) => ipcRenderer.invoke('project:menu', view),
+    open: (view, drag) => ipcRenderer.invoke('project:open', view, drag),
+    update: (view) => ipcRenderer.send('project:update', view),
+    focus: (ptyId) => ipcRenderer.send('project:focus', ptyId),
+    onChange: (handler) => {
+      const listener = (_event: Electron.IpcRendererEvent, id: string | null) => handler(id)
+      ipcRenderer.on('project:changed', listener)
+      return () => {
+        ipcRenderer.removeListener('project:changed', listener)
+      }
+    }
+  },
   raTasks: raTasksApi,
   raRoutines: raRoutinesApi,
   nativeChat: nativeChatApi,

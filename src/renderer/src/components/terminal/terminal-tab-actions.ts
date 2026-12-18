@@ -3,7 +3,7 @@ import {
   retireTerminalNoticeLifetime
 } from '../terminal-pane/provider-notices/terminal-notice-lifetime'
 import { useAppStore } from '@/store'
-import { hideWorkerTabOnClose } from './worker-tab-visibility' // RA: user closes must stop before confirmation or host teardown.
+import { stopWorkersBeforeClose } from './worker-tab-stop'
 import { closeWebRuntimeSessionTab } from '@/runtime/web-session-tabs-sync/actions/web-runtime-session-tab-lifecycle'
 import { isWebRuntimeSessionActive } from '@/runtime/web-session-tabs-sync/identity/web-runtime-session-environment'
 import { toHostSessionTabId } from '../../../../shared/workspace-layout/terminal-surface-id'
@@ -71,7 +71,6 @@ export function closeTerminalTab(tabId: string, options: CloseTerminalTabOptions
   const intent = options.reason ?? options.hostCloseReason
   const storeReason = terminalTabCloseStoreReason(intent)
   const state = useAppStore.getState()
-  if (options.reason === 'user' && hideWorkerTabOnClose(state, tabId)) return // RA: hide the view, keep the worker.
   const precomputedCloseState = validatePrecomputedTerminalCloseState(
     tabId,
     options?.precomputedRetirementPlan,
@@ -140,6 +139,24 @@ export function closeTerminalTab(tabId: string, options: CloseTerminalTabOptions
 
   if (options?.beforeClose && !options.beforeClose()) {
     options.onCancel?.()
+    return
+  }
+
+  if (
+    options.reason === 'user' &&
+    stopWorkersBeforeClose(
+      useAppStore.getState,
+      owningWorktreeId,
+      terminalTabId,
+      () =>
+        closeTerminalTab(terminalTabId, {
+          ...options,
+          reason: 'requested',
+          beforeClose: undefined
+        }),
+      options
+    )
+  ) {
     return
   }
 

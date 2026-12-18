@@ -12,6 +12,8 @@ import type { RuntimeTerminalAttention } from '../../../../shared/runtime-termin
 import type { RuntimeTerminalBufferSnapshot } from '../records/runtime-terminal-state-records'
 import { AUTHORITATIVE_TERMINAL_SNAPSHOT_TIMEOUT_MS } from '../output/provider-snapshot-budget'
 import { assertTerminalInputWithinLimitWithYield } from '../input/terminal-send-payload'
+// RA: raw preview subscriptions alone do not prevent idle hibernation.
+import { projectControls } from '../../../window/project-window-control'
 import { TerminalViewerDevices } from './terminal-viewer-devices'
 
 // Covers a daemon reconnect plus the attach; past it the write proceeds and is refused as before.
@@ -110,6 +112,7 @@ export abstract class OrcaRuntimeWithNotifyRemoteTerminalViewPresenceChanged ext
       lastInputAt: this.terminalRunFacts.readLastDrivingInputAt(ptyId),
       lastOutputAt: pty?.lastOutputAt ?? null,
       preventsIdleSleep:
+        projectControls(ptyId) ||
         pty?.lastAgentStatus === 'permission' ||
         pty?.lastExplicitAgentStatus?.state === 'working' ||
         pty?.lastExplicitAgentStatus?.state === 'blocked' ||

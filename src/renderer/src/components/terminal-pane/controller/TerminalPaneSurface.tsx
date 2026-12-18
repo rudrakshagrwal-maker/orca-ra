@@ -351,6 +351,7 @@ export function TerminalPaneSurface({
         <AgentSessionContinuationDialog
           open
           request={agentSessionContinuation}
+          onStarted={agentSessionContinuation.onStarted}
           onOpenChange={(open) => setAgentSessionContinuation((current) => (open ? current : null))}
         />
       ) : null}

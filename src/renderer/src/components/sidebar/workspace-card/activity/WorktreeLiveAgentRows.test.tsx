@@ -163,6 +163,11 @@ it('discloses and activates subagents under their owning tab', async () => {
 
     await act(async () => disclosure.click())
     expect(container.textContent).not.toContain('Review routing')
+    await act(async () => disclosure.click())
+    const dismiss = container.querySelector<HTMLButtonElement>('[aria-label="Dismiss Review routing"]')!
+    await act(async () => dismiss.click())
+    expect(container.textContent).not.toContain('Review routing')
+    expect(container.contains(parent)).toBe(true)
   } finally {
     await act(async () => root.unmount())
   }

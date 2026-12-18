@@ -3,6 +3,8 @@ import {
   runtimeEnvironmentCallFailure
 } from './runtime-environment-call-failure'
 import { desktopChatCreationHistory } from '../../runtime/client/navigation/desktop-chat-creation-history'
+import { randomUUID } from 'node:crypto'
+import { ORCHESTRATION_CONTRACT_VERSION } from '../../../shared/orchestration/orchestration-runtime-capabilities'
 import { ipcMain } from 'electron'
 import {
   addEnvironmentFromPairingCode,
@@ -288,7 +290,12 @@ function registerPassiveCallHandler(
           accounts.params,
           args.timeoutMs,
           args.expectedEnvironmentPairingRevision,
-          undefined,
+          args.method === 'orchestration.workerStop'
+            ? {
+                orchestrationContractVersion: ORCHESTRATION_CONTRACT_VERSION,
+                orchestrationRequestId: randomUUID()
+              }
+            : undefined,
           { expectedEnvironmentRuntimeId: args.expectedEnvironmentRuntimeId }
         )
       } catch (error) {

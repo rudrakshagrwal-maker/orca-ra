@@ -6,7 +6,8 @@ import type { GlobalSettings } from '../../../../shared/global-settings-types'
 import type { DashboardCardTerminalInput } from '../../../../shared/dashboard-snapshot'
 import type { TerminalKittyKeyboardModeTracker } from '../../../../shared/terminal/protocol/input-modes/terminal-kitty-keyboard-mode-tracker'
 import { getShortcutPlatform } from '@/lib/keyboard/shortcut-platform'
-import { useAppStore } from '@/store/index'
+// RA: a project viewer has no desktop store.
+import type { KeybindingOverrides } from '../../../../shared/keybindings/types'
 import type { MacOptionAsAlt } from '@/components/terminal-pane/input/keyboard/terminal-option-shortcut-policy'
 import { subscribeToTerminalUserInput } from '@/components/terminal-pane/input/terminal-user-input-signal'
 import { installTerminalNativeCopyGutterTrim } from '@/components/terminal-pane/clipboard/terminal-native-copy-gutter'
@@ -30,6 +31,7 @@ export type StandaloneTerminalArgs = {
   sendInput: (data: string) => boolean | Promise<boolean>
   /** Only the session’s sole emulator answers terminal queries; mirrors leave replies to the real pane. */
   answersQueries: boolean
+  getKeybindings: () => KeybindingOverrides
   getSettings: () => GlobalSettings | null
   getMacOptionAsAlt: () => MacOptionAsAlt
   getTerminalInput: () => DashboardCardTerminalInput | null
@@ -101,7 +103,7 @@ export function openStandaloneTerminal(args: StandaloneTerminalArgs): Standalone
     getShortcutContext: () => ({
       clientPlatform: getShortcutPlatform(),
       macOptionAsAlt: args.getMacOptionAsAlt(),
-      keybindings: useAppStore.getState().keybindings,
+      keybindings: args.getKeybindings(),
       terminalInput: args.getTerminalInput(),
       getKittyKeyboardFlags: () => kittyKeyboardModes.flags,
       terminalShortcutPolicy: args.getSettings()?.terminalShortcutPolicy

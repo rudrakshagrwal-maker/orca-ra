@@ -15,7 +15,9 @@ import { isCodexPaneStale } from '../pty-connection/input/codex-pane-stale'
 import { isPaneReplaying } from '../snapshots/replay-guard'
 import { createTerminalUsageLimitMonitor, type UsageLimitedAgent } from './terminal-usage-limit'
 
-const pauses = createStore<Record<string, { label: string; owner: symbol }>>(() => ({}))
+const pauses = createStore<
+  Record<string, { label: string; owner: symbol; cancelResume: () => void }>
+>(() => ({}))
 const usageSamples = new Map<string, RateLimitState>()
 const onUsageSample = new Set<() => void>()
 const resetClock = new Intl.DateTimeFormat(undefined, {
@@ -60,6 +62,10 @@ export function recordTerminalUsageSample(key: string, usage: RateLimitState | n
 
 export function useTerminalUsagePause(paneKey?: string): string | undefined {
   return useStore(pauses, (state) => (paneKey ? state[paneKey]?.label : undefined))
+}
+
+export function terminalUsageHandoff(paneKey: string): (() => void) | undefined {
+  return pauses.getState()[paneKey]?.cancelResume
 }
 
 export function useTabUsagePause(tabId: string): string | undefined {
@@ -113,9 +119,18 @@ export function bindTerminalUsagePause(session: ConnectPanePtySession, isCurrent
           pausedAt = Date.now()
           mobileAtPause = Boolean(observed && isPtyLocked(observed.ptyId))
         }
+        const cancelResume =
+          state[paneKey]?.owner === owner
+            ? state[paneKey].cancelResume
+            : () => {
+                if (isCurrent() && pauses.getState()[paneKey]?.cancelResume === cancelResume) {
+                  monitor.cancel()
+                }
+              }
         state[paneKey] = {
           owner,
-          label: pause.resetsAt ? `Paused till ${resetClock.format(pause.resetsAt)}` : 'Paused'
+          label: pause.resetsAt ? `Paused till ${resetClock.format(pause.resetsAt)}` : 'Paused',
+          cancelResume
         }
       } else if (state[paneKey]?.owner === owner) {
         delete state[paneKey]

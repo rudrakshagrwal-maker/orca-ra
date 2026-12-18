@@ -23,7 +23,7 @@ type Sources = {
   agents: PaletteRow[]
   snapshot?: TaskSnapshot
   openTask: (task: OpenTask | CompletedTask) => void
-  run: (task: OpenTask, agent: 'codex' | 'agy') => unknown
+  run: (task: OpenTask, agent: 'codex' | 'agy' | 'claude') => unknown
   add: (text: string) => unknown
 }
 
@@ -74,10 +74,15 @@ export function commandResults(input: string, sources: Sources) {
           }
           return [
             row,
-            ...(['codex', 'agy'] as const).map((agent) => ({
+            ...(['codex', 'agy', 'claude'] as const).map((agent) => ({
               ...row,
               id: row.id + agent,
-              hint: agent === 'codex' ? 'Run with Codex' : 'Run with agy',
+              hint:
+                agent === 'codex'
+                  ? 'Run with Codex'
+                  : agent === 'agy'
+                    ? 'Run with agy'
+                    : 'Run with Claude',
               select: () => sources.run(task, agent)
             }))
           ]

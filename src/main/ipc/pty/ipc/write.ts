@@ -1,3 +1,5 @@
+// RA: the viewer has the keyboard until the project returns.
+import { projectControls } from '../../../window/project-window-control'
 import type { PtyRendererDelivery } from '../session'
 import { getPtyIpc } from '../pty-host-bindings'
 import type { OrcaRuntimeService } from '../../../runtime/orca-runtime'
@@ -31,29 +33,46 @@ export function installPtyWriteIpcHandlers(deps: {
   })
 
   ipcMain.on('pty:write', (event, args: unknown) => {
-    if (!isPtyWriteEventFromMainWindow(event) || !isPtyWritePayload(args)) {
+    if (
+      !isPtyWriteEventFromMainWindow(event) ||
+      !isPtyWritePayload(args) ||
+      projectControls(args.id, args.inputKind)
+    ) {
       return
     }
     const claimTail = hostViewportClaimTails.get(args.id)
     if (claimTail) {
-      void claimTail.then((claimed) => (claimed ? writePtyInput(args) : false))
+      void claimTail.then((claimed) =>
+        claimed && !projectControls(args.id, args.inputKind) ? writePtyInput(args) : false
+      )
       return
     }
     writePtyInput(args)
   })
   ipcMain.handle('pty:writeAccepted', (event, args: unknown): boolean | Promise<boolean> => {
-    if (!isPtyWriteEventFromMainWindow(event) || !isPtyWritePayload(args)) {
+    if (
+      !isPtyWriteEventFromMainWindow(event) ||
+      !isPtyWritePayload(args) ||
+      projectControls(args.id, args.inputKind)
+    ) {
       return false
     }
     const claimTail = hostViewportClaimTails.get(args.id)
     return claimTail
-      ? claimTail.then((claimed) => (claimed ? writePtyInputAccepted(args) : false))
+      ? claimTail.then((claimed) =>
+          claimed && !projectControls(args.id, args.inputKind) ? writePtyInputAccepted(args) : false
+        )
       : writePtyInputAccepted(args)
   })
 
   ipcMain.removeAllListeners('pty:claimViewport')
   ipcMain.on('pty:claimViewport', (event, args: unknown) => {
-    if (!isPtyWriteEventFromMainWindow(event) || !runtime || !isPtyViewportClaimPayload(args)) {
+    if (
+      !isPtyWriteEventFromMainWindow(event) ||
+      !runtime ||
+      !isPtyViewportClaimPayload(args) ||
+      projectControls(args.id)
+    ) {
       return
     }
     const prior = hostViewportClaimTails.get(args.id)

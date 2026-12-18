@@ -8,9 +8,17 @@ import {
   normalizeRuntimePathForComparison,
   resolveRuntimePath
 } from '../../../../shared/cross-platform-path'
-import { canRunTask, taskProject, taskProjects, type OpenTask } from '../../../../shared/ra-tasks'
+import {
+  canRunTask,
+  canApproveTask,
+  reviewedTask,
+  taskProject,
+  taskProjects,
+  type OpenTask,
+  type TaskAgent
+} from '../../../../shared/ra-tasks'
 
-export type TaskAgent = 'codex' | 'agy' | 'claude'
+export type { TaskAgent }
 const starting = new Set<string>()
 
 // RA: prefer the exact local checkout. Never send a custom project to an unrelated folder.
@@ -73,9 +81,13 @@ async function taskWorkspace(task: OpenTask, root?: string): Promise<string> {
   throw new Error(`Open one local project named ${project} before running this task.`)
 }
 
-export async function startRaTask(task: OpenTask, agent: TaskAgent): Promise<void> {
+export async function startRaTask(
+  task: OpenTask,
+  agent: TaskAgent,
+  approve = false
+): Promise<void> {
   const api = window.api.raTasks
-  if (!api || !canRunTask(task) || starting.has(task.id)) {
+  if (!api || !(approve ? canApproveTask(task) : canRunTask(task)) || starting.has(task.id)) {
     throw new Error('Task is not ready.')
   }
   starting.add(task.id)
@@ -84,7 +96,9 @@ export async function startRaTask(task: OpenTask, agent: TaskAgent): Promise<voi
     const current = latest.open.find((item) => item.id === task.id)
     if (
       !current ||
-      !canRunTask(current) ||
+      current.state !== task.state ||
+      current.blocked_on !== task.blocked_on ||
+      current.owner !== task.owner ||
       current.task !== task.task ||
       taskProject(current) !== taskProject(task)
     ) {
@@ -94,10 +108,17 @@ export async function startRaTask(task: OpenTask, agent: TaskAgent): Promise<voi
     const brief = [
       `RA Tasks ${task.id}`,
       task.task,
+      ...(approve
+        ? [
+            `RA gave Go for ${task.id} only. Original gate: ${task.blocked_on}`,
+            'Posting, spending, deploying and deleting still follow AGENTS.md.'
+          ]
+        : []),
+      ...(current.notes ? [`Task notes:\n${current.notes}`] : []),
       '',
       `Claim files before editing with py C:/Users/Rudraksh/Documents/Workspace/Projects/Agents/tasks/tasks.py claim ${task.id} <paths>.`
     ].join('\n')
-    await api.run({ command: 'start', id: task.id })
+    await api.run({ command: 'start', id: task.id, expect: reviewedTask(current), agent, approve })
     window.dispatchEvent(new Event('ra:close-all-agents'))
     await launchInWorkspace(workspaceId, agent === 'agy' ? 'antigravity' : agent, 'local', {
       prompt: brief,

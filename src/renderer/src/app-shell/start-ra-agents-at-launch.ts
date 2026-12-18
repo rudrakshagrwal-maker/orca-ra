@@ -1,4 +1,5 @@
 import { useAppStore } from '@/store'
+import { updateTaskCount } from '@/hooks/use-ra-task-data'
 import type { AppState } from '@/store/types'
 import { readSidebarAgentRows } from '@/components/sidebar/use-sidebar-agent-rows'
 import { selectWorkspaceByHostTarget } from '@/store/workspaces/selection/workspace-host-target'
@@ -109,6 +110,10 @@ export async function startRaAgentsAtLaunch(isCancelled: () => boolean): Promise
   const plan = await window.api.raTasks?.claimStartup()
   if (!plan || isCancelled()) {
     return true
+  }
+  // RA: reuse the startup list when available. A skipped startup read also returns [].
+  if (plan.tasks.length) {
+    updateTaskCount(plan.tasks)
   }
   return openWorkspaceClaude(plan.workspacePath, isCancelled).catch(() => false)
 }

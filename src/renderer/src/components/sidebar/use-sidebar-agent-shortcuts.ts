@@ -9,17 +9,19 @@ export function showSidebarProjects(): void {
   window.dispatchEvent(new Event(CLOSE_BOARD))
 }
 
-export function useSidebarBoardOpen(): boolean {
-  const [allOpen, setAllOpen] = useState(false)
+export function useSidebarBoardOpen() {
+  const [allOpen, setAllOpen] = useState<'tasks' | 'agents' | null>(null)
 
   useEffect(() => {
-    const onOpen = () => setAllOpen(true)
-    const onClose = () => setAllOpen(false)
+    const onOpen = (e: Event) => setAllOpen(e.type === OPEN_BOARD ? 'agents' : 'tasks')
+    const onClose = () => setAllOpen(null)
     window.addEventListener(OPEN_BOARD, onOpen)
+    window.addEventListener('ra:open-tasks', onOpen)
     window.addEventListener(CLOSE_BOARD, onClose)
 
     return () => {
       window.removeEventListener(OPEN_BOARD, onOpen)
+      window.removeEventListener('ra:open-tasks', onOpen)
       window.removeEventListener(CLOSE_BOARD, onClose)
     }
   }, [])

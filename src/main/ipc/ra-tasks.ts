@@ -7,6 +7,10 @@ import { resolvePython } from './ra-python'
 import { z } from 'zod'
 import {
   DEFAULT_STARTUP_TASK_AGENT_LIMIT,
+  TASK_COMPANIES,
+  TASK_OWNERS,
+  taskFilters,
+  type Idea,
   taskDay,
   type RaStartupTasks,
   type TaskSnapshot
@@ -28,6 +32,8 @@ const tasksDirectory = join(homedir(), 'Documents', 'Obsidian Vault', 'Claude')
 const taskStore = join(tasksDirectory, 'Tasks.md')
 const workspacePath = join(homedir(), 'Documents', 'Workspace')
 const taskScript = join(workspacePath, 'Projects', 'Agents', 'tasks', 'tasks.py')
+const ideaScript = join(workspacePath, 'Projects', 'Agents', 'plans', 'serve.py')
+const ideaStore = join(tasksDirectory, 'Ideas', 'Seeds.md')
 const MIN_STARTUP_FREE_MEMORY = 2 * 1024 ** 3
 
 const taskId = z.string().regex(/^T[0-9]{3,}$/)
@@ -38,14 +44,69 @@ const line = z
   .max(8_000)
   .regex(/^[^\r\n]+$/)
   .refine((value) => !value.includes('\0'))
+const project = z.enum(taskFilters)
+const reviewed = {
+  id: taskId,
+  expect: z.tuple([
+    line,
+    line,
+    z.enum(TASK_OWNERS),
+    z.enum(['doing', 'todo', 'blocked']),
+    z.string().max(8000)
+  ])
+}
 const taskAction = z.discriminatedUnion('command', [
   z.object({
     command: z.literal('add'),
-    task: line
+    task: line,
+    project: project.optional()
   }),
-  z.object({ command: z.literal('block'), id: taskId, reason: line }),
-  z.object({ command: z.enum(['start', 'done', 'release', 'unblock']), id: taskId })
+  z.object({ command: z.literal('note'), id: taskId, text: line }),
+  z.object({
+    command: z.literal('start'),
+    ...reviewed,
+    agent: z.enum(['codex', 'agy', 'claude']),
+    approve: z.boolean()
+  }),
+  z.object({ command: z.literal('block'), ...reviewed, reason: line }),
+  z.object({ command: z.literal('unblock'), ...reviewed, answer: line }),
+  z.object({ command: z.literal('done'), ...reviewed })
 ])
+
+const ideaId = z.string().regex(/^[a-f0-9]{24}$/)
+const company = z.enum(TASK_COMPANIES)
+const ideaList = z.array(
+  z.object({
+    id: ideaId,
+    title: z.string(),
+    date: z.iso.date(),
+    company,
+    project: project.optional(),
+    status: z.string(),
+    quote: z.string(),
+    first_move: z.string(),
+    task_title: z.string(),
+    context: z.string(),
+    label: z.object({ bucket: z.string().optional(), why: z.string().optional() }).nullable()
+  })
+)
+const ideaAction = z.discriminatedUnion('command', [
+  z.object({
+    command: z.literal('add'),
+    text: z
+      .string()
+      .min(1)
+      .max(8000)
+      .regex(/^[^\r\n\0]+$/),
+    project
+  }),
+  z.object({ command: z.literal('make-task'), id: ideaId, company, project, text: line }),
+  z.object({ command: z.enum(['park', 'kill', 'reopen']), id: ideaId })
+])
+const ideaResult = z.object({
+  status: z.enum(['open', 'parked', 'killed', 'moving']),
+  task_id: taskId.nullable()
+})
 
 function requireTaskWindow(event: IpcMainInvokeEvent, windowsOnly = true): void {
   if (
@@ -65,22 +126,23 @@ async function runTaskCli<T>(
   schema: z.ZodType<T>,
   startupScript?: string
 ): Promise<T> {
+  const script = startupScript ?? taskScript
   if (startupScript === undefined) {
     await access(taskStore).catch(() => {
       throw new Error('Could not read the shared Obsidian task list.')
     })
   }
-  const script = startupScript ?? taskScript
   await access(script).catch(() => {
-    throw new Error('Could not find the shared task CLI.')
+    throw new Error(script === ideaScript ? 'Could not find serve.py.' : 'Could not find tasks.py.')
   })
   const result = await runProcess({
     program: process.platform === 'win32' ? resolvePython() : 'python3',
     args: [
       '-X',
       'utf8',
+      '-B',
       script,
-      '--json',
+      ...(script === ideaScript ? ['ideas'] : ['--json']),
       ...(startupScript === undefined ? ['--store', taskStore] : []),
       ...args
     ],
@@ -125,8 +187,18 @@ export function registerRaTaskHandlers(
     return taskHandoff(repo.path, z.boolean().optional().parse(enabled))
   })
   let stopWatch: (() => void) | undefined
+  let stopIdeas: (() => void) | undefined
   let startupClaimed = false
-  app.once('will-quit', () => stopWatch?.())
+  app.once('will-quit', () => {
+    stopWatch?.()
+    stopIdeas?.()
+  })
+  ipcMain.handle('raTasks:stopWatching', (event) => {
+    requireTaskWindow(event, false)
+    stopWatch?.()
+    stopIdeas?.()
+    stopWatch = stopIdeas = undefined
+  })
   ipcMain.handle('raTasks:claimStartup', async (event): Promise<RaStartupTasks | null> => {
     requireTaskWindow(event, false)
     if (
@@ -169,6 +241,16 @@ export function registerRaTaskHandlers(
     stopWatch ??= watchRaTaskFile(taskStore, () => sendToTrustedUIRenderer('raTasks:changed', null))
     return readTasks()
   })
+  ipcMain.handle('raTasks:getIdeas', (event): Promise<Idea[]> => {
+    requireTaskWindow(event)
+    stopIdeas ??= watchRaTaskFile(ideaStore, () => sendToTrustedUIRenderer('raTasks:changed', null))
+    return runTaskCli(['list'], ideaList, ideaScript)
+  })
+  ipcMain.handle('raTasks:changeIdea', async (event, raw: unknown) => {
+    requireTaskWindow(event)
+    const { command, ...payload } = ideaAction.parse(raw)
+    await runTaskCli([command, JSON.stringify(payload)], ideaResult, ideaScript)
+  })
   ipcMain.handle('raTasks:run', async (event, raw: unknown) => {
     requireTaskWindow(event)
     const parsed = taskAction.safeParse(raw)
@@ -177,11 +259,44 @@ export function registerRaTaskHandlers(
     }
     const action = parsed.data
     if (action.command === 'add') {
-      await runTaskCli(['add', '--', 'auto', 'auto', action.task], taskActionOutput)
-    } else if (action.command === 'block') {
-      await runTaskCli(['block', '--', action.id, action.reason], taskActionOutput)
+      const names = {
+        SAFURE: 'SAFURE',
+        EcoValley: 'EV',
+        A2Z: 'A2Z',
+        'Surbhi Sewa': 'SIDE',
+        Tools: 'SETUP',
+        'Side projects': 'SIDE'
+      }
+      const target = action.project === 'Surbhi Sewa' ? ['--project', action.project] : []
+      await runTaskCli(
+        [
+          'add',
+          ...target,
+          '--',
+          action.project ? names[action.project] : 'auto',
+          'auto',
+          action.task
+        ],
+        taskActionOutput
+      )
+    } else if (action.command === 'note') {
+      await runTaskCli(['note', '--', action.id, action.text], taskActionOutput)
     } else {
-      await runTaskCli([action.command, action.id], taskActionOutput)
+      const args = [action.command, '--expect', JSON.stringify(action.expect)]
+      if (action.command === 'start') {
+        args.push('--agent', action.agent)
+        if (action.approve) {
+          args.push('--approve')
+        }
+      }
+      if (action.command === 'unblock') {
+        args.push(`--answer=${action.answer}`)
+      }
+      args.push('--', action.id)
+      if (action.command === 'block') {
+        args.push(action.reason)
+      }
+      await runTaskCli(args, taskActionOutput)
     }
   })
 }

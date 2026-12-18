@@ -37,13 +37,39 @@ it('checks the current task before submitting the brief to the chosen project', 
     expect(run).not.toHaveBeenCalled()
     expect(launchInWorkspace).not.toHaveBeenCalled()
     await startRaTask(ready, 'agy')
-    expect(run).toHaveBeenCalledWith({ command: 'start', id: 'T201' })
+    expect(run).toHaveBeenCalledWith(
+      expect.objectContaining({ command: 'start', id: 'T201', agent: 'agy', approve: false })
+    )
     expect(launchInWorkspace).toHaveBeenCalledWith(
       'folder:farm',
       'antigravity',
       'local',
       expect.objectContaining({ prompt: expect.stringContaining('RA Tasks T201\nInspect samples') })
     )
+    const blocked: OpenTask = {
+      ...ready,
+      state: 'blocked',
+      blocked_on: 'RA go on the green sample only'
+    }
+    await expect(startRaTask(blocked, 'codex')).rejects.toThrow('not ready')
+    await expect(startRaTask(blocked, 'codex', true)).rejects.toThrow('Task changed')
+    getSnapshot.mockResolvedValue({ open: [blocked] })
+    await startRaTask(blocked, 'codex', true)
+    expect(run).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        approve: true,
+        expect: [
+          'Inspect samples',
+          'EcoValley',
+          'codex',
+          'blocked',
+          'RA go on the green sample only'
+        ]
+      })
+    )
+    const brief = vi.mocked(launchInWorkspace).mock.calls.at(-1)?.[3]?.prompt
+    expect(brief).toContain('T201 only. Original gate: RA go on the green sample only')
+    expect(brief).toContain('Posting, spending, deploying and deleting still follow AGENTS.md.')
   } finally {
     vi.unstubAllGlobals()
   }

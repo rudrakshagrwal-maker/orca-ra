@@ -106,6 +106,7 @@ it('finds places, tabs, projects, agents and task actions, then falls back to qu
     'EcoValley',
     'Run with Codex',
     'Run with agy',
+    'Run with Claude',
     undefined
   ])
   expect(run).not.toHaveBeenCalled()
@@ -138,6 +139,6 @@ it('caps a broad search and offers Run only on the best match', () => {
     add: vi.fn(),
     openTask: vi.fn()
   }).flatMap((group) => group.rows)
-  expect(rows).toHaveLength(11)
+  expect(rows).toHaveLength(12)
   expect(rows.at(-1)?.title).toBe('Add task: reel')
 })

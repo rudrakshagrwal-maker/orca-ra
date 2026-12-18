@@ -8,6 +8,7 @@ import { isWindowVisible } from '@/lib/window-activity/window-visibility-interva
 import type { DashboardAgentRow } from '../dashboard/useDashboardData'
 import { activateWorktreeAgentPane } from '../sidebar/workspace-card/activity/use-worktree-agent-activation'
 import { activateRetainedAgentRow } from '../sidebar/workspace-card/activity/activate-retained-agent-row'
+import { AgentRowCloseButton } from '../sidebar/AgentRowCloseButton'
 import { useSidebarAgentRows } from '../sidebar/use-sidebar-agent-rows'
 import { selectRaProjectState } from '../sidebar/ra-project-rows'
 import { buildSidebarAgentList } from '../sidebar/sidebar-agent-list'
@@ -164,25 +165,25 @@ export function RaAgentsBoard({ onClose }: { onClose: () => void }): React.JSX.E
     )
   )
 
-  const agents = list.map(
-    ({ agent: row, title, state, timestamp, hostId, companyId, project, dotState }) => {
-      const activationKey = row.activationPaneKey ?? row.paneKey
-      const status = dotState ?? 'idle'
-      const age = now - timestamp
-      return {
-        row,
-        title,
-        status,
-        state,
-        hostId,
-        project,
-        companyId,
-        activationKey,
-        timestamp,
-        age: age < 60_000 ? 'now' : formatCompactDuration(age)
-      }
+  const agents = list.map((session) => {
+    const { agent: row, title, state, timestamp, hostId, companyId, project, dotState } = session
+    const activationKey = row.activationPaneKey ?? row.paneKey
+    const status = dotState ?? 'idle'
+    const age = now - timestamp
+    return {
+      row,
+      session,
+      title,
+      status,
+      state,
+      hostId,
+      project,
+      companyId,
+      activationKey,
+      timestamp,
+      age: age < 60_000 ? 'now' : formatCompactDuration(age)
     }
-  )
+  })
   const machines = pickerExecutionHosts(hostOptions)
   const matching = agents.filter(
     (agent) => agent.state !== 'Done' && (machine === 'all' || agent.hostId === machine)
@@ -273,7 +274,7 @@ export function RaAgentsBoard({ onClose }: { onClose: () => void }): React.JSX.E
                     )
                     return (
                       <article
-                        className="ra-board-card"
+                        className="ra-board-card relative"
                         key={row.paneKey}
                         data-needs={state === 'Needs you'}
                         data-asleep={state === 'Asleep'}
@@ -307,23 +308,29 @@ export function RaAgentsBoard({ onClose }: { onClose: () => void }): React.JSX.E
                             />
                           ) : null}
                         </button>
+                        <div className="absolute right-2 top-2">
+                          <AgentRowCloseButton row={agent.session} title={title} />
+                        </div>
                         {children.length ? (
                           <div className="ra-board-workers">
                             {children.map((child) => (
-                              <button
-                                type="button"
-                                key={child.row.paneKey}
-                                onClick={() => open(child)}
-                              >
-                                <RaAgentTile agent={child.row.agentType} size={13} />
-                                <span className="ra-board-agent-title">{child.title}</span>
-                                <RaAgentGlyph
-                                  state={child.status}
-                                  entry={child.row.entry}
-                                  asleep={child.state === 'Asleep'}
-                                />
-                                <span className="ra-board-age">{child.age}</span>
-                              </button>
+                              <div key={child.row.paneKey} className="flex min-w-0 items-center">
+                                <button
+                                  type="button"
+                                  className="min-w-0"
+                                  onClick={() => open(child)}
+                                >
+                                  <RaAgentTile agent={child.row.agentType} size={13} />
+                                  <span className="ra-board-agent-title">{child.title}</span>
+                                  <RaAgentGlyph
+                                    state={child.status}
+                                    entry={child.row.entry}
+                                    asleep={child.state === 'Asleep'}
+                                  />
+                                  <span className="ra-board-age">{child.age}</span>
+                                </button>
+                                <AgentRowCloseButton row={child.session} title={child.title} />
+                              </div>
                             ))}
                           </div>
                         ) : null}

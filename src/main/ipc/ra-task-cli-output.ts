@@ -14,6 +14,7 @@ const identity = z.object({
 
 const taskFields = identity.extend({
   blocked_on: z.string(),
+  notes: z.string().optional(),
   due: z.string(),
   added: z.iso.date(),
   files: z.array(z.string())

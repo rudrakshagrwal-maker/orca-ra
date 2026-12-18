@@ -50,6 +50,7 @@ export type SidebarRow = {
   timestamp: number
   pinned: boolean
   closed: boolean
+  dismissOnly?: boolean
 }
 
 function sidebarHostAliases(hostOptions: SidebarHostOption[]) {
@@ -113,7 +114,9 @@ export function groupSidebarProjects(
 
 export function buildSidebarAgentList(
   tree: ReturnType<typeof buildSidebarAgentTree>,
-  inputs: ReturnType<typeof readSidebarAgentRows>['inputs'],
+  inputs: ReturnType<typeof readSidebarAgentRows>['inputs'] & {
+    dismissed?: ReadonlyMap<string, number | null>
+  },
   projectState: ReturnType<typeof selectRaProjectState>,
   worktrees: ReadonlyMap<string, Worktree>,
   hostOptions: SidebarHostOption[],
@@ -130,6 +133,20 @@ export function buildSidebarAgentList(
       .filter(isPaneSleepRecord)
       .map((record) => [record.tabId ?? parsePaneKey(record.paneKey)?.tabId, record])
   )
+  const tabKey = (workspace: string, id: string) => `${workspace}\0${id}`
+  const openTabs = new Set(
+    Object.values(inputs.tabsByWorktree)
+      .flat()
+      .map((tab) => tabKey(tab.worktreeId, tab.id))
+  )
+  for (const tab of Object.values(inputs.unifiedTabsByWorktree).flat()) {
+    if (tab.contentType === 'terminal' || tab.contentType === 'agent-session') {
+      openTabs.add(tabKey(tab.worktreeId, tab.id))
+      if (tab.contentType === 'terminal') {
+        openTabs.add(tabKey(tab.worktreeId, tab.entityId))
+      }
+    }
+  }
   const buildRow = (tab: TerminalTab, agent?: DashboardAgentRow): SidebarRow => {
     const worktree = worktrees.get(tab.worktreeId)
     const repo = worktree && repos.get(worktree.repoId)
@@ -147,6 +164,8 @@ export function buildSidebarAgentList(
       (folder ? getFolderWorkspaceHostId(folder, projectState.groups) : null) ??
       (repo ? getRepoExecutionHostId(repo) : ptyHost === 'foreign' ? null : LOCAL_EXECUTION_HOST_ID)
     const closed = !!agent && tree.closedParentPaneKeys.has(agent.paneKey)
+    const missing = !openTabs.has(tabKey(tab.worktreeId, tab.id))
+    const dispatch = agent && inputs.runtimeAgentOrchestrationByPaneKey[agent.paneKey]
     const liveTitle =
       agent &&
       resolveAgentRowPaneLiveTitle(
@@ -199,7 +218,11 @@ export function buildSidebarAgentList(
           ? agentStatusEvidenceObservedAt(agent.entry)
           : tab.createdAt,
       pinned: !!(tab.isPinned || worktree?.isPinned || folder?.isPinned),
-      closed
+      closed,
+      dismissOnly:
+        closed ||
+        agent?.rowSource === 'subagent' ||
+        (missing && (!dispatch?.dispatchId || dispatch.dispatchStatus !== 'dispatched'))
     }
   }
   const agents = [...tree.rootRows, ...[...tree.childrenByParentPaneKey.values()].flat()].filter(
@@ -214,7 +237,19 @@ export function buildSidebarAgentList(
       .flat()
       .filter((tab) => !tab.botProfile && !agentTabs.has(tab.id))
       .map((tab) => buildRow(tab))
-  ].filter((row) => !folders.get(row.tab.worktreeId)?.isArchived)
+  ].filter((row) => {
+    if (folders.get(row.tab.worktreeId)?.isArchived) {
+      return false
+    }
+    if (!row.agent || !inputs.dismissed?.has(row.id)) {
+      return true
+    }
+    const stamp = row.closed ? null : row.agent.entry.stateStartedAt
+    return (
+      (!row.dismissOnly && openTabs.has(tabKey(row.tab.worktreeId, row.tab.id))) ||
+      inputs.dismissed.get(row.id) !== stamp
+    )
+  })
 }
 
 export function sidebarQuestion(row: SidebarRow): string | undefined {

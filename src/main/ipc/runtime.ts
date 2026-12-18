@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { loadSessionSearchMethods } from '../runtime/rpc/methods/lazy-session-search-methods'
 import { BrowserWindow, ipcMain } from 'electron'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
@@ -103,6 +104,9 @@ export function registerRuntimeHandlers(runtime: OrcaRuntimeService): void {
           authToken: 'desktop-ipc',
           // The renderer ships with this main process, so it always speaks the current contract.
           orchestrationContractVersion: ORCHESTRATION_CONTRACT_VERSION,
+          ...(args.method === 'orchestration.workerStop'
+            ? { orchestrationRequestId: randomUUID() }
+            : {}),
           method: args.method,
           params: args.params
         },

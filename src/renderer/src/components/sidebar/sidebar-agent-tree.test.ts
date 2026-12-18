@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { DashboardAgentRow } from '@/components/dashboard/useDashboardData'
-import { buildSidebarAgentTree } from './sidebar-agent-tree'
+import { createTestStore } from '@/store/testing/app-store-test-fixture'
+import { closeAgentRow } from './sidebar-agent-close'
+import { useDismissedAgentRows } from './sidebar-agent-dismissals'
+import { buildSidebarAgentList } from './sidebar-agent-list'
+import { selectRaProjectState } from './ra-project-rows'
+import { readSidebarAgentRows } from './use-sidebar-agent-rows'
+import { buildSidebarAgentTree, projectSidebarAgentTree } from './sidebar-agent-tree'
 
 function agent(
   id: string,
@@ -89,6 +95,39 @@ describe('sidebar agent tree', () => {
     const visited = tree([done], { [done.paneKey]: done.entry.stateStartedAt })
     expect(visited.rootRows).toEqual([done])
     expect(visited.unvisitedPaneKeys.size).toBe(0)
+  })
+
+  it('dismisses a closed parent without closing or hiding the worker whose tab it borrows', () => {
+    const worker = agent('worker', 'working', 'gone')
+    const state = createTestStore().getState()
+    const inputs = readSidebarAgentRows(state).inputs
+    const list = () => buildSidebarAgentList(
+      tree([worker]),
+      { ...inputs, tabsByWorktree: { 'workspace-worker': [worker.tab] }, dismissed: useDismissedAgentRows.getState() },
+      selectRaProjectState(state), new Map(), [], {}
+    )
+    const ghost = list().find((row) => row.closed)!
+    expect(ghost.tab.id).toBe('worker')
+    closeAgentRow(ghost)
+    const rows = list()
+    const visible = projectSidebarAgentTree(
+      rows, new Map(rows.map((row) => [row.id, row])), new Map([['worker:pane', 'closed-parent:gone']])
+    )
+    expect(visible.roots.map((row) => row.id)).toEqual(['worker:pane'])
+  })
+
+  it('dismisses a retained session when its terminal has gone', () => {
+    const retained = agent('retained', 'done')
+    retained.rowSource = 'retained'
+    const state = createTestStore().getState()
+    const inputs = readSidebarAgentRows(state).inputs
+    const list = () => buildSidebarAgentList(
+      tree([retained]),
+      { ...inputs, dismissed: useDismissedAgentRows.getState() },
+      selectRaProjectState(state), new Map(), [], {}
+    )
+    closeAgentRow(list()[0])
+    expect(list()).toEqual([])
   })
 
   it('keeps a missing-parent worker nested under a dim placeholder and a cycle visible', () => {

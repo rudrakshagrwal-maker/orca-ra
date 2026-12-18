@@ -9,6 +9,8 @@ import Sidebar from '../components/Sidebar'
 import { trackSidebarLiveWidth } from '../components/sidebar/sidebar-live-width'
 import { RecoverableRenderErrorBoundary } from '../components/error-boundaries/RecoverableRenderErrorBoundary'
 
+// RA: keep the terminal tree mounted underneath the return action.
+import { useProjectWindow } from './use-project-window'
 import { TerminalWorkbenchContainer } from '../components/TerminalWorkbenchContainer'
 import { TitlebarLeftControls } from './TitlebarLeftControls'
 import { TitlebarMainStrip } from './TitlebarMainStrip'
@@ -80,6 +82,7 @@ function ActivePage({ layout }: { layout: AppChromeLayout }): React.JSX.Element 
 export function AppWorkspaceShell(props: { layout: AppChromeLayout }): React.JSX.Element {
   const t = useTranslate()
   const { layout } = props
+  const projectAway = useProjectWindow()
   const [sidebarActionsTarget, setSidebarActionsTarget] = useState<HTMLDivElement | null>(null)
   const [tabCreateTarget, setTabCreateTarget] = useState<HTMLDivElement | null>(null)
   const [sidebarCollapsing, setSidebarCollapsing] = useState(false)
@@ -240,7 +243,26 @@ export function AppWorkspaceShell(props: { layout: AppChromeLayout }): React.JSX
                             <WorkspaceTabCreateTarget.Provider
                               value={layout.workspaceChromeActive ? tabCreateTarget : null}
                             >
-                              <Terminal />
+                              {/* RA: inert applies to descendants without adding a flex item. */}
+                              <div className="contents" inert={projectAway}>
+                                <Terminal />
+                              </div>
+                              {projectAway && (
+                                <div className="absolute inset-0 z-10 flex items-center justify-center gap-3 bg-background text-sm">
+                                  <button
+                                    className="rounded-md bg-muted px-3 py-2 hover:bg-accent"
+                                    onClick={() => window.api.projectWindow?.focus()}
+                                  >
+                                    Show project window
+                                  </button>
+                                  <button
+                                    className="rounded-md px-3 py-2 hover:bg-accent"
+                                    onClick={() => window.api.projectWindow?.update(null)}
+                                  >
+                                    Bring back here
+                                  </button>
+                                </div>
+                              )}
                             </WorkspaceTabCreateTarget.Provider>
                           </RecoverableRenderErrorBoundary>
                         </Suspense>

@@ -21,6 +21,7 @@ import { NativeChatSettingsButton } from '../../native-chat/appearance/NativeCha
 import type { PaneCwdMap } from '../layout/split/resolve-split-cwd'
 import { TerminalPaneIdentity } from './TerminalPaneIdentity'
 import { ClaudeDiffPanelNoticeBanner } from '../provider-notices/claude-diff-panel/ClaudeDiffPanelNoticeBanner'
+import { useTerminalUsagePause } from '../agent-status/terminal-usage-pause'
 
 type TerminalPaneHeaderOverlayProps = {
   tabId: string
@@ -101,6 +102,8 @@ export default function TerminalPaneHeaderOverlay({
     .get(worktreeId)
     ?.branch?.replace(/^refs\/heads\//, '')
   const diff = useAppStore((s) => s.gitBranchLineTotalByWorktree[worktreeId])
+  const activePane = panes.find((pane) => pane.id === activePaneId)
+  const usagePause = useTerminalUsagePause(activePane && makePaneKey(tabId, activePane.leafId))
 
   return (
     <div
@@ -209,6 +212,21 @@ export default function TerminalPaneHeaderOverlay({
                     container={pane.container}
                   />
                 ) : null}
+                {canContinueAgentSessionInNewSession && isActivePane && usagePause ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="xs"
+                    title={usagePause}
+                    onClick={() => onContinueAgentSessionInNewSession?.(pane)}
+                  >
+                    <MessageSquarePlus />
+                    {t(
+                      'components.agentSessionContinuation.handOffToAnotherAgent',
+                      'Hand Off to Another Agent'
+                    )}
+                  </Button>
+                ) : null}
                 <div className="pane-title-actions ra-pane-actions">
                   {canShowTerminal && isActivePane ? (
                     <Tooltip>
@@ -234,7 +252,7 @@ export default function TerminalPaneHeaderOverlay({
                       </TooltipContent>
                     </Tooltip>
                   ) : null}
-                  {canContinueAgentSessionInNewSession && isActivePane ? (
+                  {canContinueAgentSessionInNewSession && isActivePane && !usagePause ? (
                     <button
                       type="button"
                       title={t(

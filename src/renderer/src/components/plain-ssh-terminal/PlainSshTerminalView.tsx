@@ -140,6 +140,8 @@ export function PlainSshTerminalView({
       },
       // Why: this xterm is the SSH session's only emulator, so remote programs wait on its replies.
       answersQueries: true,
+      // RA: the standalone viewer shares no global store with the workspace.
+      getKeybindings: () => useAppStore.getState().keybindings,
       getSettings: () => settingsRef.current,
       getMacOptionAsAlt: () => macOptionAsAltRef.current,
       getTerminalInput: () => null

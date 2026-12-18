@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react'
-import { closeTerminalTab } from '../terminal/terminal-tab-actions'
+import { closeAgentRow } from './sidebar-agent-close'
 import { formatAgentToolPreview } from '@/lib/agent-status/presentation/agent-row-tool-preview'
 import { raProgramName } from '@/components/ra-board/RaAgentMark'
 import { SidebarAgentTreeRow } from './SidebarAgentTreeRow'
@@ -117,13 +117,8 @@ export function SidebarAgentRows({
             matchesHere.has(row.id) && row.state === 'Done' ? () => onRetire(row) : undefined
           }
           onActivate={() => onActivate(row)}
-          onClose={
-            row.closed ||
-            row.agent?.rowSource === 'subagent' ||
-            row.agent?.entry.structuredHostOwned
-              ? undefined
-              : () => closeTerminalTab(row.tab.id, { reason: 'user', captureRecentlyClosed: true })
-          }
+          dismissOnly={row.dismissOnly}
+          onClose={() => closeAgentRow(row)}
         />
         {expanded && workers.length ? (
           <ul className="ra-agent-workers">

@@ -1,5 +1,6 @@
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { SidebarTasksLink } from './SidebarTasksLink'
 import { terminalTabHasUnreadActivity } from '../tab-bar/terminal-tab-activity-status'
 import { SCROLL_TO_CURRENT_WORKSPACE_REVEAL_REQUEST_EVENT } from '@/lib/workspace/navigation/scroll-to-current-workspace-status'
 import { toast } from 'sonner'
@@ -376,6 +377,7 @@ const SidebarAgentList = memo(function SidebarAgentList({
           }
         }}
       >
+        <SidebarTasksLink active={allOpen === 'tasks'} />
         {!tabsAbove ? children : null}
         <SidebarAgentGroups
           group={statusOpen ? 'Machine' : group}

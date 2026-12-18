@@ -33,6 +33,7 @@ type Props = {
   onActivate: (event?: React.MouseEvent) => void
   onRetire?: () => void
   onClose?: () => void
+  dismissOnly?: boolean
   asleep?: boolean
   question?: string
   dragTabId?: string
@@ -61,6 +62,7 @@ export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
   onActivate,
   onRetire,
   onClose,
+  dismissOnly,
   asleep,
   question,
   dragTabId,
@@ -134,7 +136,9 @@ export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
           <span className="ra-agent-line">
             <span className="ra-agent-title">
               {/* RA 9 Dec: the row names the session (never a shell path); the icon names the agent. */}
-              {terminalTitle && terminalTitle !== 'Untitled session' && !/\.exe$|^[a-z]:[\\/]/i.test(terminalTitle)
+              {terminalTitle &&
+              terminalTitle !== 'Untitled session' &&
+              !/\.exe$|^[a-z]:[\\/]/i.test(terminalTitle)
                 ? terminalTitle
                 : displayLabel}
             </span>
@@ -167,7 +171,7 @@ export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
           type="button"
           className="ra-agent-close"
           onClick={onClose}
-          aria-label={`Close ${displayLabel}`}
+          aria-label={`${dismissOnly ? 'Dismiss' : 'Close'} ${terminalTitle ?? displayLabel}`}
         >
           <X size={13} />
         </button>
@@ -192,7 +196,9 @@ export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
             </DropdownMenuItem>
           ) : null}
           {/* RA 7 Dec: same Copy Tab ID as the tab bar, so a sidebar row can be handed to the CLI or Hermes. */}
-          {dragTabId ? <CopyTabIdMenuItem inset={false} unifiedTabId={resolveUnifiedTabId(dragTabId)} /> : null}
+          {dragTabId ? (
+            <CopyTabIdMenuItem inset={false} unifiedTabId={resolveUnifiedTabId(dragTabId)} />
+          ) : null}
           {checkpointWorktreeId && cachePaneKey ? (
             <DropdownMenuItem onSelect={() => setCheckpointsOpen(true)}>
               Checkpoints
@@ -204,7 +210,11 @@ export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
             </DropdownMenuItem>
           ) : null}
           {onRetire ? <DropdownMenuItem onSelect={onRetire}>Retire agent</DropdownMenuItem> : null}
-          {onClose ? <DropdownMenuItem onSelect={onClose}>Close session</DropdownMenuItem> : null}
+          {onClose ? (
+            <DropdownMenuItem onSelect={onClose}>
+              {dismissOnly ? 'Dismiss' : 'Close session'}
+            </DropdownMenuItem>
+          ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
       {checkpointsOpen && checkpointWorktreeId && cachePaneKey ? (

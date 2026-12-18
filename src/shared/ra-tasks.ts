@@ -18,6 +18,7 @@ export type OpenTask = TaskIdentity & {
   due: string
   added: string
   files: string[]
+  notes?: string
 }
 
 export type CompletedTask = TaskIdentity & { completedAt: string }
@@ -33,12 +34,12 @@ export const taskProjects = {
   SETUP: 'Workspace'
 } as const
 
-export function taskProject(task: TaskIdentity): string {
+export function taskProject(task: Pick<TaskIdentity, 'project' | 'company'>): string {
   return task.project?.trim() || taskProjects[task.company]
 }
 
 export function canRunTask(task: OpenTask | CompletedTask): task is OpenTask {
-  return 'state' in task && task.state === 'todo' && !task.blocked_on.trim()
+  return 'state' in task && task.state === 'todo' && task.owner !== 'RA' && !task.blocked_on.trim()
 }
 
 export const DEFAULT_STARTUP_TASK_AGENT_LIMIT = 2
@@ -56,18 +57,72 @@ export type RaStartupTasks = {
 }
 
 export function isWaitingOnRa(task: Pick<OpenTask, 'state' | 'blocked_on'>): boolean {
-  return task.state === 'blocked' && /^RA\b/i.test(task.blocked_on.trim())
+  const reason = task.blocked_on.trim()
+  return (
+    task.state === 'blocked' &&
+    /^RA\b/i.test(reason) &&
+    !/^RA( \d+ Dec)?:? *(parked|paused|froze|wants setup|not now|carousels held|ship Orca later)/i.test(
+      reason
+    ) &&
+    !/not bought/i.test(reason)
+  )
 }
 
+export function needsYou(task: OpenTask): boolean {
+  return task.state === 'blocked' ? isWaitingOnRa(task) : task.owner === 'RA'
+}
+
+export function canApproveTask(task: OpenTask): boolean {
+  return isWaitingOnRa(task) && /^RA(['’]s)? (go\b|says\b|approv)/i.test(task.blocked_on.trim())
+}
+
+export const taskFilters = [
+  'SAFURE',
+  'EcoValley',
+  'A2Z',
+  'Surbhi Sewa',
+  'Tools',
+  'Side projects'
+] as const
+export type TaskFilter = (typeof taskFilters)[number]
+export type TaskAgent = 'codex' | 'agy' | 'claude'
+export type Idea = {
+  id: string
+  title: string
+  date: string
+  company: TaskCompany
+  project?: TaskFilter
+  status: string
+  quote: string
+  first_move: string
+  task_title?: string
+  context: string
+  label: { bucket?: string; why?: string } | null
+}
+export type IdeaAction =
+  | { command: 'add'; text: string; project: TaskFilter }
+  | { command: 'make-task'; id: string; text: string; company: TaskCompany; project: TaskFilter }
+  | { command: 'park' | 'kill' | 'reopen'; id: string }
+
+// RA: compare these fields under the tasks.py lock before acting on a displayed row.
+export function reviewedTask(task: OpenTask) {
+  return [task.task, taskProject(task), task.owner, task.state, task.blocked_on] as const
+}
+type Reviewed = { id: string; expect: ReturnType<typeof reviewedTask> }
 export type TaskAction =
   // RA types only the text; the CLI places company and owner and tags it for Donna's triage.
-  | { command: 'add'; task: string }
-  | { command: 'block'; id: string; reason: string }
-  | { command: 'start' | 'done' | 'release' | 'unblock'; id: string }
+  | { command: 'add'; task: string; project?: TaskFilter }
+  | { command: 'note'; id: string; text: string }
+  | (Reviewed & { command: 'start'; agent: TaskAgent; approve: boolean })
+  | (Reviewed & { command: 'block'; reason: string })
+  | (Reviewed & { command: 'unblock'; answer: string })
+  | (Reviewed & { command: 'done' })
 
 export type RaTasksApi = {
   handoff: (repoId: string, enabled?: boolean) => Promise<boolean>
   getSnapshot: () => Promise<TaskSnapshot>
+  getIdeas: () => Promise<Idea[]>
+  changeIdea: (action: IdeaAction) => Promise<void>
   claimStartup: () => Promise<RaStartupTasks | null>
   canStartAgent: () => Promise<boolean>
   run: (action: TaskAction) => Promise<void>

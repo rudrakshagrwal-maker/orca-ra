@@ -6,6 +6,11 @@ import type {
 } from '../../shared/terminal/replay/terminal-preview'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { isTrustedUIRenderer } from './ui'
+import {
+  isProjectPreview,
+  projectInputAllowed,
+  registerProjectWindow
+} from '../window/project-window'
 import { abortWhenRendererGone } from './renderer-lifetime-abort'
 import {
   TERMINAL_PREVIEW_OUTPUT_BATCH_MAX_BYTES,
@@ -18,12 +23,18 @@ function isValidPtyId(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= PREVIEW_ID_MAX_LENGTH
 }
 
-// Both popout and main-renderer overlay host previews; trusted UI already has ordinary PTY access.
-function isTerminalPreviewRenderer(sender: WebContents): boolean {
-  return isTrustedUIRenderer(sender)
-}
 /** Pop-out terminal transport with an atomic snapshot/live boundary. */
 export function registerTerminalPreviewHandlers(runtime: OrcaRuntimeService): void {
+  // RA: never grant the child desktop renderer trust.
+  function permitted(event: Electron.IpcMainInvokeEvent, id: unknown): id is string {
+    return (
+      isValidPtyId(id) &&
+      !event.sender.isDestroyed() &&
+      !!event.senderFrame &&
+      event.senderFrame === event.sender.mainFrame &&
+      (isTrustedUIRenderer(event.sender) || isProjectPreview(event, id, runtime))
+    )
+  }
   ipcMain.removeHandler('terminalPreview:connect')
   ipcMain.removeHandler('terminalPreview:unsubscribe')
   ipcMain.removeHandler('terminalPreview:input')
@@ -91,7 +102,7 @@ export function registerTerminalPreviewHandlers(runtime: OrcaRuntimeService): vo
       event,
       args: { ptyId?: unknown; opts?: { scrollbackRows?: unknown } }
     ): Promise<TerminalPreviewConnectResult> => {
-      if (!isTerminalPreviewRenderer(event.sender) || !isValidPtyId(args?.ptyId)) {
+      if (!permitted(event, args?.ptyId)) {
         return { snapshot: null, replay: [] }
       }
       const ptyId = args.ptyId
@@ -105,7 +116,7 @@ export function registerTerminalPreviewHandlers(runtime: OrcaRuntimeService): vo
         removeSubscription
       )
       const unsubscribeData = runtime.subscribeToTerminalData(ptyId, (data, meta) =>
-        subscription.append(data, meta)
+        permitted(event, ptyId) ? subscription.append(data, meta) : subscription.dispose()
       )
       let previewSize = runtime.getTerminalSize(ptyId)
       // Grid changes invalidate parsing at the old width; reconnect from a new authoritative snapshot.
@@ -145,7 +156,7 @@ export function registerTerminalPreviewHandlers(runtime: OrcaRuntimeService): vo
       if (subscription.disposed) {
         return { snapshot: null, replay: [] }
       }
-      if (!snapshot) {
+      if (!snapshot || !permitted(event, ptyId)) {
         // Failed lookup has no future live boundary; release presence without waiting for unsubscribe.
         subscription.dispose()
         return { snapshot: null, replay: [] }
@@ -165,9 +176,9 @@ export function registerTerminalPreviewHandlers(runtime: OrcaRuntimeService): vo
     'terminalPreview:input',
     (event, args: { ptyId?: unknown; data?: unknown }): Promise<boolean> => {
       if (
-        !isTerminalPreviewRenderer(event.sender) ||
-        !isValidPtyId(args?.ptyId) ||
-        typeof args.data !== 'string'
+        !permitted(event, args?.ptyId) ||
+        typeof args.data !== 'string' ||
+        (!isTrustedUIRenderer(event.sender) && !projectInputAllowed(event, args.ptyId))
       ) {
         return Promise.resolve(false)
       }
@@ -179,8 +190,7 @@ export function registerTerminalPreviewHandlers(runtime: OrcaRuntimeService): vo
     'terminalPreview:ack',
     (event, args: { ptyId?: unknown; bytes?: unknown }): void => {
       if (
-        !isTerminalPreviewRenderer(event.sender) ||
-        !isValidPtyId(args?.ptyId) ||
+        !permitted(event, args?.ptyId) ||
         typeof args.bytes !== 'number' ||
         !Number.isFinite(args.bytes) ||
         args.bytes <= 0 ||
@@ -200,12 +210,21 @@ export function registerTerminalPreviewHandlers(runtime: OrcaRuntimeService): vo
       args: { ptyId?: unknown; cols?: unknown; rows?: unknown }
     ): Promise<{ cols: number; rows: number } | null> => {
       if (
-        !isTerminalPreviewRenderer(event.sender) ||
-        !isValidPtyId(args?.ptyId) ||
+        !permitted(event, args?.ptyId) ||
         typeof args.cols !== 'number' ||
         typeof args.rows !== 'number' ||
         !Number.isFinite(args.cols) ||
         !Number.isFinite(args.rows)
+      ) {
+        return null
+      }
+      if (
+        !Number.isInteger(args.cols) ||
+        !Number.isInteger(args.rows) ||
+        args.cols < 1 ||
+        args.rows < 1 ||
+        args.cols > 4096 ||
+        args.rows > 4096
       ) {
         return null
       }
@@ -231,7 +250,7 @@ export function registerTerminalPreviewHandlers(runtime: OrcaRuntimeService): vo
         if (fitClaimsByContents.get(event.sender.id)?.get(ptyId) !== claimToken) {
           return null
         }
-        if (!applied) {
+        if (!applied || !permitted(event, ptyId)) {
           releaseFitClaim(event.sender.id, ptyId)
           return null
         }
@@ -245,11 +264,15 @@ export function registerTerminalPreviewHandlers(runtime: OrcaRuntimeService): vo
     }
   )
 
+  function releasePreview(contentsId: number, ptyId: string) {
+    subscriptionsByContents.get(contentsId)?.get(ptyId)?.dispose()
+    releaseFitClaim(contentsId, ptyId)
+  }
   ipcMain.handle('terminalPreview:unsubscribe', (event, args: { ptyId?: unknown }): void => {
-    if (!isTerminalPreviewRenderer(event.sender) || !isValidPtyId(args?.ptyId)) {
+    if (!permitted(event, args?.ptyId)) {
       return
     }
-    subscriptionsByContents.get(event.sender.id)?.get(args.ptyId)?.dispose()
-    releaseFitClaim(event.sender.id, args.ptyId)
+    releasePreview(event.sender.id, args.ptyId)
   })
+  registerProjectWindow(runtime, releasePreview)
 }

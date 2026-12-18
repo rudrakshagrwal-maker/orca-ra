@@ -25,6 +25,7 @@ export type AgentSessionContinuationRequest = {
   initialCwd?: string | null
   launchSource: LaunchSource
   avoidSourceAgent?: boolean
+  onStarted?: () => void
 }
 
 function markdownFenceFor(value: string): string {

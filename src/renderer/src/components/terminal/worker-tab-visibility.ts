@@ -2,8 +2,6 @@
 import type { AppState } from '@/store/types'
 import { selectWorktreeAgentOrchestration } from '../sidebar/workspace-card/activity/worktree-agent-orchestration-index'
 import { parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
-import { selectTabAgentParents } from '../tab-bar/tab-agent-lineage'
-import { tabHasLivePty } from '../../../../shared/tab-has-live-pty'
 import type { AgentStatusOrchestrationContext } from '../../../../shared/agent-status/contracts/agent-status-types'
 const opened = new Set<string>()
 const listeners = new Set<() => void>()
@@ -46,22 +44,4 @@ export function isWorkerTabHidden(state: AppState, worktreeId: string, tabId: st
   if (state.settings?.workerTabsShown === true) return false
   const row = state.unifiedTabsByWorktree[worktreeId]?.find((t) => t.id === tabId || t.entityId === tabId)
   return !opened.has(tabId) && !opened.has(row?.entityId ?? tabId) && isWorkerTab(state, worktreeId, tabId)
-}
-export function hideWorkerTabOnClose(state: AppState, tabId: string): boolean {
-  if (state.settings?.workerTabsShown === true) return false
-  for (const [worktreeId, tabs] of Object.entries(state.tabsByWorktree)) {
-    const row = state.unifiedTabsByWorktree[worktreeId]?.find((t) => t.id === tabId || t.entityId === tabId)
-    const id = row?.entityId ?? tabId
-    if (!tabs.some((t) => t.id === id) || !isWorkerTab(state, worktreeId, id)) continue
-    if (!tabHasLivePty(state.ptyIdsByTabId, id)) return false
-    const status = workersByTab(state, worktreeId).get(id)?.dispatchStatus
-    if (status === 'completed' || status === 'failed' || status === 'circuit_broken') return false
-    opened.delete(id); opened.delete(row?.id ?? id)
-    const parent = selectTabAgentParents(state, worktreeId).get(row?.id ?? id)
-    const next = tabs.find((t) => t.id === parent) ?? tabs.find((t) => t.id !== id && !isWorkerTabHidden(state, worktreeId, t.id))
-    if (next) state.setActiveTab(next.id)
-    revision++; listeners.forEach((listener) => listener())
-    return true
-  }
-  return false
 }

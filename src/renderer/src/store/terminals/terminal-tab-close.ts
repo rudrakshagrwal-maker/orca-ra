@@ -3,7 +3,7 @@ import {
   retireTerminalNoticeLifetime
 } from '@/components/terminal-pane/provider-notices/terminal-notice-lifetime'
 import type { TerminalTab } from '../../../../shared/workspace-layout/terminal-tab-types'
-import { hideWorkerTabOnClose } from '@/components/terminal/worker-tab-visibility' // RA: close view, keep worker.
+import { stopWorkersBeforeClose } from '@/components/terminal/worker-tab-stop'
 import { takePendingTerminalPaneSplit } from '@/components/tab-bar/request-active-terminal-pane-split'
 import { sweepRetiredTerminalTabState } from './retired-terminal-tab-state-sweep'
 import { getRecentlyClosedTabPosition } from '../slices/tabs/recently-closed-tab-position'
@@ -37,8 +37,6 @@ export function createTerminalTabCloseActions(
   return {
     closeTab: (tabId, opts) => {
       const closeReason = opts?.reason ?? 'user'
-      if (closeReason === 'user' && !opts?.allowWorkerRetirement && hideWorkerTabOnClose(get(), tabId)) return // RA: no provider teardown.
-      takePendingTerminalPaneSplit(tabId)
       // Why narrowed separately: main alone records a close for a process exit.
       const intentReason = closeReason === 'pty-exit' ? null : closeReason
       const retiresSession = intentReason !== null
@@ -46,6 +44,21 @@ export function createTerminalTabCloseActions(
         opts?.precomputedRetirementPlan?.tabId === tabId
           ? opts.precomputedRetirementPlan
           : buildTerminalTabRetirementPlan(get(), tabId)
+      if (
+        closeReason === 'user' &&
+        !opts?.allowWorkerRetirement &&
+        retirementPlan.worktreeId &&
+        stopWorkersBeforeClose(
+          get,
+          retirementPlan.worktreeId,
+          tabId,
+          () => get().closeTab(tabId, { ...opts, allowWorkerRetirement: true }),
+          {}
+        )
+      ) {
+        return
+      }
+      takePendingTerminalPaneSplit(tabId)
       const closingPtyIds = new Set([
         ...retirementPlan.localOrSshPtyIds,
         ...retirementPlan.runtimeTerminals.map((terminal) => terminal.ptyId),

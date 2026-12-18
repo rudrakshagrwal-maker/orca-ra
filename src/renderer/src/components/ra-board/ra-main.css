@@ -863,12 +863,16 @@
 }
 
 .ra-board-card-head,
-.ra-board-workers button {
+.ra-board-workers button:first-child {
   display: flex;
   height: 38px;
   align-items: center;
   gap: 9px;
   padding-inline: 12px;
+}
+
+.ra-board-card-head {
+  padding-right: 36px;
 }
 
 .ra-board-agent-title {
@@ -922,7 +926,7 @@
   margin: 8px 10px 0 37px;
 }
 
-.ra-board-workers button {
+.ra-board-workers button:first-child {
   height: 30px;
   width: 100%;
   gap: 8px;
@@ -934,7 +938,7 @@
   text-align: left;
 }
 
-.ra-board-workers button:hover {
+.ra-board-workers button:first-child:hover {
   border-color: #2e2e2e;
 }
 .ra-board-empty {

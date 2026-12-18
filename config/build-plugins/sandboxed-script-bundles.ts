@@ -15,6 +15,8 @@ export const ONE_BYTE_UNMINIFIED_OUTPUT = {
 } as const
 
 const GUEST_PRELOADS = [
+  // RA: bundle preview IPC independently so it needs no shared preload chunks.
+  { entry: 'src/preload/project-window.ts', fileName: 'project-window-preload.js' },
   { entry: 'src/preload/browser-extension-preload.ts', fileName: 'browser-extension-preload.js' },
   { entry: 'src/preload/browser-guest.ts', fileName: 'browser-guest-preload.js' },
   { entry: 'src/preload/doc-preview-link.ts', fileName: 'doc-preview-link-preload.js' },

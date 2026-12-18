@@ -10,6 +10,7 @@ import { makePaneKey } from '../../../../../shared/workspace-layout/stable-pane-
 import { isTuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent-config'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import { translate } from '@/i18n/i18n'
+import { terminalUsageHandoff } from '../agent-status/terminal-usage-pause'
 
 type PrepareAgentSessionContinuationFromPaneArgs = {
   pane: ManagedPane
@@ -52,6 +53,7 @@ export function prepareAgentSessionContinuationFromPane({
 }: PrepareAgentSessionContinuationFromPaneArgs): AgentSessionContinuationRequest | null {
   const state = useAppStore.getState()
   const paneKey = makePaneKey(tabId, pane.leafId)
+  const cancelUsageResume = terminalUsageHandoff(paneKey)
   const status = state.agentStatusByPaneKey[paneKey]
   const sourceAgent = resolveSourceAgent({ pane, tabId, worktreeId })
   const transcriptPath = resolveAgentSessionContinuationTranscriptPath({
@@ -86,6 +88,7 @@ export function prepareAgentSessionContinuationFromPane({
     groupId,
     workspacePath,
     initialCwd: initialCwd || workspacePath,
-    launchSource: 'terminal_context_menu'
+    launchSource: 'terminal_context_menu',
+    ...(cancelUsageResume ? { avoidSourceAgent: true, onStarted: cancelUsageResume } : {})
   }
 }

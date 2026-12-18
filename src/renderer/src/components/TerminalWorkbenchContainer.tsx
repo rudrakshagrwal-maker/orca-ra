@@ -8,6 +8,7 @@ import {
   resetAndRefreshAllTerminalWebglAtlases
 } from '@/lib/pane-manager/pane-manager-registry'
 import { useAnyBrowserGuestNeedsPaint } from './browser-pane/host-guest/browser-guest-paint-retention'
+import { RaTaskPage } from './task-page/ra/RaTaskPage'
 import { RaAgentsBoard } from './ra-board/RaAgentsBoard'
 import { RaAgentQuickPick } from './ra-new-agent/RaAgentQuickPick'
 
@@ -22,8 +23,13 @@ export function TerminalWorkbenchContainer({
   children: React.ReactNode
 }): React.JSX.Element {
   const retainBrowserGuestPaint = useAnyBrowserGuestNeedsPaint(!isVisible)
-  const [boardOpen, setBoardOpen] = useState(false)
-  const [launch, setLaunch] = useState<{ groupId: string | null; workspaceId?: string } | null>(null)
+  // RA: All agents and Tasks cover the workbench and leave the terminal panes mounted.
+  const [board, setBoard] = useState<'agents' | 'tasks' | null>(null)
+  const [taskSearch, setTaskSearch] = useState('')
+  const boardOpen = board !== null
+  const [launch, setLaunch] = useState<{ groupId: string | null; workspaceId?: string } | null>(
+    null
+  )
 
   useEffect(() => {
     if (!document.fonts) {
@@ -54,10 +60,16 @@ export function TerminalWorkbenchContainer({
     }
     const openBoard = (): void => {
       if (canOpen()) {
-        setBoardOpen(true)
+        setBoard('agents')
       }
     }
-    const closeBoard = (): void => setBoardOpen(false)
+    const openTasks = (event: Event): void => {
+      if (canOpen()) {
+        setTaskSearch((event as CustomEvent<string>).detail ?? '')
+        setBoard('tasks')
+      }
+    }
+    const closeBoard = (): void => setBoard(null)
     const openLaunch = (event: Event): void => {
       if (canOpen()) {
         const detail = (event as CustomEvent<{ groupId?: string; workspaceId?: string }>).detail
@@ -82,6 +94,7 @@ export function TerminalWorkbenchContainer({
       event.stopImmediatePropagation()
     }
     window.addEventListener('ra:open-all-agents', openBoard)
+    window.addEventListener('ra:open-tasks', openTasks)
     window.addEventListener('ra:close-all-agents', closeBoard)
     window.addEventListener('ra:open-new-agent', openLaunch)
     addAppKeyListener('keydown', onKey, { first: true })
@@ -92,6 +105,7 @@ export function TerminalWorkbenchContainer({
     })
     return () => {
       window.removeEventListener('ra:open-all-agents', openBoard)
+      window.removeEventListener('ra:open-tasks', openTasks)
       window.removeEventListener('ra:close-all-agents', closeBoard)
       window.removeEventListener('ra:open-new-agent', openLaunch)
       removeAppKeyListener('keydown', onKey)
@@ -99,6 +113,7 @@ export function TerminalWorkbenchContainer({
     }
   }, [boardOpen, canOpenTools, launch])
 
+  const close = () => window.dispatchEvent(new Event('ra:close-all-agents'))
   return (
     <>
       <div
@@ -123,7 +138,17 @@ export function TerminalWorkbenchContainer({
         </div>
       </div>
       {boardOpen && canOpenTools ? (
-        <RaAgentsBoard onClose={() => window.dispatchEvent(new Event('ra:close-all-agents'))} />
+        board === 'tasks' ? (
+          // RA: Tasks is its own screen; All agents stays as it was.
+          <section className="ra-all-agents" aria-labelledby="ra-tasks-title">
+            <h2 className="ra-board-title" id="ra-tasks-title">
+              Tasks
+            </h2>
+            <RaTaskPage key={taskSearch} initialId={taskSearch} />
+          </section>
+        ) : (
+          <RaAgentsBoard onClose={close} />
+        )
       ) : null}
       {launch && canOpenTools ? (
         <RaAgentQuickPick

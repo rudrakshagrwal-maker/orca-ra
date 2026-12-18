@@ -1,4 +1,5 @@
 // RA: no renderer memory-monitor state.
+import { registerTerminalGutterPreference } from '@/components/terminal-pane/clipboard/terminal-clipboard-selection-text'
 import { registerTerminalNoticeShutdownReader } from '@/components/terminal-pane/pty-transport/delivery/pty-notice-exit'
 import { registerStructuredSelectionCatalogStore } from '@/lib/agent-session/options/structured-agent-session-selection-controller'
 import { canOfferHttpLinkGroupAction } from '@/lib/browser/navigation/http-link-in-group-availability'
@@ -147,6 +148,8 @@ for (const install of STORE_OBSERVER_INSTALLERS) {
   install(useAppStore)
 }
 
+// RA: keep the desktop store out of the project window bundle.
+registerTerminalGutterPreference(() => useAppStore.getState().settings?.terminalCopyTrimsGutter)
 registerStructuredSelectionCatalogStore({
   read: useAppStore.getState,
   subscribe: useAppStore.subscribe

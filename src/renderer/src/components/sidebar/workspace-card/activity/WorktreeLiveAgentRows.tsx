@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react'
+import { AgentRowCloseButton } from '../../AgentRowCloseButton'
+import { useDismissedAgentRows } from '../../sidebar-agent-dismissals'
 import { revealWorkerTab } from '@/components/terminal/worker-tab-visibility' // RA: include launch-only rows.
 import { useShallow } from 'zustand/react/shallow'
 import { useAppStore } from '@/store'
@@ -8,7 +10,10 @@ import { agentRowDisplayDotState } from '@/lib/agent-status/presentation/agent-r
 import { useNow } from '@/hooks/use-now'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { DashboardAgentRow } from '@/components/dashboard/useDashboardData'
-import { meaningfulAgentSessionTitle, resolveAgentSessionTitle } from '../../../../../../shared/tab-title-resolution'
+import {
+  meaningfulAgentSessionTitle,
+  resolveAgentSessionTitle
+} from '../../../../../../shared/tab-title-resolution'
 import { formatAgentTypeLabel } from '../../../../../../shared/agent-status/presentation/agent-type-label'
 import { formatCompactDuration } from '../../../../../../shared/agent-status/presentation/agent-row-decay-state'
 import { parsePaneKey } from '../../../../../../shared/workspace-layout/stable-pane-id'
@@ -81,13 +86,17 @@ export function WorktreeLiveAgentRows({
   const t = useTranslate()
   const [expanded, setExpanded] = useState(false)
   const [expandedSubagentPanes, setExpandedSubagentPanes] = useState<Set<string>>(() => new Set())
+  const dismissed = useDismissedAgentRows()
   const subagentsByPane = useMemo(
     () =>
       Map.groupBy(
-        agents.filter((row) => row.rowSource === 'subagent'),
+        agents.filter(
+          (row) =>
+            row.rowSource === 'subagent' && dismissed.get(row.paneKey) !== row.entry.stateStartedAt
+        ),
         (row) => row.activationPaneKey
       ),
-    [agents]
+    [agents, dismissed]
   )
   const tabs = useAppStore((s) => s.tabsByWorktree[worktreeId] ?? EMPTY_TABS)
   const structuredIds = useAppStore(
@@ -117,7 +126,10 @@ export function WorktreeLiveAgentRows({
     useShallow((s) => tabs.map((tab) => s.terminalLayoutsByTabId?.[tab.id]))
   )
   const splitTabIds = useMemo(
-    () => new Set(tabs.filter((_, index) => paneLayouts[index]?.root?.type === 'split').map((tab) => tab.id)),
+    () =>
+      new Set(
+        tabs.filter((_, index) => paneLayouts[index]?.root?.type === 'split').map((tab) => tab.id)
+      ),
     [tabs, paneLayouts]
   )
   const parentSignature = useAppStore((s) =>
@@ -166,13 +178,16 @@ export function WorktreeLiveAgentRows({
   }
   const agentCount = rows.reduce((count, row) => {
     const paneRows = [row, ...(row.splitPanes ?? [])]
-    return count + paneRows.reduce(
-      (total, pane) =>
-        total +
-        1 +
-        (subagentsByPane.get(pane.paneKey)?.filter((child) => child.agentType !== 'shell').length ??
-          0),
-      0
+    return (
+      count +
+      paneRows.reduce(
+        (total, pane) =>
+          total +
+          1 +
+          (subagentsByPane.get(pane.paneKey)?.filter((child) => child.agentType !== 'shell')
+            .length ?? 0),
+        0
+      )
     )
   }, 0)
   const visibleRows = (expanded ? rows : rows.slice(0, 6)).flatMap((row) => [
@@ -197,7 +212,10 @@ export function WorktreeLiveAgentRows({
     const liveTitle = layout?.activeLeafId
       ? resolveRuntimePaneTitleForLeaf(layout, titles, layout.activeLeafId)
       : null
-    return row.taskTitle ?? resolveAgentSessionTitle(row.tab, liveTitle, agentLabel, row.providerSessionId)
+    return (
+      row.taskTitle ??
+      resolveAgentSessionTitle(row.tab, liveTitle, agentLabel, row.providerSessionId)
+    )
   }
   return (
     <div
@@ -216,6 +234,7 @@ export function WorktreeLiveAgentRows({
       {visibleRows.map((row) => {
         const tabId = row.tab.id
         const paneKey = row.paneKey ?? tabId
+        const title = titleForRow(row)
         const subagents = subagentsByPane.get(row.paneKey)
         const subagentsExpanded = expandedSubagentPanes.has(paneKey)
         return (
@@ -223,13 +242,14 @@ export function WorktreeLiveAgentRows({
             <div className="flex min-w-0">
               <LiveAgentRow
                 tabId={tabId}
-                title={titleForRow(row)}
+                title={title}
                 agentType={row.agentType}
                 state={row.state}
                 startedAt={row.startedAt}
                 now={now}
                 onActivate={() => activateRow(tabId, row.activationPaneKey ?? row.paneKey)}
               />
+              <AgentRowCloseButton row={{ tab: row.tab }} title={title} />
               {subagents && (
                 <button
                   type="button"
@@ -269,15 +289,22 @@ export function WorktreeLiveAgentRows({
             {subagentsExpanded && subagents && (
               <div className="ml-5 flex flex-col gap-0.5">
                 {subagents.map((child) => (
-                  <LiveAgentRow
-                    key={child.paneKey}
-                    title={child.entry.prompt || formatAgentTypeLabel(child.agentType)}
-                    agentType={child.agentType}
-                    state={agentRowDisplayDotState(child)}
-                    startedAt={child.startedAt}
-                    now={now}
-                    onActivate={() => activateRow(tabId, row.activationPaneKey ?? child.activationPaneKey)}
-                  />
+                  <div className="flex min-w-0 items-center" key={child.paneKey}>
+                    <LiveAgentRow
+                      title={child.entry.prompt || formatAgentTypeLabel(child.agentType)}
+                      agentType={child.agentType}
+                      state={agentRowDisplayDotState(child)}
+                      startedAt={child.startedAt}
+                      now={now}
+                      onActivate={() =>
+                        activateRow(tabId, row.activationPaneKey ?? child.activationPaneKey)
+                      }
+                    />
+                    <AgentRowCloseButton
+                      row={{ tab: child.tab, agent: child, dismissOnly: true }}
+                      title={child.entry.prompt || formatAgentTypeLabel(child.agentType)}
+                    />
+                  </div>
                 ))}
               </div>
             )}

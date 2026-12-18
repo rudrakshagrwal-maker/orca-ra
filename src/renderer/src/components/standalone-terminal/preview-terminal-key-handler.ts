@@ -2,7 +2,7 @@
 import type { Terminal } from '@xterm/xterm'
 import { getShortcutPlatform } from '@/lib/keyboard/shortcut-platform'
 import { keybindingMatchesAction } from '../../../../shared/keybindings'
-import { useAppStore } from '@/store'
+
 import {
   getLayoutCharacterForCode,
   prefetchLayoutCharacters
@@ -100,7 +100,8 @@ export function installPreviewTerminalKeyHandler(args: {
       return true
     }
     nativeOnlyShortcutTracker.prepareKeyDown(event)
-    const keybindings = useAppStore.getState().keybindings
+    // RA: use the same injected shortcuts as the preview decoder.
+    const keybindings = args.getShortcutContext().keybindings
     if (keybindingMatchesAction('terminal.copySelection', event, platform, keybindings)) {
       if (
         isAppOwnedCopyChord(event, {

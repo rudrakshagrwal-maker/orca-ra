@@ -5,6 +5,7 @@ import { useAppStore } from '../../store'
 import { needsSavePromptOnClose } from '@/store/slices/editor/buffers/editor-buffer-close-rule'
 import { requestEditorFileClose } from '../editor/autosave/editor-autosave'
 import { runAfterEditorFramesFlush } from '../editor/save/flush/editor-pending-flush'
+import { stopWorkersBeforeClose } from '../terminal/worker-tab-stop'
 import { closeTerminalTab } from '../terminal/terminal-tab-actions'
 import { closeWorkspaceBrowserTab } from '@/lib/browser/workspace/workspace-browser-tab-close'
 import { isEditorTabContentType } from '@/store/slices/editor/tabs/editor-tab-content-type'
@@ -51,9 +52,14 @@ export function createWorkspaceTabCloseCommands({
     }
     const whenEmptied = opts?.whenEmptied ?? null
     if (item.contentType === 'agent-session') {
-      const close = () => {
+      const retire = () => {
         if (useAppStore.getState().closeUnifiedTab(item.id)) {
           whenEmptied?.()
+        }
+      }
+      const close = () => {
+        if (!stopWorkersBeforeClose(useAppStore.getState, worktreeId, item.id, retire)) {
+          retire()
         }
       }
       if (

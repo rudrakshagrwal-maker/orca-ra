@@ -1,4 +1,5 @@
 import { toast } from 'sonner'
+import { projectView, releasedOutside } from '@/app-shell/use-project-window'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -93,6 +94,92 @@ export function SidebarAgentGroups({
     )
   }
 
+  // RA: both company and machine headers share drag, settings and detach.
+  function projectActions(
+    id: string,
+    hostId?: string
+  ): React.ButtonHTMLAttributes<HTMLButtonElement> {
+    async function open(drag: boolean) {
+      const view = projectView(useAppStore.getState(), id)
+      if (typeof view === 'string') {
+        toast.info(view)
+        return
+      }
+      if (!(await window.api.projectWindow?.open(view, drag).catch(() => false))) {
+        toast.info('Project stayed here. Check live local terminals and other project windows.')
+      }
+    }
+    return {
+      title: 'Drag outside Orca or right-click for project options',
+      onContextMenu: async (event) => {
+        event.preventDefault()
+        const store = useAppStore.getState()
+        const api = window.api.projectWindow
+        const action = api ? await api.menu(projectView(store, id)) : 'settings'
+        if (action === 'open') {
+          void open(false)
+        }
+        if (action === 'settings') {
+          store.openSettingsTarget({ pane: 'repo', repoId: id, hostId: hostId as never })
+          store.openSettingsPage()
+        }
+      },
+      onPointerDown: (event) => {
+        if (
+          !window.api.projectWindow ||
+          event.button !== 0 ||
+          !event.isPrimary ||
+          event.pointerType === 'touch'
+        ) {
+          return
+        }
+        const button = event.currentTarget
+        const { pointerId, clientX, clientY } = event
+        const controller = new AbortController()
+        const options = { signal: controller.signal }
+        button.setPointerCapture(pointerId)
+        function cancel() {
+          controller.abort()
+          if (button.hasPointerCapture(pointerId)) {
+            button.releasePointerCapture(pointerId)
+          }
+        }
+        window.addEventListener(
+          'keydown',
+          (e) => {
+            if (e.key === 'Escape') {
+              cancel()
+            }
+          },
+          options
+        )
+        button.addEventListener('lostpointercapture', cancel, options)
+        button.addEventListener('pointercancel', cancel, options)
+        button.addEventListener(
+          'pointerup',
+          (e: PointerEvent) => {
+            if (e.pointerId !== pointerId) {
+              return
+            }
+            cancel()
+            if (Math.hypot(e.clientX - clientX, e.clientY - clientY) < 6) {
+              return
+            }
+            const swallow = (click: MouseEvent) => {
+              click.preventDefault()
+              click.stopPropagation()
+            }
+            button.addEventListener('click', swallow, { capture: true, once: true })
+            setTimeout(() => button.removeEventListener('click', swallow, true), 0)
+            if (releasedOutside(e.clientX, e.clientY, window.innerWidth, window.innerHeight)) {
+              void open(true)
+            }
+          },
+          options
+        )
+      }
+    }
+  }
   const section = (
     id: string,
     label: string,
@@ -114,6 +201,12 @@ export function SidebarAgentGroups({
             className={isProject ? 'ra-company-label' : 'ra-group-heading'}
             aria-expanded={open}
             aria-disabled={!!search}
+            {...(isProject
+              ? projectActions(
+                  id.slice('company:'.length),
+                  projects.find((p) => p.id === id.slice('company:'.length))?.hostId
+                )
+              : {})}
             onClick={search ? undefined : () => toggleCollapsed(key)}
           >
             {isProject ? (
@@ -167,14 +260,7 @@ export function SidebarAgentGroups({
               type="button"
               className="ra-company-label"
               data-ra-project-id={id}
-              title="Right-click for project settings (rename, remove)"
-              onContextMenu={(event) => {
-                // RA 7 Dec: right-click a project for its settings, where Remove project lives.
-                event.preventDefault()
-                const store = useAppStore.getState()
-                store.openSettingsTarget({ pane: 'repo', repoId: id, hostId: hostId as never })
-                store.openSettingsPage()
-              }}
+              {...projectActions(id, hostId)}
               aria-expanded={items.length ? open : undefined}
               onClick={
                 search

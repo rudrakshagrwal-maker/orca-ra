@@ -1,4 +1,5 @@
 import { useMemo, useRef } from 'react'
+import { useDismissedAgentRows } from './sidebar-agent-dismissals'
 import { useShallow } from 'zustand/react/shallow'
 import { useAppStore } from '@/store'
 import type { AppState } from '@/store/types'
@@ -71,7 +72,9 @@ export function readSidebarAgentRows(state: AppState) {
 export function useSidebarAgentRows() {
   const cacheRef = useRef<ReturnType<typeof createWorktreeAgentRowsCache> | null>(null)
   const cache = (cacheRef.current ??= createWorktreeAgentRowsCache())
-  const inputs = useAppStore(useShallow(selectSidebarAgentInputs))
+  const source = useAppStore(useShallow(selectSidebarAgentInputs))
+  const dismissed = useDismissedAgentRows()
+  const inputs = useMemo(() => ({ ...source, dismissed }), [source, dismissed])
   const rows = useMemo(() => buildSidebarAgentRows(inputs, cache), [cache, inputs])
   return { rows, inputs }
 }

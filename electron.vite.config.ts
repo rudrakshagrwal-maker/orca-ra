@@ -309,14 +309,15 @@ export const electronViteConfig: UserConfig = {
       modulePreload: { polyfill: true },
       minify: 'oxc',
       target: 'es2020',
-      // Give pop-out dashboard its own HTML/React root with shared preload API; retain index or overriding input drops electron-vite’s default entry.
+      // RA: the terminal viewer has its own HTML root and restricted preload.
       rollupOptions: {
         // Shared chunks must not import HTML entries that mount another React root.
         preserveEntrySignatures: 'strict',
         output: { charset: 'ascii' },
         input: {
           index: resolve('src/renderer/index.html'),
-          web: resolve('src/renderer/web-index.html')
+          web: resolve('src/renderer/web-index.html'),
+          'project-window': resolve('src/renderer/project-window.html')
         }
       }
     }

@@ -56,6 +56,8 @@ vi.mock('@/runtime/web-session-tabs-sync/tracking-mappings', () => ({
   resolveHostSessionTabIdForWebSessionTab: resolveHostSessionTabIdForWebSessionTabMock
 }))
 
+vi.mock('@/runtime/rpc/calls/runtime-rpc-call', () => ({ callRuntimeRpc: vi.fn() }))
+import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { closeOtherTerminalTabs, closeTerminalTab } from './terminal-tab-actions'
 import { terminalOwnerRows } from './terminal-tab-owner-rows.test-fixture'
 
@@ -65,6 +67,37 @@ describe('closeTerminalTab', () => {
     isWebRuntimeSessionActiveMock.mockReturnValue(false)
     resolveHostSessionTabIdForWebSessionTabMock.mockReturnValue(null)
     isWebTerminalSurfaceTabIdMock.mockReturnValue(false)
+  })
+
+  it.each([false, true])('stops a live dispatch before closing (worker tabs shown: %s)', async (workerTabsShown) => {
+    const closeTab = vi.fn()
+    const state = {
+      ...terminalOwnerRows(null),
+      settings: { workerTabsShown, skipCloseTerminalWithRunningProcessConfirm: true },
+      tabsByWorktree: { 'wt-1': [{ id: 'worker', ptyId: 'pty-1' }] },
+      ptyIdsByTabId: { worker: ['pty-1'] },
+      runtimeAgentOrchestrationByPaneKey: {
+        'worker:11111111-1111-4111-8111-111111111111': { dispatchId: 'ctx_1', dispatchStatus: 'dispatched' }
+      },
+      closeTab
+    }
+    getStateMock.mockReturnValue(state)
+    vi.mocked(callRuntimeRpc).mockResolvedValueOnce({
+      dispatchId: 'ctx_1', state: 'stopped', processAction: 'closed_agent_terminal'
+    })
+    await new Promise<void>((resolve) => {
+      closeTerminalTab('worker', { reason: 'user', onClosed: resolve })
+    })
+    expect(callRuntimeRpc).toHaveBeenCalledWith({ kind: 'local' }, 'orchestration.workerStop', { dispatch: 'ctx_1' })
+    expect(closeTab).not.toHaveBeenCalled()
+
+    vi.mocked(callRuntimeRpc).mockResolvedValueOnce({
+      dispatchId: 'ctx_1', state: 'stop_unknown', processAction: 'unknown'
+    })
+    await new Promise<void>((resolve) => {
+      closeTerminalTab('worker', { reason: 'user', onCancel: resolve })
+    })
+    expect(closeTab).not.toHaveBeenCalled()
   })
 
   it('lets the HUB snapshot adjudicate a stream exit', () => {
