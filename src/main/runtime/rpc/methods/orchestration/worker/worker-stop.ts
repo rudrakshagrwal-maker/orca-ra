@@ -86,13 +86,14 @@ async function stopHelpers(
           helperMutation(mutation, dispatchId)
         )
         // A helper whose host could not stop its own helpers is not done, settled or not.
-        const outcome = receipt.helperStopError
-          ? 'unconfirmed'
-          : receipt.alreadySettled
-            ? 'already_finished'
-            : receipt.state === 'stopped'
-              ? 'stopped'
-              : 'unconfirmed'
+        const outcome =
+          receipt.helperStopError || receipt.lastError
+            ? 'unconfirmed'
+            : receipt.alreadySettled
+              ? 'already_finished'
+              : receipt.state === 'stopped'
+                ? 'stopped'
+                : 'unconfirmed'
         const lastError = receipt.helperStopError ?? receipt.lastError
         return [
           { ...helper, outcome, state: receipt.state, ...(lastError ? { lastError } : {}) },
@@ -156,7 +157,6 @@ export async function stopHelperAfterStart(
   if (!creator || !db.isWorkerStopRequested(creator)) {
     return
   }
-  // A start that already settled is skipped by the single stop; its helpers still stop.
   // Its creator's receipt already said "starting"; the outcome lands on the helper's own row and here.
   const receipt = await stopWorkerAndHelpers(
     runtime,

@@ -3,6 +3,9 @@ import type { WorkerStopReceipt } from '../../../../shared/orchestration/workers
 import { archiveWorkerOutputBeforeStop } from '../../rpc/methods/orchestration/worker/worker-stop-archive'
 import { describeUnconfirmedAgentStop } from '../../../../shared/terminal/pty/lifecycle/pty-liveness-verdict'
 import { inspectRemoteAttachment } from './federation-attachment-observation'
+import { refuseStopWhileKeptOpen } from '../db/worker-terminal/worker-terminal-user-keep'
+import { releaseRemoteAttachment } from './federated-worker-release-host'
+import { settledReceipt } from '../../rpc/methods/orchestration/worker/settled-worker-stop'
 
 /** Close the exact attached worker this host runs for its home. */
 export async function stopRemoteAttachment(
@@ -11,13 +14,17 @@ export async function stopRemoteAttachment(
 ): Promise<WorkerStopReceipt> {
   const db = runtime.getOrchestrationDb()
   const begun = db.beginRemoteAttachmentStop(params.dispatchId)
-  if (['succeeded', 'failed', 'stopped', 'abandoned'].includes(begun.state)) {
-    return {
-      dispatchId: params.dispatchId,
-      state: begun.state,
-      alreadySettled: true,
-      processAction: 'none'
-    }
+  if (begun.state === 'succeeded' || begun.state === 'failed') {
+    refuseStopWhileKeptOpen(db, params.dispatchId)
+    const release = await releaseRemoteAttachment({
+      runtime,
+      attachment: begun,
+      observation: await inspectRemoteAttachment(runtime, params.dispatchId)
+    })
+    return settledReceipt(params.dispatchId, begun.state, release)
+  }
+  if (begun.state === 'stopped' || begun.state === 'abandoned') {
+    return settledReceipt(params.dispatchId, begun.state)
   }
   const observation = await inspectRemoteAttachment(runtime, params.dispatchId)
   if (!observation.exact || !observation.terminal) {

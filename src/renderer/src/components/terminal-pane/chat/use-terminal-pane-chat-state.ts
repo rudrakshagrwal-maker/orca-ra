@@ -1,4 +1,3 @@
-import { backgroundJobsDisabled } from '../../../../../shared/fork-background-policy'
 import { useTerminalPaneTabState } from '../controller/use-terminal-pane-tab-state'
 import { useCallback, useEffect, useRef } from 'react'
 import { useAppStore } from '../../../store/index'
@@ -100,8 +99,6 @@ export function useTerminalPaneChatState(controller: TerminalPaneTitleController
   )
   const isChatEligibleForLeaf = useCallback(
     (leafId: string | null): boolean => {
-      // RA: no chat switcher or shortcut in terminal-only sessions.
-      if (backgroundJobsDisabled()) return false
       const detectedAgent = leafId ? (tabAgentTypeByLeaf[leafId] ?? null) : null
       const launchAgent = nativeChatLaunchAgentForLeaf({
         launchAgent: terminalTab?.launchAgent,
@@ -199,7 +196,6 @@ export function useTerminalPaneChatState(controller: TerminalPaneTitleController
   )
   const toggleNativeChatForLeaf = useCallback(
     (leafId: string) => {
-      if (backgroundJobsDisabled()) return
       if (!unifiedTabId) {
         return
       }

@@ -13,6 +13,7 @@ export const RemoteStopReceipt = z.object({
   processAction: z.string(),
   close: z.unknown().optional(),
   lastError: z.string().nullable().optional(),
+  warning: z.string().optional(),
   helpers: z.unknown().optional()
 })
 export type RemoteStopReceipt = z.infer<typeof RemoteStopReceipt>

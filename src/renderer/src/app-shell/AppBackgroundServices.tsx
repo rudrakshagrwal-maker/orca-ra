@@ -1,3 +1,4 @@
+import { UsageLimitHandoff } from '../components/agent-session-continuation/UsageLimitHandoff'
 import { AgentHibernationGate } from '../components/AgentHibernationGate'
 import RetainedAgentsSyncGate from '../components/dashboard/RetainedAgentsSyncGate'
 import { SavedHostScopeWidenGate } from '../components/sidebar/worktree-list/listing/SavedHostScopeWidenGate'
@@ -13,6 +14,7 @@ export function AppBackgroundServices(): React.JSX.Element {
       <RetainedAgentsSyncGate />
       {/* RA: no background AI Vault session scans for tab titles. */}
       <SavedHostScopeWidenGate />
+      <UsageLimitHandoff />
       <AgentHibernationGate />
     </>
   )

@@ -58,8 +58,9 @@ export const BROWSER_BASIC_COMMAND_SPECS: CommandSpec[] = withBrowserPageTarget(
   {
     path: ['click'],
     summary: 'Click a browser element by ref',
-    usage: 'orca click --element <ref> [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'element', 'worktree']
+    usage: 'orca click --element <ref> [--show] [--worktree <selector>] [--json]',
+    notes: ['--show makes the selected browser page visible before clicking it.'],
+    allowedFlags: [...GLOBAL_FLAGS, 'element', 'worktree', 'show']
   },
   {
     path: ['fill'],

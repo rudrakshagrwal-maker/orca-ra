@@ -219,10 +219,7 @@ export function buildSidebarAgentList(
           : tab.createdAt,
       pinned: !!(tab.isPinned || worktree?.isPinned || folder?.isPinned),
       closed,
-      dismissOnly:
-        closed ||
-        agent?.rowSource === 'subagent' ||
-        (missing && (!dispatch?.dispatchId || dispatch.dispatchStatus !== 'dispatched'))
+      dismissOnly: closed || agent?.rowSource === 'subagent' || (missing && !dispatch?.dispatchId)
     }
   }
   const agents = [...tree.rootRows, ...[...tree.childrenByParentPaneKey.values()].flat()].filter(

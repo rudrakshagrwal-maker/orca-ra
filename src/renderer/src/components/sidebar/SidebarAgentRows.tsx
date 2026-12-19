@@ -1,4 +1,5 @@
-import type { CSSProperties, ReactNode } from 'react'
+import { Button } from '@/components/ui/button'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import { closeAgentRow } from './sidebar-agent-close'
 import { formatAgentToolPreview } from '@/lib/agent-status/presentation/agent-row-tool-preview'
 import { raProgramName } from '@/components/ra-board/RaAgentMark'
@@ -24,6 +25,7 @@ export function sidebarAgentRowMatchesSearch(row: SidebarRow, search: string): b
 
 export function SidebarAgentRows({
   items,
+  allFinished,
   byId,
   parents,
   byPriority,
@@ -34,10 +36,10 @@ export function SidebarAgentRows({
   toggleCollapsed,
   hasUnread,
   isHighlighted,
-  onActivate,
-  onRetire
+  onActivate
 }: {
   items: SidebarRow[]
+  allFinished?: SidebarRow[]
   byId: ReadonlyMap<string, SidebarRow>
   parents: ReadonlyMap<string, string>
   byPriority: boolean
@@ -49,11 +51,21 @@ export function SidebarAgentRows({
   hasUnread: (row: SidebarRow) => boolean
   isHighlighted: (row: SidebarRow) => boolean
   onActivate: (row: SidebarRow) => void
-  onRetire: (row: SidebarRow) => void
 }): React.JSX.Element {
+  const [showOlder, setShowOlder] = useState(false)
+  const finished = items.filter((row) => row.state === 'Done')
+  const older = new Set(
+    finished.filter(
+      (row) =>
+        (parents.has(row.id) || row.agent?.entry.orchestration?.dispatchId) &&
+        !isHighlighted(row) &&
+        now - (row.agent?.entry.stateStartedAt || row.timestamp) >= 3_600_000
+    )
+  )
+  const visible = search || showOlder ? items : items.filter((row) => !older.has(row))
   const { roots, workersByParent } = byPriority
-    ? { roots: items, workersByParent: new Map<string, SidebarRow[]>() }
-    : projectSidebarAgentTree(items, byId, parents)
+    ? { roots: visible, workersByParent: new Map<string, SidebarRow[]>() }
+    : projectSidebarAgentTree(visible, byId, parents)
   const matchesHere = new Set(items.map((row) => row.id))
   const renderRow = (row: SidebarRow, depth: number): ReactNode => {
     const workers = workersByParent.get(row.id) ?? []
@@ -114,7 +126,7 @@ export function SidebarAgentRows({
           childAgentsExpanded={expanded}
           onToggleChildAgents={search ? undefined : () => toggleCollapsed(foldKey)}
           onRetire={
-            matchesHere.has(row.id) && row.state === 'Done' ? () => onRetire(row) : undefined
+            matchesHere.has(row.id) && row.state === 'Done' ? () => closeAgentRow(row) : undefined
           }
           onActivate={() => onActivate(row)}
           dismissOnly={row.dismissOnly}
@@ -128,5 +140,42 @@ export function SidebarAgentRows({
       </li>
     )
   }
-  return <ul>{roots.map((row) => renderRow(row, 0))}</ul>
+  return (
+    <>
+      <ul>{roots.map((row) => renderRow(row, 0))}</ul>
+      {finished.length ? (
+        <div className="flex flex-wrap gap-1">
+          {!search && older.size ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-expanded={showOlder}
+              onClick={() => setShowOlder(!showOlder)}
+            >
+              {showOlder ? 'Hide' : 'Show'} older workers ({older.size})
+            </Button>
+          ) : null}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              const busy = new Set(
+                [...byId.values()]
+                  .filter((row) => row.state !== 'Done' && !row.dismissOnly)
+                  .map((row) => row.tab.id)
+              )
+              for (const row of allFinished ?? finished) {
+                closeAgentRow({ ...row, onlySettledPane: busy.has(row.tab.id) })
+                if (!row.dismissOnly) {
+                  busy.add(row.tab.id)
+                }
+              }
+            }}
+          >
+            Clear finished
+          </Button>
+        </div>
+      ) : null}
+    </>
+  )
 }

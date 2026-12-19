@@ -25,6 +25,7 @@ import { TERMINAL_DAEMON_METHODS } from './terminal/terminal-daemon'
 import { ACCOUNT_METHODS } from './accounts/accounts'
 import { PREFLIGHT_METHODS } from './preflight/preflight'
 import { SESSION_TAB_METHODS } from './session-tabs/session-tabs'
+import { NATIVE_CHAT_METHODS } from './native-chat/native-chat'
 import { FILE_METHODS } from './files/files'
 import { GIT_METHODS } from './source-control/git/git'
 import { SSH_METHODS } from './ssh/ssh'
@@ -76,7 +77,7 @@ export const ALL_RPC_METHODS = [
   ...TERMINAL_ORPHAN_METHODS,
   ...ORCHESTRATION_METHODS,
   ...STATS_METHODS,
-  
+
   ...TERMINAL_DAEMON_METHODS,
   ...ACCOUNT_METHODS,
   ...PREFLIGHT_METHODS,
@@ -84,6 +85,7 @@ export const ALL_RPC_METHODS = [
   ...WORKSPACE_LAYOUT_METHODS,
   // Switch point: a window-owned build registers no layout command.
   ...(ORCA_LAYOUT_OWNER_IS_MAIN ? [...LAYOUT_APPLY_METHODS, ...LAYOUT_VIEW_REPORT_METHODS] : []),
+  ...NATIVE_CHAT_METHODS,
   ...FILE_METHODS,
   ...GIT_METHODS,
   ...SSH_METHODS,

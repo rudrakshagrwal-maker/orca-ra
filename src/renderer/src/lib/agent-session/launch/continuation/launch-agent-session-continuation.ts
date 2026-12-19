@@ -31,6 +31,9 @@ type LaunchAgentSessionContinuationArgs = {
   worktreeId: string
   groupId?: string | null
   initialCwd?: string | null
+  onHandoffDelivered?: () => void
+  canLaunch?: () => boolean
+  background?: boolean
   launchChoice?: AgentLaunchChoice
   launchSource: LaunchSource
   signal?: AbortSignal
@@ -104,6 +107,9 @@ export async function launchAgentSessionContinuation({
   groupId,
   initialCwd,
   launchChoice,
+  onHandoffDelivered,
+  canLaunch,
+  background,
   launchSource,
   signal,
   sessionOptions,
@@ -121,7 +127,11 @@ export async function launchAgentSessionContinuation({
     ...(agentArgs !== undefined ? { agentArgs } : {}),
     ...(groupId ? { groupId } : {}),
     prompt,
-    promptDelivery: agent === 'claude' ? ('draft' as const) : ('submit-after-ready' as const),
+    ...(background ? { activate: false } : {}),
+    promptDelivery:
+      agent === 'claude' && !onHandoffDelivered
+        ? ('draft' as const)
+        : ('submit-after-ready' as const),
     launchSource,
     ...(initialCwd ? { initialCwd } : {}),
     onPromptDeliveryUnconfirmed: () => {
@@ -132,6 +142,7 @@ export async function launchAgentSessionContinuation({
         notifyDeliveryUnconfirmed(label, prompt)
         return
       }
+      onHandoffDelivered?.()
       toast.success(
         translate(
           'components.agentSessionContinuation.sent',
@@ -174,6 +185,9 @@ export async function launchAgentSessionContinuation({
   const workspace = state.getKnownWorktreeById(worktreeId, executionHostId)
   const workspaceName =
     (workspace && resolveWorktreeDisplayName(workspace)) || initialCwd || worktreeId
+  if (canLaunch && !canLaunch()) {
+    return false
+  }
   const result = launchAgentInNewTabWithOutcome({ ...delivery, agentSessionLaunchPlan: plan })
   if (!result || 'refused' in result) {
     return false
@@ -190,6 +204,9 @@ export async function launchAgentSessionContinuation({
   if (result.promptDeliveryResult) {
     void result.promptDeliveryResult
       .then((delivery) => {
+        if (delivery.delivered && !delivery.unconfirmed) {
+          onHandoffDelivered?.()
+        }
         if (!delivery.delivered && !delivery.failureNotified && !delivery.unconfirmed) {
           notifyDeliveryFailed(label, prompt)
         }

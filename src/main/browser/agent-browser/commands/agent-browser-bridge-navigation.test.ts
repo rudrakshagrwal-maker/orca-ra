@@ -83,6 +83,27 @@ describe('AgentBrowserBridge', () => {
     bridge.setActiveTab(100)
   })
 
+  it('reloads the new fragment after a same-document navigation', async () => {
+    const wc = Object.assign(mockWebContents(100, 'https://example.com/path#old'), {
+      reload: vi.fn()
+    })
+    webContentsFromIdMock.mockReturnValue(wc)
+    await bridge.goto('https://example.com/path#new')
+    expect(wc.reload).toHaveBeenCalledOnce()
+    expect(wc.getURL()).toBe('https://example.com/path#new')
+  })
+
+  it('captures the viewport when the helper daemon is unavailable', async () => {
+    const wc = mockWebContents(100)
+    wc.debugger.sendCommand.mockResolvedValue({ data: 'YWJj' })
+    webContentsFromIdMock.mockReturnValue(wc)
+    await expect(bridge.screenshot({})).resolves.toEqual({ data: 'YWJj', format: 'png' })
+    expect(wc.debugger.sendCommand).toHaveBeenCalledWith(
+      'Page.captureScreenshot',
+      expect.objectContaining({ format: 'png' })
+    )
+  })
+
   it('frees the page queue when callers leave a never-settling evaluation', async () => {
     const wc = mockWebContents(100)
     wc.debugger.sendCommand

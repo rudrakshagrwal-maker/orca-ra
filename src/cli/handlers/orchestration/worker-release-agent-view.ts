@@ -49,7 +49,7 @@ const HELPER_STOP_TEXT: Record<HelperStopOutcome['outcome'], string> = {
 }
 
 export function workerStopFailure(value: WorkerStopReceipt): OrchestrationFailure | undefined {
-  if (value.state === 'stop_unknown') {
+  if (value.state === 'stop_unknown' || (value.alreadySettled && value.lastError)) {
     return {
       code: 'stop_unknown',
       message: value.lastError ?? `Stop of ${value.dispatchId} is unconfirmed.`

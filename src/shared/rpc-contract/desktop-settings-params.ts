@@ -27,6 +27,7 @@ const tuiAgent = z.custom<TuiAgent>(isTuiAgent)
 export const desktopSettingSchemas = {
   agentStatusHooksEnabled: bool,
   resumeAgentsAfterUsageLimits: bool,
+  autoHandoffOnUsageLimit: bool,
   sleepIdleAgentsAfter: z.literal(IDLE_AGENT_SLEEP_MINUTES),
   agentWorkspaceTrustEnabled: bool,
   aiVaultSearch: AiVaultSearchSettingsSchema,

@@ -14,6 +14,24 @@
   font-family: var(--chat-font-family, var(--font-sans));
 }
 
+.native-chat-pane-shell.dark,
+.native-chat-pane-shell .native-chat-appearance {
+  --chat-canvas: var(--workbench-pane);
+  --chat-pane: var(--workbench-pane);
+  --chat-user-surface: var(--ra-raised);
+  --chat-user-border: var(--ra-pane-edge);
+  --chat-code-surface: var(--ra-floating);
+  --chat-code-border: var(--ra-pane-edge);
+  --chat-inline-code-surface: var(--ra-selection);
+  --chat-composer-surface: var(--ra-raised);
+  --chat-composer-border: var(--ra-selection-edge);
+  --chat-foreground-strong: var(--ra-heading);
+  --chat-foreground-faint: var(--ra-row-text);
+  --chat-unread: var(--agent-attention);
+  --chat-link: var(--ra-heading);
+  color: var(--ra-heading);
+}
+
 .native-chat-markdown pre {
   font-size: var(--text-chat-code);
 }

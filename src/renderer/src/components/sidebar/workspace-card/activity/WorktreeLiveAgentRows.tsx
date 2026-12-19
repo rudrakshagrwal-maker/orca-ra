@@ -249,7 +249,10 @@ export function WorktreeLiveAgentRows({
                 now={now}
                 onActivate={() => activateRow(tabId, row.activationPaneKey ?? row.paneKey)}
               />
-              <AgentRowCloseButton row={{ tab: row.tab }} title={title} />
+              <AgentRowCloseButton
+                row={{ tab: row.tab, agent: agents.find((agent) => agent.paneKey === row.paneKey) }}
+                title={title}
+              />
               {subagents && (
                 <button
                   type="button"

@@ -26,6 +26,7 @@ import {
 } from '../runtime-environments/runtime-environments'
 import { registerWslHostHandlers } from '../wsl/wsl-host-handlers'
 import { registerSessionSearchActivation } from '../ai-vault/ai-vault-search-activation'
+import { registerNativeChatHandlers } from '../native-chat'
 import { registerAiVaultHandlers } from '../ai-vault/ai-vault'
 import { registerTerminalPreviewHandlers } from '../terminal-preview'
 import { registerDeveloperPermissionHandlers } from '../developer-permissions'
@@ -195,6 +196,7 @@ export function registerCoreHandlers(
   configureRuntimeAiVaultSessionDelete((environmentId, args) =>
     deleteRuntimeAiVaultSession(getRuntimeEnvironmentRegistryRoot(), environmentId, args)
   )
+  registerNativeChatHandlers()
   registerClipboardHandlers(store, {
     localChatAttachmentStore: async () => {
       // RA: clipboard support must not eagerly load chat attachment storage.

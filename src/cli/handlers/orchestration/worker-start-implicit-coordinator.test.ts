@@ -33,7 +33,14 @@ describe('worker-start infers its coordinator from the caller, not the worker pl
         return okFixture('req_active', { handle: 'term_coord' })
       }
       if (method === 'orchestration.workerStart') {
-        return okFixture('req_start', { state: 'ready', effects: [], residualResources: [] })
+        return okFixture('req_start', {
+          state: 'ready',
+          runId: 'run_42',
+          dispatchId: 'ctx_1',
+          taskId: 'task_1',
+          effects: [{ kind: 'terminal', role: 'agent', id: 'term_2' }],
+          residualResources: []
+        })
       }
       throw new Error(`Unexpected RPC: ${method}`)
     })
@@ -45,6 +52,38 @@ describe('worker-start infers its coordinator from the caller, not the worker pl
     process.exitCode = undefined
   })
 
+  it.each([
+    ['path:/tmp/coord/child', 'id:repo::/tmp/coord'],
+    ['/elsewhere/plain', 'cwd:/elsewhere/plain']
+  ])('resolves %s before dispatch', async (path, worktree) => {
+    await ORCHESTRATION_HANDLERS['orchestration worker-start']({
+      flags: new Map([
+        ['spec', 'audit'],
+        ['worktree', path]
+      ]),
+      client,
+      cwd: '/tmp/coord/src',
+      json: false
+    })
+    expect(calls.find((call) => call.method === 'orchestration.workerStart')?.params).toMatchObject(
+      { worktree }
+    )
+    expect(console.log).toHaveBeenCalledWith(expect.stringContaining(`placement=${worktree}`))
+  })
+  it('prints a single actionable worker receipt by default', async () => {
+    vi.stubEnv('ORCA_CLI_COMMAND', undefined)
+    await ORCHESTRATION_HANDLERS['orchestration worker-start']({
+      flags: new Map([['spec', 'audit']]),
+      client,
+      cwd: '/tmp/coord/src',
+      json: false
+    })
+    expect(console.log).toHaveBeenCalledWith(
+      expect.stringMatching(
+        /^dispatchId=ctx_1 terminal=term_2  .*orca.* orchestration check --run run_42$/
+      )
+    )
+  })
   const placements: [string, Record<string, string>][] = [
     ['an exact worktree on another server', { on: 'wsl', worktree: 'id:remote::/srv/app' }],
     ['a new child worktree', { worktree: 'new-child' }],

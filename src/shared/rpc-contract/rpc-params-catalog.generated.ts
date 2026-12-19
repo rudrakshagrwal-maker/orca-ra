@@ -217,6 +217,7 @@ import {
   ManagedServerSelector,
   ManagedServerUpdate
 } from './managed-server-params'
+import { NativeChatSession, NativeChatUnsubscribe } from './native-chat-params'
 
 import {
   OrcadMigrationCatalogParams,
@@ -698,6 +699,9 @@ export const RPC_PARAMS_BY_METHOD = {
   'markdown.readTab': ActivateTab,
   'markdown.saveTab': SaveMarkdownTab,
 
+  'nativeChat.readSession': NativeChatSession,
+  'nativeChat.subscribe': NativeChatSession,
+  'nativeChat.unsubscribe': NativeChatUnsubscribe,
   'network.browserTunnel': BrowserNetworkTunnelAttachParams,
 
   'orcad.migration.abortCatalog': OrcadMigrationCatalogParams,

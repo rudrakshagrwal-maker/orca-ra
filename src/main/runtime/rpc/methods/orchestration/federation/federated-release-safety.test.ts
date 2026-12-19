@@ -39,6 +39,29 @@ describe('federated worker release ownership', () => {
 
   afterEach(() => db.close())
 
+  it('closes a settled remote worker through worker-stop, preserving its outcome', async () => {
+    createAttachment('ctx_done', 'created')
+    settleAttachment('ctx_done')
+    vi.spyOn(runtime, 'readTerminal').mockResolvedValue({
+      handle: TERMINAL_HANDLE,
+      status: 'running',
+      tail: ['output'],
+      truncated: false,
+      nextCursor: '1'
+    })
+    vi.mocked(runtime.closeTerminal).mockResolvedValue({
+      handle: TERMINAL_HANDLE,
+      tabId: 'tab_remote',
+      ptyKilled: true
+    })
+    await expect(call('orchestration.federationStop', 'ctx_done')).resolves.toMatchObject({
+      state: 'succeeded',
+      alreadySettled: true,
+      processAction: 'closed_agent_terminal'
+    })
+    expect(runtime.closeTerminal).toHaveBeenCalledWith(TERMINAL_HANDLE)
+  })
+
   it('rejects release while the remote worker is active', async () => {
     createAttachment('ctx_active', 'created')
 

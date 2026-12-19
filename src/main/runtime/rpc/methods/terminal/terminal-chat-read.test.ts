@@ -37,7 +37,7 @@ it('pages Claude text from the start and rejects an unrelated tab or a changed s
   const long = 'a'.repeat(3500)
   await writeFile(
     file,
-    [
+    `${[
       { type: 'user', uuid: 'one', message: { role: 'user', content: 'First question' } },
       {
         type: 'assistant',
@@ -46,13 +46,14 @@ it('pages Claude text from the start and rejects an unrelated tab or a changed s
           role: 'assistant',
           content: [
             { type: 'thinking', thinking: 'hidden' },
+            { type: 'tool_use', name: 'Edit', id: 'edit', input: { file_path: 'source.ts' } },
             { type: 'text', text: long }
           ]
         }
       }
     ]
       .map((record) => JSON.stringify(record))
-      .join('\n') + '\n'
+      .join('\n')}\n`
   )
   vi.mocked(resolveSessionFilePath).mockResolvedValue(file)
   const session = terminalSession('claude', file)
@@ -63,6 +64,9 @@ it('pages Claude text from the start and rejects an unrelated tab or a changed s
   const last = await readTerminalChat(runtime, 'term_first', first.nextCursor, 1)
   expect(last.messages).toEqual([{ role: 'assistant', text: long }])
   expect(last.hasMore).toBe(false)
+  const context = await readTerminalChat(runtime, 'term_first', undefined, 20, true)
+  expect(context.touchedFiles).toEqual(['source.ts'])
+  expect(context.messages.map((message) => message.text)).toEqual(['First question', long])
 
   await expect(readTerminalChat(runtime, 'term_other', first.nextCursor)).rejects.toMatchObject({
     code: 'cursor_invalid'
@@ -92,6 +96,8 @@ it('reads the full Codex conversation across inherited history without mirrored 
   const runtime = { getExactWorkerProviderSession: () => terminalSession('codex', newer.filePath) }
   const first = await readTerminalChat(runtime, 'term_chat', undefined, 2)
   const second = await readTerminalChat(runtime, 'term_chat', first.nextCursor, 2)
+  const tail = await readTerminalChat(runtime, 'term_chat', undefined, 2, true)
+  expect(tail.messages.map((message) => message.text)).toEqual(['Later', 'Later answer'])
   expect(first.hasMore).toBe(true)
   expect(second.hasMore).toBe(false)
   expect([...first.messages, ...second.messages].map(({ text }) => text)).toEqual([

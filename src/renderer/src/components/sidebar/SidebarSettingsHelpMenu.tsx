@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import React, { useState } from 'react'
 import { Keyboard, RotateCw, Settings } from 'lucide-react'
 import { toast } from 'sonner'
@@ -20,13 +19,10 @@ import { useShortcutKeyDetails } from '@/hooks/useShortcutLabel'
 import { ShortcutKeyCombo } from '@/components/ShortcutKeyCombo'
 import { useTranslate } from '@/i18n/use-translate'
 
+// RA 19 Dec: no Usage entry here; the footer already shows usage and free memory.
 export function SidebarSettingsHelpMenu({
-  usage,
-  memoryLabel,
   asSubmenu = false
 }: {
-  usage?: ReactNode
-  memoryLabel?: string | null
   asSubmenu?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
@@ -79,19 +75,6 @@ export function SidebarSettingsHelpMenu({
           />
         ) : null}
       </DropdownMenuItem>
-      {usage || memoryLabel ? (
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger>Usage</DropdownMenuSubTrigger>
-          <DropdownMenuSubContent className="min-w-52 p-2">
-            {memoryLabel ? (
-              <div className="px-1 pb-2 text-xs text-muted-foreground">
-                {memoryLabel} free on this laptop
-              </div>
-            ) : null}
-            {usage}
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
-      ) : null}
       <DropdownMenuItem onSelect={openShortcutsSettings}>
         <Keyboard className="size-3.5" />
         {t('auto.components.sidebar.SidebarSettingsHelpMenu.e565171a7c', 'Keyboard Shortcuts')}

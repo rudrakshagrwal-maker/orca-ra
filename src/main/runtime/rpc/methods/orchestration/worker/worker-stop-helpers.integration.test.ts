@@ -38,7 +38,7 @@ describe('worker-stop through CLI argv, RPC and SQLite', () => {
       expect.objectContaining({ dispatchId: finished.dispatchId, outcome: 'already_finished' })
     ])
     const closed = vi.mocked(h.runtime.closeTerminal).mock.calls.map(([handle]) => handle)
-    expect(closed.sort()).toEqual(['term_helper', 'term_nested', 'term_worker'])
+    expect(closed.sort()).toEqual(['term_finished', 'term_helper', 'term_nested', 'term_worker'])
     // A kept-open helper keeps working, and so do the helpers working for it.
     expect(h.db.getWorkerDispatch(kept.dispatchId)?.state).toBe('ready')
     expect(h.db.getWorkerDispatch(keptChild.dispatchId)?.state).toBe('ready')

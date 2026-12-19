@@ -2,6 +2,14 @@ import { GLOBAL_FLAGS, type CommandSpec } from '../args'
 
 export const ORCHESTRATION_WORKER_COMMAND_SPECS: CommandSpec[] = [
   {
+    path: ['handoff'],
+    summary: 'Start another agent with the source terminal conversation and Git changes',
+    usage:
+      'orca handoff --to <codex|claude> --goal <text> [--from <terminal>] [--task <id>] [--worktree <selector>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'to', 'goal', 'from', 'task', 'worktree'],
+    identityFlagRoles: { from: 'caller' }
+  },
+  {
     path: ['orchestration', 'worker-start'],
     summary: 'Start one supervised worker on the Run home or a connected Orca server',
     usage:

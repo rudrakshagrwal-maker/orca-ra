@@ -65,6 +65,9 @@ export function saveBrowserScreenshot(
 ): RuntimeRpcSuccess<SavedBrowserScreenshot> {
   const { data, ...result } = response.result
   if (!data) {
+    if (result.changed !== false) {
+      throw new Error('Screenshot failed. Orca received no image for this page.')
+    }
     return { ...response, result }
   }
   const saved = writeCliScreenshotTempFile(

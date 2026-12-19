@@ -48,6 +48,7 @@ type WorkerAgentPlacementArgs = {
   dispatchId: string
   taskId: string
   params: WorkerStartInput
+  cwd?: string
   requestedWorktree: string
   /** Present only when this start creates a worktree. */
   creationTarget: WorkerWorktreeCreationTarget | undefined
@@ -130,11 +131,12 @@ async function launchWorkerAgent(
   try {
     launched = await executeAgentLaunch({
       // RA: all newly published worker surfaces retain creation ancestry before prompt delivery.
-      onSurfacePublished: (surface) => recordAgentLaunchParent(
-        args.runtime,
-        surface.outcome,
-        args.params.parentTerminalHandle ?? args.params.from
-      ),
+      onSurfacePublished: (surface) =>
+        recordAgentLaunchParent(
+          args.runtime,
+          surface.outcome,
+          args.params.parentTerminalHandle ?? args.params.from
+        ),
       runtime: args.runtime,
       intent: {
         agent,
@@ -258,6 +260,7 @@ function workerSurfaceFactory(
         agent,
         parentTerminalHandle: args.params.parentTerminalHandle ?? args.params.from,
         ...(args.launchPreferences ? { launchPreferences: args.launchPreferences } : {}),
+        cwd: args.cwd,
         taskId: args.taskId,
         effects: args.effects
       })

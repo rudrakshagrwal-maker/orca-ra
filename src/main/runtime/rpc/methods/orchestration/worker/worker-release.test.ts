@@ -7,6 +7,35 @@ describe('orchestration worker release', () => {
 
   afterEach(() => h.cleanup())
 
+  it.each(['succeeded', 'failed'] as const)(
+    'worker-stop releases an idle %s worker once without rewriting its result',
+    async (outcome) => {
+      h.setup()
+      const { dispatchId } = await h.startSettledWorker(outcome)
+      const stop = () => h.call('orchestration.workerStop', { dispatch: dispatchId })
+      await expect(stop()).resolves.toMatchObject({
+        state: outcome,
+        alreadySettled: true,
+        processAction: 'closed_agent_terminal'
+      })
+      expect(h.runtime.closeTerminal).toHaveBeenCalledWith('term_worker')
+      expect(h.db.getWorkerTerminalResourceByOwner(dispatchId)?.release_state).toBe('released')
+      expect(h.db.getWorkerDispatch(dispatchId)?.state).toBe(outcome)
+      await expect(stop()).resolves.toMatchObject({ processAction: 'none' })
+      expect(h.runtime.closeTerminal).toHaveBeenCalledTimes(1)
+    }
+  )
+
+  it('worker-stop respects Keep open after a report', async () => {
+    h.setup()
+    const { dispatchId } = await h.startSettledWorker()
+    h.db.keepWorkerTerminalOpen(h.runtime.getTerminalPaneKey('term_worker')!)
+    await expect(
+      h.call('orchestration.workerStop', { dispatch: dispatchId })
+    ).rejects.toMatchObject({ code: 'terminal_kept_open' })
+    expect(h.runtime.closeTerminal).not.toHaveBeenCalled()
+  })
+
   it('releases a succeeded worker: archives then closes exactly the agent terminal', async () => {
     h.setup()
     const { dispatchId } = await h.startSettledWorker('succeeded')

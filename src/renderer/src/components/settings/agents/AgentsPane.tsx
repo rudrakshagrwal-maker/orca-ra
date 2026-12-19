@@ -84,6 +84,14 @@ export function AgentsPane({
         />
         <AgentStatusHooksSetting settings={settings} updateSettings={updateSettings} />
         <SettingsSwitchRow
+          label="Auto hand off on usage limit"
+          description="Send the current task, recent messages and Git changes to Claude or Codex when the other agent reaches its limit."
+          checked={settings.autoHandoffOnUsageLimit === true}
+          onChange={() =>
+            updateSettings({ autoHandoffOnUsageLimit: settings.autoHandoffOnUsageLimit !== true })
+          }
+        />
+        <SettingsSwitchRow
           label="Resume agents after usage limits"
           checked={settings.resumeAgentsAfterUsageLimits !== false}
           onChange={() =>

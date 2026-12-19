@@ -8,7 +8,7 @@ import { LOCAL_EXECUTION_HOST_ID, parseExecutionHostId } from '../../../../share
 import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
 import { unwrapRuntimeRpcResult } from '@/runtime/rpc/calls/runtime-rpc-result'
 import { SidebarSettingsHelpMenu } from './SidebarSettingsHelpMenu'
-import { SidebarAgentUsage, SidebarAgentUsageRows } from './SidebarAgentUsage'
+import { SidebarAgentUsage } from './SidebarAgentUsage'
 import { useSidebarAgentUsage } from './use-sidebar-agent-usage'
 import { SidebarComputerAwakeMenu } from './SidebarComputerAwakeMenu'
 import type { AddRemoteHostMode } from './host-admission/ssh/AddRemoteHostDialog'
@@ -104,10 +104,7 @@ export default function SidebarToolbar({
   return (
     <div className="ra-sidebar-footer">
       <div className="ra-side-foot">
-        <SidebarSettingsHelpMenu
-          memoryLabel={memoryLabel}
-          usage={<SidebarAgentUsageRows usage={usage} />}
-        />
+        <SidebarSettingsHelpMenu />
         <SidebarAgentUsage usage={usage} memoryLabel={memoryLabel} />
         {SHOW_KEEP_AWAKE ? <SidebarComputerAwakeMenu /> : null}
         <button

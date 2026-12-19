@@ -3,13 +3,11 @@ import { createPortal } from 'react-dom'
 import { SidebarTasksLink } from './SidebarTasksLink'
 import { terminalTabHasUnreadActivity } from '../tab-bar/terminal-tab-activity-status'
 import { SCROLL_TO_CURRENT_WORKSPACE_REVEAL_REQUEST_EVENT } from '@/lib/workspace/navigation/scroll-to-current-workspace-status'
-import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
 import { useNow } from '@/hooks/use-now'
 import { useAppStore } from '@/store'
 import { getRendererAppPlatform } from '@/app-shell/platform/renderer-app-platform'
 import { useWorktreeMap } from '@/store/slices/worktrees/listing/use-worktree-catalog'
-import { INLINE_ACTION_CLASS_NAMES } from '@/components/ui/sonner'
 import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
 import { activateTabAndFocusPane } from '@/lib/workspace/tabs/activate-tab-and-focus-pane'
 import { pickerExecutionHosts } from '../../../../shared/execution-host/managed-orcad-execution-host'
@@ -106,7 +104,7 @@ const SidebarAgentList = memo(function SidebarAgentList({
   const { statusOpen, setStatusOpen, toggleActivity } = useSidebarActivity(listNode, tabsAbove)
   const sidebarOpen = useAppStore((s) => s.sidebarOpen)
   const activityVisible = statusOpen && (tabsAbove || sidebarOpen)
-  const now = useNow(30_000, activityVisible)
+  const now = useNow(30_000, tabsAbove || sidebarOpen)
   const [activityGrouping, setActivityGrouping] = useState<'session' | 'priority'>('session')
   const [query, setQuery] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
@@ -130,7 +128,6 @@ const SidebarAgentList = memo(function SidebarAgentList({
     setStatusOpen,
     tabsAbove
   })
-  const [retired, setRetired] = useState<ReadonlyMap<string, number>>(new Map())
   const [hostDialog, setHostDialog] = useState<AddRemoteHostMode | null>(null)
   const allOpen = useSidebarBoardOpen()
 
@@ -174,11 +171,8 @@ const SidebarAgentList = memo(function SidebarAgentList({
       ),
     [tree.childrenByParentPaneKey]
   )
-  const available = list.filter(
-    (row) => row.state !== 'Done' || retired.get(row.id) !== row.agent?.entry.stateStartedAt
-  )
   const search = query.trim().toLowerCase()
-  const matches = available.filter(
+  const matches = list.filter(
     (row) =>
       includesHost(row.hostId) &&
       !excludedProjects.has(row.companyId) &&
@@ -198,7 +192,7 @@ const SidebarAgentList = memo(function SidebarAgentList({
   if (projectState.projectOrderBy === 'recent') {
     sortSidebarProjectsByRecent(projects, matches)
   }
-  const needsYou = available
+  const needsYou = list
     .filter((row) => !row.closed && row.state === 'Needs you')
     .sort(
       (a, b) =>
@@ -212,7 +206,7 @@ const SidebarAgentList = memo(function SidebarAgentList({
       unreadTerminalTabs,
       unreadAgentCompletionPanes
     })
-  const hasAttention = needsYou.length > 0 || available.some(hasUnread)
+  const hasAttention = needsYou.length > 0 || list.some(hasUnread)
   const activate = useCallback(
     (row: SidebarRow): void => {
       showSidebarProjects()
@@ -234,30 +228,6 @@ const SidebarAgentList = memo(function SidebarAgentList({
     },
     [setStatusOpen, tabsAbove]
   )
-  const retire = (row: SidebarRow): void => {
-    const stamp = row.agent?.entry.stateStartedAt
-    if (stamp === undefined) {
-      return
-    }
-    setRetired((previous) => new Map(previous).set(row.id, stamp))
-    toast('Agent retired', {
-      position: 'bottom-center',
-      duration: 4000,
-      classNames: INLINE_ACTION_CLASS_NAMES,
-      action: {
-        label: 'Undo',
-        onClick: () =>
-          setRetired((previous) => {
-            const next = new Map(previous)
-            if (next.get(row.id) === stamp) {
-              next.delete(row.id)
-            }
-            return next
-          })
-      }
-    })
-  }
-
   const reveal = useCallback(() => {
     const state = useAppStore.getState()
     const project =
@@ -300,9 +270,10 @@ const SidebarAgentList = memo(function SidebarAgentList({
       window.removeEventListener(SCROLL_TO_CURRENT_WORKSPACE_REVEAL_REQUEST_EVENT, reveal)
   }, [reveal])
 
-  const renderRows = (items: SidebarRow[]) => (
+  const renderRows = (items: SidebarRow[], allFinished?: SidebarRow[]) => (
     <SidebarAgentRows
       items={items}
+      allFinished={allFinished}
       byId={byId}
       parents={parents}
       byPriority={statusOpen && activityGrouping === 'priority'}
@@ -316,7 +287,6 @@ const SidebarAgentList = memo(function SidebarAgentList({
         !allOpen && (row.agent ? row.id === focusedPane : row.tab.id === activeTabId)
       }
       onActivate={activate}
-      onRetire={retire}
     />
   )
 

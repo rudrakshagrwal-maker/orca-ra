@@ -96,6 +96,29 @@ describe('--expect-url', () => {
     process.exitCode = undefined
   })
 
+  it('reports an empty screenshot as a capture error instead of a missing path', async () => {
+    callMock.mockResolvedValue(okFixture('shot', { data: '', format: 'png' }))
+    await main(['screenshot', '--page', 'p'], '/tmp')
+    expect(process.exitCode).toBe(1)
+    expect(console.log).not.toHaveBeenCalled()
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('no image'))
+  })
+  it('shows only the requested page before clicking, preserving the URL check', async () => {
+    answerRuntime([BROWSER_EXPECT_URL_RUNTIME_CAPABILITY])
+    await main(
+      ['click', '--show', '--element', '@e8', '--page', 'p', '--expect-url', EXPECT_URL],
+      '/tmp'
+    )
+    expect(
+      callMock.mock.calls
+        .filter(([name]) => name.startsWith('browser.'))
+        .map(([name, params]) => [name, params])
+    ).toEqual([
+      ['browser.tabSwitch', { page: 'p', focus: true }],
+      ['browser.click', { page: 'p', element: '@e8', expectUrl: EXPECT_URL }]
+    ])
+  })
+
   it.each(Object.entries(GUARDED_COMMANDS))(
     '%s sends the URL on an RPC whose schema keeps it',
     async (path, { args, method }) => {

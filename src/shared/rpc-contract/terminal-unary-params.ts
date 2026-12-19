@@ -9,7 +9,7 @@ import {
   listSupportedWindowsShellOverrides
 } from '../windows-terminal-shell'
 import { TERMINAL_PANE_SPLIT_SOURCES } from '../feature-education-telemetry'
-import { OptionalExecutionHostId } from './worktree-params'
+import { OptionalExecutionHostId, WorktreeSelector } from './worktree-params'
 
 // Refuse at the authoritative host boundary instead of returning an opaque relay spawn failure.
 export const WindowsShellOverrideParam = z
@@ -54,6 +54,7 @@ export const TerminalClose = TerminalHandle.extend({
 
 export const TerminalReadChat = z.strictObject({
   terminal: requiredString('Missing terminal handle'),
+  handoff: z.boolean().optional(),
   cursor: z.string().min(1).max(2048).optional(),
   limit: z.number().int().min(1).max(100).optional()
 })
@@ -338,9 +339,7 @@ export const TerminalSplit = z
     }
   })
 
-export const TerminalStop = z.object({
-  worktree: requiredString('Missing worktree selector')
-})
+export const TerminalStop = WorktreeSelector
 
 export const TerminalCloseAll = TerminalStop
 

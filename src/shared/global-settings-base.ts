@@ -62,4 +62,5 @@ export type GlobalSettingsBase = AntigravityChatAuthSettings &
     workspaceTabsFill?: boolean
     /** Minutes of quiet before sleeping a resumable background agent. Zero disables sleep. */
     sleepIdleAgentsAfter?: IdleAgentSleepMinutes
+    autoHandoffOnUsageLimit?: boolean
   }

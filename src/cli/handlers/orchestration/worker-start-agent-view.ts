@@ -1,4 +1,9 @@
-import { renderOrchestrationArgv, type OrchestrationAgentView } from './agent-view'
+import { resolveOrchestrationCliExecutable } from '../../runtime/orchestration-recovery-command'
+import {
+  formatAgentFieldsText,
+  renderOrchestrationArgv,
+  type OrchestrationAgentView
+} from './agent-view'
 import type { WorkerStartReceipt } from './worker-output'
 
 type LaunchChoice = {
@@ -8,6 +13,8 @@ type LaunchChoice = {
 }
 
 export type WorkerStartAgentReceipt = WorkerStartReceipt & {
+  briefPath?: string
+  placement?: string
   runId?: string
   mode?: { mode?: string; preferred?: string; detail: string }
   launch?: { requested?: LaunchChoice; effective?: LaunchChoice }
@@ -38,6 +45,8 @@ type WorkerStartFields = {
   mode?: string
   modeDetail?: string
   terminal?: string
+  placement?: string
+  briefPath?: string
   workspace?: string
   failedStage?: string
   lastError?: string
@@ -70,6 +79,8 @@ export const WORKER_START_VIEW: OrchestrationAgentView<WorkerStartAgentReceipt, 
         modeDetail: fellBack ? value.mode?.detail : undefined,
         // Derived from effects so older runtimes show the handle a reuse needs.
         terminal: findEffectId(value.effects, 'terminal', 'agent'),
+        ...(value.briefPath ? { briefPath: value.briefPath } : {}),
+        ...(value.placement ? { placement: value.placement } : {}),
         workspace: findEffectId(value.effects, 'worktree'),
         failedStage: value.failedStage,
         lastError: unobserved ? undefined : value.lastError,
@@ -86,8 +97,31 @@ export const WORKER_START_VIEW: OrchestrationAgentView<WorkerStartAgentReceipt, 
             : value.next
       }
     },
+    text: (fields) => {
+      if ((fields.state !== 'ready' && fields.state !== 'queued') || !fields.runId) {
+        return formatAgentFieldsText(fields)
+      }
+      const executable = resolveOrchestrationCliExecutable()
+      const check =
+        /^[a-zA-Z0-9_-]+$/.test(executable) && /^[a-zA-Z0-9_-]+$/.test(fields.runId)
+          ? `${executable} orchestration check --run ${fields.runId}`
+          : renderOrchestrationArgv(['orchestration', 'check', '--run', fields.runId])
+      return [
+        formatAgentFieldsText({
+          dispatchId: fields.dispatchId,
+          terminal: fields.terminal ?? fields.state,
+          placement: fields.placement,
+          briefPath: fields.briefPath,
+          warning: fields.warning,
+          modeDetail: fields.modeDetail
+        }),
+        check
+      ]
+        .join('  ')
+        .replace(/[\r\n]+/g, ' ')
+    },
     failure: (value) =>
-      value.state === 'ready' // RA: removed RAM admission never returns a deferred worker start.
+      value.state === 'ready' || value.state === 'queued'
         ? undefined
         : isUnobservedTurnStart(value)
           ? {

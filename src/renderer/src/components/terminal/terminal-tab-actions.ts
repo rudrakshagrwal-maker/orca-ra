@@ -3,7 +3,7 @@ import {
   retireTerminalNoticeLifetime
 } from '../terminal-pane/provider-notices/terminal-notice-lifetime'
 import { useAppStore } from '@/store'
-import { stopWorkersBeforeClose } from './worker-tab-stop'
+import { workersForTab, stopWorkersBeforeClose } from './worker-tab-stop'
 import { closeWebRuntimeSessionTab } from '@/runtime/web-session-tabs-sync/actions/web-runtime-session-tab-lifecycle'
 import { isWebRuntimeSessionActive } from '@/runtime/web-session-tabs-sync/identity/web-runtime-session-environment'
 import { toHostSessionTabId } from '../../../../shared/workspace-layout/terminal-surface-id'
@@ -21,6 +21,7 @@ import type {
   TerminalTabRetirementPlan
 } from '@/store/terminals/terminal-tab-retirement'
 import {
+  collectTabPtyIds,
   guardRunningTerminalClose,
   shouldConfirmRunningTerminalClose
 } from './running-terminal-close-guard'
@@ -126,10 +127,18 @@ export function closeTerminalTab(tabId: string, options: CloseTerminalTabOptions
 
   // Guard before web routing so X, middle-click, menu, keyboard and host-backed closes share running-process policy (#10142).
   if (shouldConfirmRunningTerminalClose(options)) {
+    // A finished worker's idle TUI still looks like a running child process.
+    const [onlyPty, secondPty] = collectTabPtyIds(state, terminalTabId)
+    const idleWorker =
+      state.terminalLayoutsByTabId?.[terminalTabId]?.root?.type !== 'split' &&
+      onlyPty &&
+      !secondPty &&
+      workersForTab(state, owningWorktreeId, terminalTabId, 'settled').size === 1 &&
+      !workersForTab(state, owningWorktreeId, terminalTabId).size
     guardRunningTerminalClose({
       terminalTabId,
       tabLabel: resolvePinnedTabLabel(state, owningWorktreeId, terminalTabId),
-      ...(options?.consentedPtyId ? { consentedPtyId: options.consentedPtyId } : {}),
+      consentedPtyId: options.consentedPtyId ?? (idleWorker ? onlyPty : undefined),
       // Re-enter after consent to revalidate pinned, route, and precomputed state against the latest store.
       onClose: () => closeTerminalTab(tabId, { ...options, skipRunningProcessConfirm: true }),
       ...(options?.onCancel ? { onCancel: options.onCancel } : {})

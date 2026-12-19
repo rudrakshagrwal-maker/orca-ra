@@ -6,5 +6,6 @@ export type RuntimeTerminalChatPage = {
   messages: RuntimeTerminalChatMessage[]
   nextCursor: string
   hasMore: boolean
+  touchedFiles?: string[]
   warnings: string[]
 }

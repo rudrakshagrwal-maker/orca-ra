@@ -7,6 +7,7 @@ import type {
 } from '../../../../shared/browser/runtime/runtime-browser-contracts'
 import { BrowserError } from '../../browser-error'
 import {
+  captureScreenshot,
   captureFullPageScreenshot,
   SCREENSHOT_TIMEOUT_MS,
   withTimeout
@@ -32,18 +33,56 @@ export abstract class AgentBrowserBridgeCaptureCommands extends AgentBrowserBrid
     worktreeId?: string,
     browserPageId?: string
   ): Promise<BrowserScreenshotResult> {
-    return this.enqueueTargetedCommand(worktreeId, browserPageId, async (sessionName, target) => {
-      const wc = this.requireTargetWebContents(target)
-      const raw = await this.execAgentBrowser(
-        sessionName,
-        agentBrowserScreenshotArgs(options, { outputDir: app.getPath('temp') }),
-        { cliArgv: true }
-      )
-      const format = options.format ?? 'png'
-      return readAgentBrowserScreenshot(raw, format, (bytes) =>
-        encodeInCssPixels(bytes, format, wc)
-      )
-    })
+    return this.enqueueTargetedCommand(
+      worktreeId,
+      browserPageId,
+      async (sessionName, target) => {
+        const wc = this.requireTargetWebContents(target)
+        const format = options.format ?? 'png'
+        if (!options.ifChanged && !options.annotate) {
+          const lease = acquireElectronDebugger(wc)
+          try {
+            const frame = await captureScreenshot(wc, { format }, () =>
+              this.browserManager.holdPaintForCapture(target.webContentsId)
+            )
+            if (!frame.data) {
+              throw new Error('No viewport image returned')
+            }
+            return {
+              format,
+              data: await encodeInCssPixels(Buffer.from(frame.data, 'base64'), format, wc)
+            }
+          } catch (error) {
+            throw new BrowserError(
+              'browser_error',
+              `Viewport capture failed: ${error instanceof Error ? error.message : String(error)}`
+            )
+          } finally {
+            lease.release()
+          }
+        }
+        const raw = await this.execAgentBrowser(
+          sessionName,
+          agentBrowserScreenshotArgs(options, { outputDir: app.getPath('temp') }),
+          { cliArgv: true }
+        ).catch((error: unknown) => {
+          if (
+            error instanceof Error &&
+            /EOF while parsing|daemon but no response/i.test(error.message)
+          ) {
+            throw new BrowserError(
+              'browser_error',
+              'The screenshot helper stopped responding. Run orca screenshot without --annotate or --if-changed for direct capture.'
+            )
+          }
+          throw error
+        })
+        return readAgentBrowserScreenshot(raw, format, (bytes) =>
+          encodeInCssPixels(bytes, format, wc)
+        )
+      },
+      { ensureSession: Boolean(options.ifChanged || options.annotate) }
+    )
   }
 
   async fullPageScreenshot(

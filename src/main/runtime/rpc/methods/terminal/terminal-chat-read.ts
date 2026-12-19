@@ -33,7 +33,9 @@ function sourceChanged(): Error {
 }
 
 function chatMessage(message: NativeChatMessage | null): RuntimeTerminalChatMessage | null {
-  if (!message || (message.role !== 'user' && message.role !== 'assistant')) return null
+  if (!message || (message.role !== 'user' && message.role !== 'assistant')) {
+    return null
+  }
   const text = message.blocks
     .flatMap((block) => (block.type === 'text' ? [block.text] : []))
     .join('\n\n')
@@ -44,7 +46,8 @@ export async function readTerminalChat(
   runtime: Pick<OrcaRuntimeService, 'getExactWorkerProviderSession'>,
   terminal: string,
   cursor: string | undefined,
-  limit = 40
+  limit = 40,
+  handoff = false
 ): Promise<RuntimeTerminalChatPage> {
   const scope = `terminal:${terminal}`
   let previous: ReturnType<typeof decodeWorkerOutputCursor>
@@ -59,7 +62,9 @@ export async function readTerminalChat(
   const session = runtime.getExactWorkerProviderSession(terminal, 0)
   const decode = session && nativeChatLineDecoderForAgent(session.agent)
   if (!session || !decode) {
-    if (previous) throw sourceChanged()
+    if (previous) {
+      throw sourceChanged()
+    }
     throw chatError(
       'transcript_unavailable',
       'Orca has no verified Codex or Claude chat for this tab.'
@@ -79,17 +84,47 @@ export async function readTerminalChat(
     wslDistro: session.wslDistro
   })
   if (!file) {
-    if (previous) throw sourceChanged()
+    if (previous) {
+      throw sourceChanged()
+    }
     throw chatError(
       'transcript_unavailable',
       'The verified chat for this tab has no readable transcript.'
     )
   }
+  const touched = new Set<string>()
+  function recordFile(path: unknown): void {
+    if (typeof path === 'string' && path.length <= 1024 && touched.size < 200) {
+      touched.add(path)
+    }
+  }
+  const read = (line: string, id: string) => {
+    const message = decode?.(line, id) ?? null
+    if (handoff && message?.role === 'assistant') {
+      for (const block of message.blocks) {
+        if (block.type !== 'tool-call') {
+          continue
+        }
+        const input = asRecord(block.input)
+        if (/^(Edit|Write|MultiEdit|NotebookEdit)$/i.test(block.name)) {
+          recordFile(input?.file_path ?? input?.notebook_path)
+        }
+        if (block.name.endsWith('apply_patch') && typeof block.input === 'string') {
+          for (const match of block.input.matchAll(
+            /^\*{3} (?:Add File|Update File|Delete File|Move to): (.+)$/gm
+          )) {
+            recordFile(match[1])
+          }
+        }
+      }
+    }
+    return message
+  }
   const offset = previous?.position ?? 0
   const checkpoint = previous?.boundaryCheckpoint ?? undefined
   const page =
     session.agent === 'codex'
-      ? await readCodexChatPage(file, decode, offset, checkpoint, limit)
+      ? await readCodexChatPage(file, read, offset, checkpoint, limit, handoff)
       : await readForwardLocalWorkerTranscriptPage(
           file,
           offset,
@@ -103,7 +138,7 @@ export async function readTerminalChat(
               )
               line = JSON.stringify(record)
             }
-            const decoded = decode(line, id)
+            const decoded = read(line, id)
             const message = chatMessage(decoded)
             return decoded && message
               ? {
@@ -119,7 +154,9 @@ export async function readTerminalChat(
           PAGE_BYTES
         )
   if (!page.ok) {
-    if (page.reason === 'source_changed') throw sourceChanged()
+    if (page.reason === 'source_changed') {
+      throw sourceChanged()
+    }
     throw chatError('transcript_unavailable', 'The verified chat for this tab could not be read.')
   }
   const sourceIdentity = createWorkerOutputSourceIdentity([
@@ -160,6 +197,7 @@ export async function readTerminalChat(
       page.boundaryCheckpoint
     ),
     hasMore: page.limited,
+    ...(handoff ? { touchedFiles: [...touched] } : {}),
     warnings: page.warnings
   }
 }
@@ -169,7 +207,8 @@ async function readCodexChatPage(
   decode: NonNullable<ReturnType<typeof nativeChatLineDecoderForAgent>>,
   offset: number,
   expectedCheckpoint: string | undefined,
-  limit: number
+  limit: number,
+  handoff: boolean
 ) {
   const hash = createHash('sha256')
   const messages: NativeChatMessage[] = []
@@ -185,7 +224,9 @@ async function readCodexChatPage(
       visit(line, id) {
         const decoded = decode(line, id)
         const message = chatMessage(decoded)
-        if (!decoded || !message) return
+        if (!decoded || !message) {
+          return
+        }
         const serialized = JSON.stringify(message)
         // Legacy rollouts emit the same chat as both a message event and a response item.
         const record = JSON.parse(line) as { type?: string; payload?: { type?: string } }
@@ -209,18 +250,31 @@ async function readCodexChatPage(
         }
         if (nextOffset >= offset) {
           const size = Buffer.byteLength(serialized) + 1
-          if (messages.length >= limit || (messages.length > 0 && bytes + size > PAGE_BYTES)) {
+          if (handoff) {
+            if (messages.length >= limit) {
+              messages.shift()
+            }
+          } else if (
+            messages.length >= limit ||
+            (messages.length > 0 && bytes + size > PAGE_BYTES)
+          ) {
             throw pageFull
           }
           bytes += size
-          messages.push(decoded)
+          messages.push(
+            handoff
+              ? { ...decoded, blocks: [{ type: 'text', text: message.text.slice(-4096) }] }
+              : decoded
+          )
         }
         hash.update(serialized).update('\n')
         nextOffset++
       }
     })
   } catch (error) {
-    if (error !== pageFull) throw error
+    if (error !== pageFull) {
+      throw error
+    }
     limited = true
   }
   const boundaryCheckpoint = hash.digest('base64url')
@@ -243,7 +297,9 @@ async function readCodexChatPage(
 
 function codexHistoryRoots(file: string): string[] {
   for (let path = dirname(file); path !== dirname(path); path = dirname(path)) {
-    if (basename(path) === 'sessions' || basename(path) === 'archived_sessions') return [path]
+    if (basename(path) === 'sessions' || basename(path) === 'archived_sessions') {
+      return [path]
+    }
   }
   return []
 }

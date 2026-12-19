@@ -1,4 +1,3 @@
-import { backgroundJobsDisabled } from '../../../../../shared/fork-background-policy'
 import { useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useAppStore } from '../../../store/index'
@@ -21,8 +20,7 @@ export function useTerminalPaneTabState({
       selectUnifiedTerminalTabFields(store.unifiedTabsByWorktree, worktreeId, tabId)
     )
   )
-  // RA: old chat view preferences cannot cover a live terminal after restore.
-  const effectiveChatViewMode = !backgroundJobsDisabled() && isChatViewMode
+  const effectiveChatViewMode = isChatViewMode
   const runtimePaneTitlesByPaneId = useAppStore(
     useShallow((store) => store.runtimePaneTitlesByTabId[tabId] ?? {})
   )

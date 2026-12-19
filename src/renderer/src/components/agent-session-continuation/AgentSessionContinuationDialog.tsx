@@ -36,6 +36,7 @@ import {
   type AgentSessionContinuationContextMode,
   type AgentSessionContinuationRequest
 } from '@/lib/agent-session/context/agent-session-continuation'
+import { prepareLimitContinuation } from './UsageLimitHandoff'
 import { launchAgentSessionContinuation } from '@/lib/agent-session/launch/continuation/launch-agent-session-continuation'
 import { useAppStore } from '@/store'
 import { isTuiAgentEnabled } from '../../../../shared/agent-launch/catalog/tui-agent-selection'
@@ -200,9 +201,14 @@ export function AgentSessionContinuationDialog({
     // Aborts when the dialog closes or moves to another request; a sent launch still settles.
     const signal = abortRef.current?.signal
     setStartingFor(start)
+    const continuation = await prepareLimitContinuation(request, prompt)
+    if (!continuation) {
+      setStartingFor(null)
+      return
+    }
     const launched = await launchAgentSessionContinuation({
+      ...continuation,
       agent: selectedAgent,
-      prompt,
       worktreeId: request.worktreeId,
       groupId: request.groupId,
       initialCwd: request.initialCwd,
@@ -224,7 +230,9 @@ export function AgentSessionContinuationDialog({
     // A late finish is reported by the launch's own owners, never by a dialog it no longer holds.
     if (launched && !signal?.aborted) {
       onOpenChange(false)
-      onStarted?.()
+      if (!continuation.onHandoffDelivered) {
+        onStarted?.()
+      }
     }
   }
 

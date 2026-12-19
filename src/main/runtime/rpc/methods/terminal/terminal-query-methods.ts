@@ -129,7 +129,13 @@ export const TERMINAL_QUERY_METHODS = [
     permission: 'workspace',
     params: TerminalReadChat,
     handler: async (params, { runtime }) => ({
-      chat: await readTerminalChat(runtime, params.terminal, params.cursor, params.limit)
+      chat: await readTerminalChat(
+        runtime,
+        params.terminal,
+        params.cursor,
+        params.limit,
+        params.handoff
+      )
     })
   }),
   defineMethod({

@@ -1,3 +1,7 @@
+import { isAbsolute } from 'node:path'
+import { stat } from 'node:fs/promises'
+import { OrchestrationError } from '../../../../orchestration/orchestration-error'
+import type { WorkerStartInput } from './worker-start-schema'
 import type { RuntimeTerminalCreate } from '../../../../../../shared/runtime-terminal-create-contract'
 import type { AgentLaunchPreferences } from '../../../../../../shared/agent-session/agent-session-host-authority'
 import { narrowStructuredLaunchSeedOptions } from '../../../../../../shared/native-chat/input/native-chat-session-option-defaults'
@@ -59,10 +63,25 @@ export function requireWorkerAuthority(runtime: OrcaRuntimeService, terminalHand
   }
 }
 
+export async function workerStartDirectory(params: WorkerStartInput): Promise<string | undefined> {
+  const cwd = params.worktree?.startsWith('cwd:') ? params.worktree.slice(4) : undefined
+  if (
+    cwd !== undefined &&
+    (params.terminal || !isAbsolute(cwd) || !(await stat(cwd).catch(() => null))?.isDirectory())
+  ) {
+    throw new OrchestrationError(
+      'invalid_argument',
+      'A fresh worker needs an existing absolute working directory.'
+    )
+  }
+  return cwd
+}
+
 export async function createExistingWorktreeWorkerTerminal(args: {
   runtime: OrcaRuntimeService
   worktreeId: string
   agent: TuiAgent
+  cwd?: string
   parentTerminalHandle?: string
   launchPreferences?: AgentLaunchPreferences
   taskId: string
@@ -70,6 +89,7 @@ export async function createExistingWorktreeWorkerTerminal(args: {
 }): Promise<RuntimeTerminalCreate> {
   const terminal = await args.runtime.createTerminal(`id:${args.worktreeId}`, {
     // Resolve ids through agent config; cursor alone opens the desktop app, its CLI is cursor-agent.
+    ...(args.cwd ? { cwd: args.cwd } : {}),
     startupAgent: args.agent,
     launchSource: 'orchestration',
     suppressStartupUpdatePrompt: true,

@@ -106,6 +106,9 @@ export abstract class AgentBrowserBridgeCoreCommands extends AgentBrowserBridgeQ
         const navigationDeadline = Date.now() + EMBEDDED_NAVIGATION_TIMEOUT_MS
         let navigationTimeout: ReturnType<typeof setTimeout> | null = null
         try {
+          const before = wc.getURL()
+          const fragmentChange =
+            before !== navigationUrl && before.split('#', 1)[0] === navigationUrl.split('#', 1)[0]
           await Promise.race([
             wc.loadURL(navigationUrl),
             new Promise<never>((_resolve, reject) => {
@@ -121,6 +124,14 @@ export abstract class AgentBrowserBridgeCoreCommands extends AgentBrowserBridgeQ
               navigationTimeout.unref?.()
             })
           ])
+          if (fragmentChange && wc.getURL() === navigationUrl) {
+            wc.reload()
+            await waitForAbortedNavigationReplacement(
+              wc,
+              target.browserPageId,
+              Math.max(0, navigationDeadline - Date.now())
+            )
+          }
         } catch (error) {
           if (navigationTimeout) {
             clearTimeout(navigationTimeout)

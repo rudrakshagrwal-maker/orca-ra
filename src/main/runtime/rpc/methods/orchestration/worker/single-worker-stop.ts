@@ -17,6 +17,7 @@ import {
   stopStructuredWorker
 } from '../structured-workers/orchestration-structured-worker-lifecycle'
 import { isStructuredWorkerHandle } from '../../../../../../shared/orchestration/workers/structured-worker-handle'
+import { settledReceipt, stopSettledWorker } from './settled-worker-stop'
 
 export type StopMutation = RpcContext['orchestrationMutation']
 
@@ -60,9 +61,13 @@ export async function stopSingleWorker(
           { dispatchId },
           orchestrationMutation.requestId
         )
+        const receipt = RemoteStopReceipt.parse(remote)
         return {
           ...settled,
-          ...remoteHelpers(RemoteStopReceipt.parse(remote), status, server.name)
+          processAction: receipt.processAction,
+          lastError: receipt.lastError,
+          warning: receipt.warning,
+          ...remoteHelpers(receipt, status, server.name)
         }
       } catch (error) {
         const reason = error instanceof Error ? error.message : String(error)
@@ -107,7 +112,9 @@ export async function stopSingleWorker(
           dispatchId,
           state: db.getWorkerDispatch(dispatchId)?.state ?? remote.state,
           alreadySettled: true,
-          processAction: 'none',
+          processAction: remote.processAction,
+          lastError: remote.lastError,
+          warning: remote.warning,
           ...remoteHelpers(remote, status, server.name)
         }
       }
@@ -130,7 +137,7 @@ export async function stopSingleWorker(
 
   const begun = db.beginWorkerStop(dispatchId, runtime.getRuntimeId())
   if (begun.disposition === 'already_settled') {
-    return settledReceipt(dispatchId, begun.worker.state)
+    return stopSettledWorker(runtime, dispatchId, begun.worker.state)
   }
   if (begun.disposition === 'context_only') {
     if (!begun.alreadySettled) {
@@ -259,10 +266,6 @@ export async function stopSingleWorker(
     processAction: 'closed_agent_terminal',
     ...('close' in closed ? { close: closed.close } : {})
   }
-}
-
-function settledReceipt(dispatchId: string, state: string): WorkerStopReceipt {
-  return { dispatchId, state, alreadySettled: true, processAction: 'none' }
 }
 
 function contextOnlyStopWarning(result: {

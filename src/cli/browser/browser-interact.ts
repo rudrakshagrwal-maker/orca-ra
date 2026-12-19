@@ -1,6 +1,7 @@
 import type {
   BrowserCheckResult,
   BrowserClearResult,
+  BrowserTabCurrentResult,
   BrowserClickResult,
   BrowserDragResult,
   BrowserFillResult,
@@ -41,6 +42,18 @@ export const BROWSER_INTERACT_HANDLERS: Record<string, CommandHandler> = {
   click: async ({ flags, client, cwd, json }) => {
     const element = getRequiredStringFlag(flags, 'element')
     const target = await getBrowserCommandTarget(flags, cwd, client)
+    if (flags.has('show')) {
+      target.page ??= (
+        await client.call<BrowserTabCurrentResult>('browser.tabCurrent', {
+          worktree: target.worktree
+        })
+      ).result.tab.browserPageId
+      await client.call('browser.tabSwitch', {
+        worktree: target.worktree,
+        page: target.page,
+        focus: true
+      })
+    }
     const result = await client.call<BrowserClickResult>('browser.click', { element, ...target })
     printResult(result, json, (v) => `Clicked ${v.clicked}`)
   },
