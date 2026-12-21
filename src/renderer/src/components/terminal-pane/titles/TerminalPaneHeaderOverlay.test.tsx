@@ -66,12 +66,12 @@ function visibleLayout() {
 }
 
 function header(tabId = 'orca', innerSplit = false) {
-  const pane = { id: 1, leafId, container: document.createElement('div') } as ManagedPane
+  const pane = { id: 1, leafId, container: document.createElement('div') } as unknown as ManagedPane
   const other = {
     id: 2,
     leafId: '22222222-2222-4222-8222-222222222222',
     container: document.createElement('div')
-  } as ManagedPane
+  } as unknown as ManagedPane
   const onClosePane = vi.fn()
   const onZoomPane = vi.fn()
   const view = render(
