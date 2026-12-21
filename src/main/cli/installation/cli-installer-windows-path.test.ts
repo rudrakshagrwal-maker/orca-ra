@@ -84,7 +84,8 @@ describe('CliInstaller', () => {
     await installer.install()
 
     expect(userPathWriter).toHaveBeenCalledWith(
-      `C:\\Tools;C:\\AddedByAnotherInstaller;${pathDirectory}`
+      `C:\\Tools;C:\\AddedByAnotherInstaller;${pathDirectory}`,
+      true
     )
   })
 
@@ -130,7 +131,7 @@ describe('CliInstaller', () => {
 
     await installer.install()
 
-    expect(userPathWriter).toHaveBeenCalledWith(`%LOCALAPPDATA%\\Orca\\bin;${pathDirectory}`)
+    expect(userPathWriter).toHaveBeenCalledWith(`%LOCALAPPDATA%\\Orca\\bin;${pathDirectory}`, false)
   })
 
   it('keeps a bundled Windows launcher installed when the user PATH read is unknown', async () => {

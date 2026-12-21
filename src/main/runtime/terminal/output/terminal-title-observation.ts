@@ -88,6 +88,20 @@ export abstract class OrcaRuntimeWithApplyTrackedPtyTitle extends OrcaRuntimeWit
     }
   }
 
+  // A shell can keep the old idle title until its next repaint.
+  protected retireStatusAfterProvenAgentExit(ptyId: string): void {
+    const pty = this.ptysById.get(ptyId)
+    const entry = this.ptyTitleTrackersByPtyId.get(ptyId)
+    entry?.tracker.forgetAgentStatus()
+    if (!pty || pty.lastAgentStatus === null) {
+      return
+    }
+    if (this.applyTrackedPtyTitle(ptyId, '', '', undefined, { statusOnly: true, status: null })) {
+      this.mobileSessionTabsAgentStatusHeartbeat.observeSemanticTitle(ptyId)
+      this.touchMobileSessionSnapshotsForPty(ptyId)
+    }
+  }
+
   /** Apply one observed OSC title (raw form) to the PTY and leaf records.
    *  Returns true when what the PTY shows changed: its record, or its display-only clear. */
   protected applyTrackedPtyTitle(
@@ -97,7 +111,7 @@ export abstract class OrcaRuntimeWithApplyTrackedPtyTitle extends OrcaRuntimeWit
     meta?: TerminalTitleFactMeta,
     /** `statusOnly`: no title was observed, so title evidence, clocks and display stay as they are.
      *  `status`: the agent reported its status some other way, so the title is not classified. */
-    { statusOnly = false, status }: { statusOnly?: boolean; status?: AgentStatus } = {}
+    { statusOnly = false, status }: { statusOnly?: boolean; status?: AgentStatus | null } = {}
   ): boolean {
     if (meta?.staleWorkingTitleClear) {
       return this.applyStaleWorkingTitleClear(ptyId, rawTitle, normalizedTitle)
@@ -113,7 +127,11 @@ export abstract class OrcaRuntimeWithApplyTrackedPtyTitle extends OrcaRuntimeWit
         ? null
         : normalizedTitle
     const agentStatus =
-      status ?? (identityOnlyTitle ? null : this.classifyPtyTitleStatus(ptyId, rawTitle))
+      status !== undefined
+        ? status
+        : identityOnlyTitle
+          ? null
+          : this.classifyPtyTitleStatus(ptyId, rawTitle)
     // Why before retiring the clear: the lifecycle counts a turn from the status the clear showed.
     this.recordAgentPromptLifecycleState(ptyId, agentStatus)
     let ptyRecordChanged = false

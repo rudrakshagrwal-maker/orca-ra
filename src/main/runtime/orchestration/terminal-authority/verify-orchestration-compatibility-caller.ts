@@ -4,6 +4,7 @@ import type {
   OrchestrationCompatibilityHostStamp
 } from '../../../../shared/orchestration/orchestration-compatibility-evidence'
 import type {
+  RestoredOrchestrationAuthorityReceipt,
   OrchestrationCompatibilityCallerAuthority,
   OrchestrationCompatibilitySshTerminal,
   OrchestrationCompatibilityTerminalAuthority
@@ -62,15 +63,11 @@ export abstract class OrcaRuntimeWithVerifyOrchestrationCompatibilityCaller exte
       }
       terminalProvenance = 'current_runtime'
     } else {
-      const receipt = this.restoredOrchestrationAuthorityByPtyId.get(terminal.ptyId)
       if (
-        !receipt ||
-        receipt.ptyId !== terminal.ptyId ||
-        receipt.worktreeId !== terminal.worktreeId ||
-        receipt.terminalHandle !== terminal.terminalHandle ||
-        receipt.paneKey !== terminal.paneKey ||
-        receipt.processIncarnation !== terminal.processIncarnation ||
-        !this.orchestrationCompatibilityHostScopesEqual(receipt.hostScope, terminal.hostScope)
+        !matchesRestoredTerminal(
+          this.restoredOrchestrationAuthorityByPtyId.get(terminal.ptyId),
+          terminal
+        )
       ) {
         return null
       }
@@ -156,22 +153,6 @@ export abstract class OrcaRuntimeWithVerifyOrchestrationCompatibilityCaller exte
     )
   }
 
-  protected orchestrationCompatibilityHostScopesEqual(
-    left: OrchestrationCompatibilityTerminalAuthority['hostScope'],
-    right: OrchestrationCompatibilityTerminalAuthority['hostScope']
-  ): boolean {
-    if (left.kind !== right.kind) {
-      return false
-    }
-    if (left.kind === 'local' && right.kind === 'local') {
-      return left.hostId === right.hostId
-    }
-    if (left.kind === 'wsl' && right.kind === 'wsl') {
-      return left.hostId === right.hostId && left.distro === right.distro
-    }
-    return left.kind === 'ssh' && right.kind === 'ssh' && left.targetId === right.targetId
-  }
-
   protected getOrchestrationCompatibilityHostScope(
     pty: RuntimePtyWorktreeRecord
   ): OrchestrationCompatibilityTerminalAuthority['hostScope'] | null {
@@ -207,4 +188,35 @@ export abstract class OrcaRuntimeWithVerifyOrchestrationCompatibilityCaller exte
       })
     )
   }
+}
+
+export function matchesRestoredTerminal(
+  receipt: RestoredOrchestrationAuthorityReceipt | undefined,
+  terminal: Omit<OrchestrationCompatibilityTerminalAuthority, 'runtimeId' | 'launchTokenHash'>
+): boolean {
+  return Boolean(
+    receipt &&
+    receipt.ptyId === terminal.ptyId &&
+    receipt.worktreeId === terminal.worktreeId &&
+    receipt.terminalHandle === terminal.terminalHandle &&
+    receipt.paneKey === terminal.paneKey &&
+    receipt.processIncarnation === terminal.processIncarnation &&
+    orchestrationCompatibilityHostScopesEqual(receipt.hostScope, terminal.hostScope)
+  )
+}
+
+function orchestrationCompatibilityHostScopesEqual(
+  left: OrchestrationCompatibilityTerminalAuthority['hostScope'],
+  right: OrchestrationCompatibilityTerminalAuthority['hostScope']
+): boolean {
+  if (left.kind !== right.kind) {
+    return false
+  }
+  if (left.kind === 'local' && right.kind === 'local') {
+    return left.hostId === right.hostId
+  }
+  if (left.kind === 'wsl' && right.kind === 'wsl') {
+    return left.hostId === right.hostId && left.distro === right.distro
+  }
+  return left.kind === 'ssh' && right.kind === 'ssh' && left.targetId === right.targetId
 }

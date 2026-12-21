@@ -1,3 +1,4 @@
+import { createLowCommitOomRecoveryGate } from '../crash-reporting/recovery/low-commit-oom-recovery-gate'
 import { ipcMain, type BrowserWindow } from 'electron'
 import { isCrashReportReason } from '../../shared/crash-reporting'
 import {
@@ -177,6 +178,7 @@ export function installMainWindowFocusLifecycle(args: {
     windowMs: DEFAULT_RENDERER_RECOVERY_WINDOW_MS,
     maxRecoveries: DEFAULT_RENDERER_RECOVERY_MAX_RECOVERIES
   })
+  const oomGate = createLowCommitOomRecoveryGate()
   const launchFailureBackoff = createRendererLaunchFailureBackoff()
   const clearRendererRecoveryTimer = (): void => {
     if (rendererRecoveryTimer) {
@@ -207,7 +209,8 @@ export function installMainWindowFocusLifecycle(args: {
     }
     const launchFailed = details.reason === 'launch-failed'
     const launchRetryDelayMs = launchFailed ? launchFailureBackoff.nextDelayMs() : null
-    // RA: renderer recovery is independent of system-memory readings.
+    const goneAt = Date.now()
+    const lowCommit = oomGate.assess(details, goneAt)
     rendererRecoveryTimer = setTimeout(() => {
       rendererRecoveryTimer = null
       if (
@@ -228,6 +231,16 @@ export function installMainWindowFocusLifecycle(args: {
         }
         return
       }
+      if (lowCommit) {
+        recoveryReloadWatchdog.escalate(
+          {
+            details,
+            recentRecoveryCount: rendererRecoveryCircuitBreaker.recentRecoveryCount(goneAt)
+          },
+          'crash-loop'
+        )
+        return
+      }
       const recovery = rendererRecoveryCircuitBreaker.registerRecoveryAttempt(Date.now())
       if (!recovery.allowed) {
         // Stop repeated crashes through the one-prompt watchdog; it also watches manual retry so another stall cannot strand a blank window.
@@ -238,6 +251,7 @@ export function installMainWindowFocusLifecycle(args: {
         return
       }
       // Transient renderer/Network Service loss can blank Chromium; reload the document to recover.
+      oomGate.recordRecoveredDeath(details, goneAt)
       recoveryReloadWatchdog.issue(details, recovery.recentRecoveryCount)
     }, launchRetryDelayMs ?? 250)
   }

@@ -22,6 +22,7 @@ import type {
 import type { TerminalTitleFactMeta } from '../../../../shared/terminal/output/terminal-output-side-effects'
 
 export abstract class OrcaRuntimeWithEmitDaemonPtyTransientFact extends OrcaRuntimeWithScheduleWaitBlockedCheck {
+  protected abstract retireStatusAfterProvenAgentExit(ptyId: string): void
   protected abstract retirePtyAgentLaunchAuthority(ptyId: string): void
 
   /** A transient fact the daemon detected while it held scan authority —
@@ -77,6 +78,9 @@ export abstract class OrcaRuntimeWithEmitDaemonPtyTransientFact extends OrcaRunt
   /** Record one derived side-effect fact: batched per chunk while applying
    *  bytes, emitted immediately for between-chunk facts (stale-title timer). */
   protected recordTerminalSideEffectFact(ptyId: string, fact: TerminalSideEffectFact): void {
+    if (fact.kind === 'command-finished' || fact.kind === 'agent-exited') {
+      this.retireStatusAfterProvenAgentExit(ptyId)
+    }
     if (!this.terminalSideEffectConsumerAvailable) {
       return
     }

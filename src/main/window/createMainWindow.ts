@@ -8,6 +8,7 @@ import { formatBrowserClientHostIdArgument } from '../../shared/browser/client-h
 import { formatWindowMaterialArgument, resolveWindowMaterial } from '../../shared/window-material'
 import { windowMaterialOptions } from './window-material-options'
 import { rememberWindowMaterial } from './window-material-suppression'
+import { agentHookServer } from '../agent-hooks/server/agent-hook-server'
 import { markSystemSessionEnding } from '../crash-reporting/process-exits/expected-teardown-state'
 import { recordDurableCrashBreadcrumb } from '../crash-reporting/breadcrumbs/durable-crash-breadcrumb'
 import { clearTrustedUIRendererWebContentsId, setTrustedUIRendererWebContentsId } from '../ipc/ui'
@@ -168,8 +169,9 @@ export function createMainWindow(
   // Native paste fallback is privileged; trust only the top-level renderer.
   setTrustedUIRendererWebContentsId(rendererWebContentsId)
 
-  // Unlike query-session-end, session-end cannot be canceled before this signal is recorded.
+  // A shutdown query can be cancelled. Only session-end commits to shutdown.
   if (process.platform === 'win32') {
+    mainWindow.on('query-session-end', () => agentHookServer.noteSystemSessionQueryEnding())
     mainWindow.on('session-end', (event) => {
       markSystemSessionEnding()
       // Record positive OS shutdown evidence; task-kill and shutdown tree deaths otherwise look identical.
@@ -178,6 +180,7 @@ export function createMainWindow(
           ? event.reasons.filter((reason) => typeof reason === 'string').join(',')
           : ''
       })
+      agentHookServer.flushStatusPersistSync()
       flushUnsavedCloudSessions()
       // Windows emits no will-quit for an OS shutdown or logoff, so its teardown never records it.
       recordAgentSessionRuntimeEnd('quit')

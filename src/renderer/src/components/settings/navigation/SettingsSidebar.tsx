@@ -8,6 +8,7 @@ import type {
 } from '@/components/settings/navigation/settings-navigation-types'
 import type { GitHubRepositoryIdentity } from '../../../../../shared/github/pull-request-types'
 import type { GlobalSettings } from '../../../../../shared/global-settings-types'
+import { useClipboardTextCopyFeedback } from '@/hooks/clipboard/use-clipboard-text-copy-feedback'
 import { useShortcutKeyComboDetails } from '@/hooks/useShortcutLabel'
 import { ShortcutKeyCombo } from '../../ShortcutKeyCombo'
 import { RepoIconGlyph } from '../../repo/repo-icon'
@@ -117,6 +118,10 @@ export function SettingsSidebar({
   const t = useTranslate()
   const leftSidebarStyle = useMemo(() => resolveLeftSidebarStyleVariables(settings), [settings])
   const isFullScreen = useAppStore((state) => state.isFullScreen)
+  const buildLabel = import.meta.env.DEV
+    ? 'Dev build'
+    : `${ORCA_BUILD_DATE} · ${ORCA_BUILD_COMMIT.slice(0, 7)}`
+  const { copyText, status } = useClipboardTextCopyFeedback(buildLabel)
   const installStatusLabel = (status: VisibleInstallStatus): string => {
     switch (status) {
       case 'update-available':
@@ -246,6 +251,21 @@ export function SettingsSidebar({
           </div>
         </div>
       </div>
+      <Button
+        type="button"
+        variant="ghost"
+        size="xs"
+        className="mx-3 mb-3 shrink-0 justify-start font-normal text-muted-foreground"
+        title={t('auto.components.settings.SettingsSidebar.copyBuild', 'Copy build details')}
+        aria-live="polite"
+        onClick={() => void copyText()}
+      >
+        {status === 'copied'
+          ? t('auto.components.settings.SettingsSidebar.copied', 'Copied')
+          : status === 'failed'
+            ? t('auto.components.settings.SettingsSidebar.copyFailed', 'Copy failed')
+            : buildLabel}
+      </Button>
     </aside>
   )
 }

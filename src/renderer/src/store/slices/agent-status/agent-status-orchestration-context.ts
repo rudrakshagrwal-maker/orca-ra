@@ -1,5 +1,25 @@
+import type { AppState } from '@/store/types'
+import { readLastTerminalInputAt } from '@/lib/terminal/input/terminal-input-activity-coalescing'
 import type { AgentStatusOrchestrationContext } from '../../../../../shared/agent-status/contracts/agent-status-types'
 import { orchestrationFleetAttentionEqual } from '../../../../../shared/orchestration/fleet/orchestration-fleet-attention'
+
+export function isSettledWorker(status: string | undefined): boolean {
+  return status === 'completed' || status === 'failed' || status === 'circuit_broken'
+}
+
+// A user can reuse a finished terminal without creating another dispatch.
+export function hasLaterPaneActivity(
+  state: Partial<Pick<AppState, 'lastTerminalInputAtByPaneKey' | 'agentStatusByPaneKey'>>,
+  key: string,
+  completedAt = 0
+): boolean {
+  const input = readLastTerminalInputAt(state.lastTerminalInputAtByPaneKey ?? {}, key)
+  const entry = state.agentStatusByPaneKey?.[key]
+  return (
+    (input !== undefined && input >= completedAt) ||
+    (!!entry && entry.state !== 'done' && entry.updatedAt >= completedAt)
+  )
+}
 
 export function orchestrationContextsEqual(
   a: AgentStatusOrchestrationContext,
@@ -9,6 +29,8 @@ export function orchestrationContextsEqual(
     a.taskId === b.taskId &&
     a.dispatchId === b.dispatchId &&
     a.dispatchStatus === b.dispatchStatus &&
+    a.dispatchCompletedAt === b.dispatchCompletedAt &&
+    a.workerResumed === b.workerResumed &&
     a.taskTitle === b.taskTitle &&
     a.displayName === b.displayName &&
     a.parentTerminalHandle === b.parentTerminalHandle &&

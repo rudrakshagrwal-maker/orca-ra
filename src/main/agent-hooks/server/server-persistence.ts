@@ -45,6 +45,10 @@ export abstract class AgentHookServerPersistence extends AgentHookServerHydratio
         continue
       }
       const enrichedPayload = payload as EnrichedAgentHookEventPayload
+      // Explicit quits leave an in-shell handoff, never a restart target.
+      if (enrichedPayload.providerSessionOnly && enrichedPayload.agentPresence?.endedByUser) {
+        continue
+      }
       // Journal projections must not compete with unconfirmed copies hydrated from this cache.
       if (enrichedPayload.structuredHost || enrichedPayload.receivedAt < ttlCutoff) {
         continue
@@ -75,6 +79,7 @@ export abstract class AgentHookServerPersistence extends AgentHookServerHydratio
         persistedPayload.payload
       entries[paneKey] = {
         ...persistedPayload,
+        ...(_observation?.origin === 'launch' ? { resumeLaunch: true } : {}),
         payload: persistedStatus,
         ...(launchTokenHash ? { launchTokenHash } : {})
       }
@@ -142,6 +147,10 @@ export abstract class AgentHookServerPersistence extends AgentHookServerHydratio
 
   /** Quit, stop and hook-disable: one bounded lock wait, then the failure is reported. */
   flushStatusPersistSync(): boolean {
+    // Never overwrite last-status.db with an empty snapshot when hooks are disabled and unhydrated.
+    if (!this.statusHooksEnabled && !this.statusPersistTimer) {
+      return true
+    }
     this.cancelStatusPersistTimer()
     if (!this.lastStatusFilePath) {
       return true

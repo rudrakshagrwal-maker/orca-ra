@@ -10,6 +10,7 @@ import { useAppStore } from '../../../../store/index'
 import { retireUnboundRuntimeTerminalPane } from './retire-unbound-runtime-terminal-pane'
 import { makePaneKey } from '../../../../../../shared/workspace-layout/stable-pane-id'
 import { closeWebRuntimeTerminal } from '@/runtime/hosted-terminals/actions/web-runtime-terminal-close'
+import { requestWorkerPaneClose } from '../../../terminal/worker-pane-close'
 import { resolveLeafCloseCopyKind } from '../../../terminal/terminal-close-copy-kind'
 import { RUNNING_CLOSE_PROBE_TIMEOUT_MS } from '../../../terminal/running-terminal-close-guard'
 import { probePtyRunningWork } from '../../../terminal/pty-running-work-probe'
@@ -47,7 +48,9 @@ export function useTerminalPaneCloseActions(controller: TerminalPaneBindingContr
   const closeTab = useCallback(
     (reason: TerminalTabCloseIntent, source: PaneCloseSource): void => {
       // RA: recheck the current inventory after any probe, confirmation or host reply.
-      if (source === 'keyboard' && keepLastWorkspaceTabOpen(worktreeId, tabId)) return
+      if (source === 'keyboard' && keepLastWorkspaceTabOpen(worktreeId, tabId)) {
+        return
+      }
       onCloseTab(reason)
     },
     [onCloseTab, tabId, worktreeId]
@@ -64,7 +67,9 @@ export function useTerminalPaneCloseActions(controller: TerminalPaneBindingContr
       const source = closingLeafId
         ? (closeSourcesByLeafRef.current.get(closingLeafId) ?? 'explicit')
         : 'explicit'
-      if (closingLeafId) closeSourcesByLeafRef.current.delete(closingLeafId)
+      if (closingLeafId) {
+        closeSourcesByLeafRef.current.delete(closingLeafId)
+      }
       if (manager.getPanes().length <= 1) {
         closeTab(reason, source)
         return
@@ -132,7 +137,9 @@ export function useTerminalPaneCloseActions(controller: TerminalPaneBindingContr
         return
       }
       const leafId = manager.getLeafId(paneId)
-      if (leafId) closeSourcesByLeafRef.current.set(leafId, source)
+      if (leafId) {
+        closeSourcesByLeafRef.current.set(leafId, source)
+      }
       const transport = paneTransportsRef.current.get(paneId)
       const retireNotice = leafId
         ? captureTerminalPaneNoticeRetirement({
@@ -175,8 +182,15 @@ export function useTerminalPaneCloseActions(controller: TerminalPaneBindingContr
   )
   const handleRequestClosePane = useCallback(
     (paneId: number, source: PaneCloseSource = 'explicit') => {
-      if ((managerRef.current?.getPanes().length ?? 0) <= 1) {
-        executeClosePane(paneId, 'user', source)
+      const manager = managerRef.current
+      const leafId = manager?.getLeafId(paneId)
+      if (!manager || !leafId) {
+        return
+      }
+      if (manager.getPanes().length <= 1) {
+        return executeClosePane(paneId, 'user', source)
+      }
+      if (requestWorkerPaneClose(worktreeId, tabId, makePaneKey(tabId, leafId))) {
         return
       }
       const transport = paneTransportsRef.current.get(paneId)
@@ -186,9 +200,15 @@ export function useTerminalPaneCloseActions(controller: TerminalPaneBindingContr
         executeClosePane(paneId, 'user', source)
         return
       }
-      const settings = useAppStore.getState().settings
+      const skip = useAppStore.getState().settings?.skipCloseTerminalWithRunningProcessConfirm
       const close = (): void => {
-        if (!pending || pending.isCurrent()) {
+        if (
+          managerRef.current === manager &&
+          manager.getPanes().length > 1 &&
+          manager.getLeafId(paneId) === leafId &&
+          paneTransportsRef.current.get(paneId) === transport &&
+          (pending ? pending.isCurrent() : transport?.getPtyId() === ptyId)
+        ) {
           executeClosePane(paneId, 'user', source)
         }
       }
@@ -211,46 +231,34 @@ export function useTerminalPaneCloseActions(controller: TerminalPaneBindingContr
         })
       }
       const probeTimeout = setTimeout(
-        () =>
-          decide(
-            pending && settings?.skipCloseTerminalWithRunningProcessConfirm ? close : confirmClose
-          ),
+        () => decide(pending && skip ? close : confirmClose),
         RUNNING_CLOSE_PROBE_TIMEOUT_MS
       )
-      // Reuse tab-close admission so unanswered-host behavior cannot drift between split and tab closes.
       void probePtyRunningWork([ptyId], { timeoutMs: RUNNING_CLOSE_PROBE_TIMEOUT_MS })
         .then((probes) => {
           clearTimeout(probeTimeout)
-          decide(() => {
-            if (
-              probes[0]?.verdict === 'exited' ||
-              settings?.skipCloseTerminalWithRunningProcessConfirm
-            ) {
-              close()
-            } else {
-              confirmClose()
-            }
-          })
+          decide(probes[0]?.verdict === 'exited' || skip ? close : confirmClose)
         })
         .catch(() => {
           clearTimeout(probeTimeout)
-          decide(
-            pending && !settings?.skipCloseTerminalWithRunningProcessConfirm ? confirmClose : close
-          )
+          decide(pending && !skip ? confirmClose : close)
         })
     },
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- Preserve the pre-split dependency contract.
-    [executeClosePane, getCloseDialogCopyKind]
+    [executeClosePane, getCloseDialogCopyKind, tabId, worktreeId, managerRef, paneTransportsRef]
   )
 
   const closeActivePane = useCallback((): void => {
     // RA: Ctrl+W must not close pinned tabs or the last workspace tab.
-    if (keepPinnedWorkspaceTabOpen(worktreeId, tabId)) return
+    if (keepPinnedWorkspaceTabOpen(worktreeId, tabId)) {
+      return
+    }
     if (
       (managerRef.current?.getPanes().length ?? 0) <= 1 &&
       keepLastWorkspaceTabOpen(worktreeId, tabId)
-    )
+    ) {
       return
+    }
     const manager = managerRef.current
     const pane = manager?.getActivePane() ?? manager?.getPanes()[0]
     if (pane) {

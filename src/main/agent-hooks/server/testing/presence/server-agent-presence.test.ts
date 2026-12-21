@@ -62,6 +62,31 @@ async function hook(
 }
 
 describe('retained agent exit', () => {
+  it.each(['prompt_input_exit', 'other'])(
+    'only a user quit retires the chat during shutdown (%s)',
+    async (reason) => {
+      const userDataPath = createUserDataPath('orca-shutdown-quit-')
+      const server = new AgentHookServer()
+      servers.push(server)
+      await server.start({ env: 'production', userDataPath })
+      await hook(server, 'SessionStart')
+      await hook(server, 'UserPromptSubmit')
+      server.noteSystemSessionQueryEnding()
+      await hook(server, 'SessionEnd', 'session-a', reason)
+      // Keep the ended chat available for handoff while the shell survives.
+      expect(server.getStatusSnapshotForPane(PANE)[0]?.providerSession?.id).toBe('session-a')
+      server.noteSystemSessionQueryEnding()
+      server.reconcileEndedProcessForPaneKeys([PANE])
+      server.stop()
+      const restarted = new AgentHookServer()
+      servers.push(restarted)
+      await restarted.start({ env: 'production', userDataPath })
+      expect(restarted.getStatusSnapshotForPane(PANE)[0]?.providerSession?.id).toBe(
+        reason === 'prompt_input_exit' ? undefined : 'session-a'
+      )
+    }
+  )
+
   it('keeps a persisted exit through a spooled start written before it', async () => {
     const now = 1_700_000_000_000
     vi.spyOn(Date, 'now').mockReturnValue(now)

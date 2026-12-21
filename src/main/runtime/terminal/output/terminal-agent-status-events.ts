@@ -8,6 +8,7 @@ export type RuntimeTerminalAgentStatusEvent = {
   tabId?: string
   worktreeId?: string
   connectionId?: string | null
+  wslDistro?: string
   /** Persist live terminal handle so readers can rejoin after pane-key movement. */
   terminalHandle?: string
   payload: ParsedAgentStatusPayload

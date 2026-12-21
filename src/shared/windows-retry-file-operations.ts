@@ -3,17 +3,28 @@ import { rename } from 'node:fs/promises'
 import { setTimeout } from 'node:timers/promises'
 
 // Windows AV/CLI file handles transiently cause EPERM/EACCES/EBUSY during replacement. Bound retries (~750ms) cover typical scans without hiding persistent permission errors (#1507).
-export function renameFileWithWindowsRetry(source: string, target: string): void {
-  runFileOperationWithWindowsRetry(() => renameSync(source, target))
+export function renameFileWithWindowsRetry(
+  source: string,
+  target: string,
+  isCurrent: () => boolean = () => true
+): boolean {
+  return runFileOperationWithWindowsRetry(() => {
+    if (!isCurrent()) {
+      return false
+    }
+    renameSync(source, target)
+    return true
+  })
 }
 
 export async function renameFileWithWindowsRetryAsync(
   source: string,
   target: string,
-  isCurrent: () => boolean = () => true
+  isCurrent: () => boolean | Promise<boolean> = () => true
 ): Promise<boolean> {
   for (let attempt = 1; ; attempt++) {
-    if (!isCurrent()) {
+    const current = isCurrent()
+    if (!(typeof current === 'boolean' ? current : await current)) {
       return false
     }
     try {
@@ -32,11 +43,10 @@ export function copyFileWithWindowsRetry(source: string, target: string): void {
   runFileOperationWithWindowsRetry(() => copyFileSync(source, target))
 }
 
-function runFileOperationWithWindowsRetry(operation: () => void): void {
+function runFileOperationWithWindowsRetry<T>(operation: () => T): T {
   for (let attempt = 1; ; attempt++) {
     try {
-      operation()
-      return
+      return operation()
     } catch (error) {
       if (shouldRetryFileOperation(error, attempt)) {
         sleepSync(attempt * 50)

@@ -69,36 +69,48 @@ describe('closeTerminalTab', () => {
     isWebTerminalSurfaceTabIdMock.mockReturnValue(false)
   })
 
-  it.each([false, true])('stops a live dispatch before closing (worker tabs shown: %s)', async (workerTabsShown) => {
-    const closeTab = vi.fn()
-    const state = {
-      ...terminalOwnerRows(null),
-      settings: { workerTabsShown, skipCloseTerminalWithRunningProcessConfirm: true },
-      tabsByWorktree: { 'wt-1': [{ id: 'worker', ptyId: 'pty-1' }] },
-      ptyIdsByTabId: { worker: ['pty-1'] },
-      runtimeAgentOrchestrationByPaneKey: {
-        'worker:11111111-1111-4111-8111-111111111111': { dispatchId: 'ctx_1', dispatchStatus: 'dispatched' }
-      },
-      closeTab
-    }
-    getStateMock.mockReturnValue(state)
-    vi.mocked(callRuntimeRpc).mockResolvedValueOnce({
-      dispatchId: 'ctx_1', state: 'stopped', processAction: 'closed_agent_terminal'
-    })
-    await new Promise<void>((resolve) => {
-      closeTerminalTab('worker', { reason: 'user', onClosed: resolve })
-    })
-    expect(callRuntimeRpc).toHaveBeenCalledWith({ kind: 'local' }, 'orchestration.workerStop', { dispatch: 'ctx_1' })
-    expect(closeTab).not.toHaveBeenCalled()
+  it.each([false, true])(
+    'stops a live dispatch before closing (worker tabs shown: %s)',
+    async (workerTabsShown) => {
+      const closeTab = vi.fn()
+      const state = {
+        ...terminalOwnerRows(null),
+        settings: { workerTabsShown, skipCloseTerminalWithRunningProcessConfirm: true },
+        tabsByWorktree: { 'wt-1': [{ id: 'worker', ptyId: 'pty-1' }] },
+        ptyIdsByTabId: { worker: ['pty-1'] },
+        runtimeAgentOrchestrationByPaneKey: {
+          'worker:11111111-1111-4111-8111-111111111111': {
+            dispatchId: 'ctx_1',
+            dispatchStatus: 'dispatched'
+          }
+        },
+        closeTab
+      }
+      getStateMock.mockReturnValue(state)
+      vi.mocked(callRuntimeRpc).mockResolvedValueOnce({
+        dispatchId: 'ctx_1',
+        state: 'stopped',
+        processAction: 'closed_agent_terminal'
+      })
+      await new Promise<void>((resolve) => {
+        closeTerminalTab('worker', { reason: 'user', onClosed: resolve })
+      })
+      expect(callRuntimeRpc).toHaveBeenCalledWith({ kind: 'local' }, 'orchestration.workerStop', {
+        dispatch: 'ctx_1'
+      })
+      expect(closeTab).not.toHaveBeenCalled()
 
-    vi.mocked(callRuntimeRpc).mockResolvedValueOnce({
-      dispatchId: 'ctx_1', state: 'stop_unknown', processAction: 'unknown'
-    })
-    await new Promise<void>((resolve) => {
-      closeTerminalTab('worker', { reason: 'user', onCancel: resolve })
-    })
-    expect(closeTab).not.toHaveBeenCalled()
-  })
+      vi.mocked(callRuntimeRpc).mockResolvedValueOnce({
+        dispatchId: 'ctx_1',
+        state: 'stop_unknown',
+        processAction: 'unknown'
+      })
+      await new Promise<void>((resolve) => {
+        closeTerminalTab('worker', { reason: 'user', onCancel: resolve })
+      })
+      expect(closeTab).not.toHaveBeenCalled()
+    }
+  )
 
   it('lets the HUB snapshot adjudicate a stream exit', () => {
     const closeTab = vi.fn()
@@ -172,7 +184,7 @@ describe('closeTerminalTab', () => {
       isWebRuntimeSessionActiveMock.mockReturnValue(true)
       resolveHostSessionTabIdForWebSessionTabMock.mockReturnValue('host-tab-1')
       getStateMock.mockReturnValue({
-      settings: { workerTabsShown: true },
+        settings: { workerTabsShown: true },
         ...terminalOwnerRows('web-runtime'),
         tabsByWorktree: { 'wt-1': [{ id: 'local-tab-1' }, { id: 'local-tab-2' }] },
         activeWorktreeId: 'wt-1',
@@ -244,7 +256,10 @@ describe('closeTerminalTab', () => {
 
     closeTerminalTab('terminal-entity-1', { reason: 'user' })
 
-    expect(closeTab).toHaveBeenCalledWith('terminal-entity-1', { reason: 'user', allowWorkerRetirement: false })
+    expect(closeTab).toHaveBeenCalledWith('terminal-entity-1', {
+      reason: 'user',
+      allowWorkerRetirement: false
+    })
     expect(closeUnifiedTab).not.toHaveBeenCalled()
   })
 
@@ -378,7 +393,15 @@ describe('closeOtherTerminalTabs', () => {
       reason: 'user'
     })
     expect(closeTab).toHaveBeenCalledTimes(2)
-    expect(closeTab).toHaveBeenNthCalledWith(1, 'close-a', { remoteCloseOwnedByHost: true })
-    expect(closeTab).toHaveBeenNthCalledWith(2, 'close-b', { remoteCloseOwnedByHost: true })
+    expect(closeTab).toHaveBeenNthCalledWith(1, 'close-a', {
+      reason: 'user',
+      allowWorkerRetirement: false,
+      remoteCloseOwnedByHost: true
+    })
+    expect(closeTab).toHaveBeenNthCalledWith(2, 'close-b', {
+      reason: 'user',
+      allowWorkerRetirement: false,
+      remoteCloseOwnedByHost: true
+    })
   })
 })

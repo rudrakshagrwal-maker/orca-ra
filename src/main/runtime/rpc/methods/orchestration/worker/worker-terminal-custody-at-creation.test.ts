@@ -1,6 +1,9 @@
 /** Write custody at terminal creation so boot-time user input can revoke ownership; waiting for TUI idle lost takeover and later release closed claimed panes. */
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { getAgentLaunchParents } from '../../../../runtime-agent-launch-parents'
+import { RuntimeAgentOrchestrationProjection } from '../../../../runtime-agent-orchestration-projection'
+import type { RuntimeTerminalPromptDelivery } from '../../../../../../shared/runtime-terminal-send-contract'
 import { OrchestrationDb } from '../../../../orchestration/db/orchestration-db'
 import '../../../../orchestration/db/contract-constants'
 import '../../../../orchestration/db/messages/mailbox-routing-page'
@@ -55,6 +58,69 @@ describe('worker terminal custody is recorded at terminal creation', () => {
     await vi.waitFor(() => expect(h.runtime.waitForTerminal).toHaveBeenCalled())
     return { dispatchId: startingDispatchId(), taskId: task.id, start, finish }
   }
+
+  it('keeps Antigravity nested from launch through an unobserved start and a restored handle', async () => {
+    h.setup()
+    const task = h.db.createTask({ spec: 'Check the diff', runId: h.activeRunId })
+    const { finish } = holdBootWait()
+    const prompt: RuntimeTerminalPromptDelivery = {
+      requestId: 'agy-start',
+      stages: ['input_accepted'],
+      provider: 'antigravity',
+      observation: 'supported',
+      processIncarnation: 'runtime_test:term_worker:1',
+      generation: 1,
+      baselineWorkingSequence: 0
+    }
+    vi.mocked(h.runtime.sendTerminalAgentPrompt).mockResolvedValue({
+      handle: 'term_worker',
+      accepted: true,
+      bytesWritten: 1,
+      prompt
+    })
+    vi.spyOn(h.runtime, 'observeTerminalAgentPrompt').mockResolvedValue(prompt)
+    const start = h.call('orchestration.workerStart', {
+      task: task.id,
+      from: 'term_coord',
+      agent: 'antigravity'
+    })
+    await vi.waitFor(() => expect(h.runtime.waitForTerminal).toHaveBeenCalled())
+    const project = (restored = false) => {
+      const worker = restored ? 'term_reminted' : 'term_worker'
+      const projection = new RuntimeAgentOrchestrationProjection({
+        getDb: () => h.db,
+        getLeaves: () => [],
+        getPtys: () => [],
+        paneOf: vi.fn(),
+        issueLeafHandle: vi.fn(),
+        issuePtyHandle: vi.fn(),
+        makePaneKey: vi.fn(),
+        getWorktreeId: (handle) =>
+          handle === 'term_coord' || handle === worker ? 'repo::worktree' : null,
+        getHandleForPaneKey: (key) => (key === h.workerPaneKey ? worker : 'term_coord'),
+        getPaneKey: (handle) => h.runtime.getTerminalPaneKey(handle),
+        getDispatchAuthority: () => null,
+        getAgentStatusSnapshot: () => [],
+        getSessionRecords: () => null,
+        getLaunchParents: () => (restored ? undefined : getAgentLaunchParents(h.runtime))
+      })
+      return projection.buildByPaneKey()
+    }
+    const expected = {
+      parentPaneKey: h.coordinatorPaneKey,
+      taskTitle: 'Check the diff',
+      displayName: 'Check the diff'
+    }
+    const launching = project()?.[h.workerPaneKey]
+    expect(launching).toMatchObject(expected)
+    expect(launching?.dispatchId).toBeUndefined()
+    finish()
+    await expect(start).resolves.toMatchObject({ stage: 'turn_start_unobserved' })
+    for (const snapshot of [project(), project(true)]) {
+      expect(Object.keys(snapshot ?? {})).toEqual([h.workerPaneKey])
+      expect(snapshot?.[h.workerPaneKey]).toMatchObject({ ...expected, dispatchStatus: 'pending' })
+    }
+  })
 
   it('claims nothing for an explicitly reused terminal until authority transfers it', async () => {
     h.setup()

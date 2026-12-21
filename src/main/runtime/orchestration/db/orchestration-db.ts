@@ -1,3 +1,6 @@
+import { isSqliteCorruption } from '../../../sqlite/sqlite-read-failure'
+import { isUnusableDatabaseError } from '../../../sqlite/versioned-cache-database'
+import { setAsideUnusableOrchestrationDb } from './orchestration-db-file'
 import { CrewChanges } from '../crew/crew-changes'
 import Database from '../../../sqlite/sync-database'
 import { attachOrchestrationDbMethods } from './attach-orchestration-db-methods'
@@ -22,7 +25,7 @@ import { reconcileSettledWorkerDispatches } from './worker-dispatch/worker-dispa
 
 class OrchestrationDbCore {
   readonly crewChanges = new CrewChanges()
-  db: Database.Database
+  db!: Database.Database
 
   // Cache Dispatch emptiness to skip per-terminal queries on 16ms graph ticks for users without orchestration.
   hasAnyDispatchContextsCache: boolean | undefined
@@ -37,6 +40,33 @@ class OrchestrationDbCore {
   workerAutoReleaseEnabled: (() => boolean) | undefined
 
   constructor(dbPath: (string & {}) | ':memory:') {
+    try {
+      this.open(dbPath)
+    } catch (error) {
+      if (dbPath === ':memory:' || !(isSqliteCorruption(error) || isUnusableDatabaseError(error))) {
+        this.db?.close()
+        throw error
+      }
+      // Every later access would throw too and quit the app at each launch; keep the bytes for recovery.
+      const aside = setAsideUnusableOrchestrationDb(dbPath, () => this.db?.close())
+      console.warn(
+        `[orchestration] unreadable database moved to ${aside}; starting a new one`,
+        error
+      )
+      const failed = this.db
+      try {
+        this.open(dbPath)
+      } catch (retryError) {
+        // The replacement may have opened before init failed; the caller never receives it to close.
+        if (this.db !== failed) {
+          this.db?.close()
+        }
+        throw retryError
+      }
+    }
+  }
+
+  private open(dbPath: string): void {
     this.db = new Database(dbPath)
     this.db.pragma('journal_mode = WAL')
     this.db.pragma('synchronous = NORMAL')

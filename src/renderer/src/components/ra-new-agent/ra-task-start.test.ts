@@ -36,6 +36,10 @@ it('checks the current task before submitting the brief to the chosen project', 
     await expect(startRaTask(ready, 'agy')).rejects.toThrow('Task changed')
     expect(run).not.toHaveBeenCalled()
     expect(launchInWorkspace).not.toHaveBeenCalled()
+    for (const edit of [{ notes: 'Changed' }, { due: 'tomorrow' }, { tags: ['mine'] }]) {
+      getSnapshot.mockResolvedValueOnce({ open: [{ ...ready, ...edit }] })
+      await expect(startRaTask(ready, 'agy')).rejects.toThrow('changed')
+    }
     await startRaTask(ready, 'agy')
     expect(run).toHaveBeenCalledWith(
       expect.objectContaining({ command: 'start', id: 'T201', agent: 'agy', approve: false })
@@ -63,7 +67,10 @@ it('checks the current task before submitting the brief to the chosen project', 
           'EcoValley',
           'codex',
           'blocked',
-          'RA go on the green sample only'
+          'RA go on the green sample only',
+          [],
+          '',
+          ''
         ]
       })
     )

@@ -13,6 +13,7 @@ import { getFolderWorkspaceHostId } from '../../../../shared/folder-workspaces/f
 import { getPtyExecutionHost } from '../../../../shared/terminal/pty/lifecycle/terminal-execution-host'
 import { folderWorkspaceKey } from '../../../../shared/workspace-scope'
 import type { Worktree } from '../../../../shared/worktree/types'
+import { layoutContainsLeafId } from '../../../../shared/workspace-layout/terminal-pane-tree'
 import { parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import type { TerminalTab } from '../../../../shared/workspace-layout/terminal-tab-types'
 import {
@@ -164,6 +165,7 @@ export function buildSidebarAgentList(
       (folder ? getFolderWorkspaceHostId(folder, projectState.groups) : null) ??
       (repo ? getRepoExecutionHostId(repo) : ptyHost === 'foreign' ? null : LOCAL_EXECUTION_HOST_ID)
     const closed = !!agent && tree.closedParentPaneKeys.has(agent.paneKey)
+    const missingPane = !!(leaf && layout?.root && !layoutContainsLeafId(layout.root, leaf))
     const missing = !openTabs.has(tabKey(tab.worktreeId, tab.id))
     const dispatch = agent && inputs.runtimeAgentOrchestrationByPaneKey[agent.paneKey]
     const liveTitle =
@@ -219,7 +221,11 @@ export function buildSidebarAgentList(
           : tab.createdAt,
       pinned: !!(tab.isPinned || worktree?.isPinned || folder?.isPinned),
       closed,
-      dismissOnly: closed || agent?.rowSource === 'subagent' || (missing && !dispatch?.dispatchId)
+      dismissOnly:
+        closed ||
+        missingPane ||
+        agent?.rowSource === 'subagent' ||
+        (missing && !dispatch?.dispatchId)
     }
   }
   const agents = [...tree.rootRows, ...[...tree.childrenByParentPaneKey.values()].flat()].filter(

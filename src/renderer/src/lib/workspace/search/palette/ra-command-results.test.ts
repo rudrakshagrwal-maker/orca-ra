@@ -2,7 +2,7 @@
 import { expect, it, vi } from 'vitest'
 import { renderHook } from '@testing-library/react'
 import { useGlobalKeybindings } from '@/app-shell/use-global-keybindings'
-import { commandResults } from './ra-command-results'
+import { commandResults, paletteTab } from './ra-command-results'
 
 const state = vi.hoisted(() => ({
   settings: { terminalShortcutPolicy: 'terminal-first' },
@@ -97,7 +97,7 @@ it('finds places, tabs, projects, agents and task actions, then falls back to qu
       add,
       openTask: vi.fn()
     }).flatMap((group) => group.rows)
-  expect(search('').map((row) => row.title)).toEqual(['All agents', 'Settings', 'Ledger'])
+  expect(search('').map((row) => row.title)).toEqual(['Ledger', 'All agents', 'Settings'])
   expect(search('ecvl')[0].title).toBe('EcoValley')
   expect(search('review')[0].title).toBe('Review')
   expect(search('proof').map((row) => row.title)).toEqual(['Wait for proof', 'Add task: proof'])
@@ -114,6 +114,49 @@ it('finds places, tabs, projects, agents and task actions, then falls back to qu
   expect(run).toHaveBeenCalledWith(task, 'agy')
   search('Order bolts')[0].select()
   expect(add).toHaveBeenCalledWith('Order bolts')
+})
+
+it('keeps recent tabs in order without workers and searches them by sidebar title once', () => {
+  const row = (id: string, title = id) => ({ id, title, select: vi.fn(), hint: 'Orca' })
+  const agent = row('pane', 'Review changes')
+  const worker = {
+    ...row('worker'),
+    ...paletteTab('worker-task_123', true, { title: agent.title, agent: { paneKey: agent.id } })
+  }
+  const ordinary = {
+    ...row('tab'),
+    ...paletteTab('powershell', false, { title: 'Draft', agentType: 'codex' })
+  }
+  const sources = {
+    places: [row('Settings')],
+    commands: [row('New agent')],
+    tabs: [worker, ordinary, row('Notes')],
+    agents: [agent],
+    projects: [],
+    run: vi.fn(),
+    add: vi.fn(),
+    openTask: vi.fn()
+  }
+  const recent = commandResults(' ', sources)
+  expect(recent.map((group) => group.heading)).toEqual(['Recent tabs', 'Places', 'Commands'])
+  expect(recent[0].rows.map(({ title, hint }) => [title, hint])).toEqual([
+    ['Draft', undefined],
+    ['Notes', undefined]
+  ])
+  recent[0].rows[0].select()
+  expect(ordinary.select).toHaveBeenCalledOnce()
+  const results = commandResults('review', sources).flatMap((group) => group.rows)
+  expect(results.map((item) => item.title)).toEqual(['Review changes'])
+  results[0].select()
+  expect(agent.select).toHaveBeenCalledOnce()
+  const pending = commandResults('review', { ...sources, agents: [] })
+  expect(pending[0].heading).toBe('Open tabs')
+  pending[0].rows[0].select()
+  expect(worker.select).toHaveBeenCalledOnce()
+  expect(paletteTab('worker-task_456', false)).toMatchObject({ title: 'Worker', worker: true })
+  const other = { ...row('Notes'), hint: 'EcoValley' }
+  const mixed = commandResults('', { ...sources, tabs: [ordinary, other] })
+  expect(mixed[0].rows.map((item) => item.hint)).toEqual(['Orca', 'EcoValley'])
 })
 
 it('caps a broad search and offers Run only on the best match', () => {

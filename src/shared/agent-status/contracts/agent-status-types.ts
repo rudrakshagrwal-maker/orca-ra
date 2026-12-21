@@ -40,6 +40,9 @@ export type AgentStatusOrchestrationContext = {
   dispatchId?: string
   /** Runtime-authoritative lifecycle state. Hook-only contexts may omit it. */
   dispatchStatus?: 'pending' | 'dispatched' | 'completed' | 'failed' | 'circuit_broken'
+  dispatchCompletedAt?: number
+  /** Renderer evidence that the pane has moved on from this dispatch. */
+  workerResumed?: true
   taskTitle?: string
   displayName?: string
   parentTerminalHandle?: string

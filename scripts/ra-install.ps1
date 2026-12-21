@@ -120,10 +120,31 @@ $binDir = Join-Path $installDir 'resources\bin'
 if (-not (Test-Path -LiteralPath (Join-Path $binDir 'orca.exe') -PathType Leaf)) {
     throw "Orca CLI was not installed in $binDir."
 }
-$userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+$key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment')
+$userPath = ''
+$expandable = $false
+if ($null -ne $key) {
+    try {
+        $userPath = $key.GetValue('Path', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+        $expandable = $null -ne $userPath -and $key.GetValueKind('Path') -eq [Microsoft.Win32.RegistryValueKind]::ExpandString
+    } finally {
+        $key.Dispose()
+    }
+}
 $pathEntries = @($userPath -split ';' | Where-Object { $_ })
-if (-not ($pathEntries | Where-Object { [Environment]::ExpandEnvironmentVariables($_).Trim().Trim('"').TrimEnd('\') -ieq $binDir.TrimEnd('\') })) {
-    [Environment]::SetEnvironmentVariable('Path', (($pathEntries + $binDir) -join ';'), 'User')
+$alreadyOnPath = $pathEntries | Where-Object {
+    $entry = if ($expandable) { [Environment]::ExpandEnvironmentVariables($_) } else { $_ }
+    $entry.Trim().Trim('"').TrimEnd('\') -ieq $binDir.TrimEnd('\')
+}
+if (-not $alreadyOnPath) {
+    $nextPath = ($pathEntries + $binDir) -join ';'
+    if ($expandable) {
+        [Microsoft.Win32.Registry]::SetValue('HKEY_CURRENT_USER\Environment', 'Path', $nextPath, [Microsoft.Win32.RegistryValueKind]::ExpandString)
+        # Broadcast WM_SETTINGCHANGE without changing the Path type.
+        [Environment]::SetEnvironmentVariable([guid]::NewGuid().ToString('N'), $null, 'User')
+    } else {
+        [Environment]::SetEnvironmentVariable('Path', $nextPath, 'User')
+    }
 }
 # RA: the app reopened below must also inherit the new CLI path immediately.
 if (-not (($env:Path -split ';') | Where-Object { $_.Trim().Trim('"').TrimEnd('\') -ieq $binDir.TrimEnd('\') })) {

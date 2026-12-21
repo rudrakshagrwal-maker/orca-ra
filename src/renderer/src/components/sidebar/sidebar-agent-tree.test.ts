@@ -4,15 +4,11 @@ import { createTestStore } from '@/store/testing/app-store-test-fixture'
 import { closeAgentRow } from './sidebar-agent-close'
 import { useDismissedAgentRows } from './sidebar-agent-dismissals'
 import { buildSidebarAgentList } from './sidebar-agent-list'
-import { selectRaProjectState } from './ra-project-rows'
+import { selectLiveSidebarAgents, selectRaProjectState } from './ra-project-rows'
 import { readSidebarAgentRows } from './use-sidebar-agent-rows'
 import { buildSidebarAgentTree, projectSidebarAgentTree } from './sidebar-agent-tree'
 
-function agent(
-  id: string,
-  state: DashboardAgentRow['state'],
-  parent?: string
-): DashboardAgentRow {
+function agent(id: string, state: DashboardAgentRow['state'], parent?: string): DashboardAgentRow {
   return {
     paneKey: `${id}:pane`,
     agentType: 'codex',
@@ -53,6 +49,53 @@ function tree(rows: DashboardAgentRow[], acknowledgedAgentsByPaneKey = {}) {
 
 // RA: status and acknowledgement changes cannot regroup or reorder the hierarchy.
 describe('sidebar agent tree', () => {
+  it.each(['launch', 'pending', 'dispatched', 'completed'] as const)(
+    'nests one unreported Antigravity worker during %s',
+    (phase) => {
+      const state = createTestStore().getState()
+      const parent = agent('parent', 'working')
+      const worker = agent('worker', 'working')
+      const paneKey = 'worker:11111111-1111-4111-8111-111111111111'
+      const { rows, inputs } = readSidebarAgentRows({
+        ...state,
+        ptyIdsByTabId: { worker: ['pty'] },
+        tabsByWorktree: {
+          'workspace-worker': [
+            { ...worker.tab, title: 'worker-task_123', launchAgent: 'antigravity' }
+          ]
+        },
+        runtimeAgentOrchestrationByPaneKey: {
+          [paneKey]: {
+            ...(phase === 'launch' ? {} : { dispatchId: 'ctx_1', dispatchStatus: phase }),
+            taskTitle: 'Check the diff',
+            parentPaneKey: parent.paneKey
+          }
+        }
+      })
+      expect(selectLiveSidebarAgents({ inputs, rows }).map((row) => row.paneKey)).toEqual([paneKey])
+      const result = tree([parent, ...rows])
+      expect(result.childrenByParentPaneKey.get('parent:pane')?.map((row) => row.paneKey)).toEqual([
+        paneKey
+      ])
+      const list = buildSidebarAgentList(
+        result,
+        inputs,
+        selectRaProjectState(state),
+        new Map(),
+        [],
+        {}
+      )
+      expect(list.filter((row) => row.tab.id === 'worker')).toMatchObject([
+        {
+          id: paneKey,
+          title: 'Check the diff',
+          agentType: 'antigravity',
+          dotState: phase === 'completed' ? 'done' : 'unverifiable'
+        }
+      ])
+    }
+  )
+
   it('nests a multilevel tree across workspace boundaries without repeating children', () => {
     const parent = agent('parent', 'done')
     const child = agent('child', 'working', 'parent')
@@ -85,7 +128,7 @@ describe('sidebar agent tree', () => {
     child.entry.state = child.state = 'blocked'
     child.entry.stateStartedAt = 90_000
     parent.entry.state = parent.state = 'working'
-    expect(tree([...rows].reverse()).rootRows).toEqual([parent, question])
+    expect(tree(rows.toReversed()).rootRows).toEqual([parent, question])
     expect(tree(rows).childrenByParentPaneKey.get(parent.paneKey)).toEqual([olderChild, child])
   })
 
@@ -101,17 +144,27 @@ describe('sidebar agent tree', () => {
     const worker = agent('worker', 'working', 'gone')
     const state = createTestStore().getState()
     const inputs = readSidebarAgentRows(state).inputs
-    const list = () => buildSidebarAgentList(
-      tree([worker]),
-      { ...inputs, tabsByWorktree: { 'workspace-worker': [worker.tab] }, dismissed: useDismissedAgentRows.getState() },
-      selectRaProjectState(state), new Map(), [], {}
-    )
+    const list = () =>
+      buildSidebarAgentList(
+        tree([worker]),
+        {
+          ...inputs,
+          tabsByWorktree: { 'workspace-worker': [worker.tab] },
+          dismissed: useDismissedAgentRows.getState()
+        },
+        selectRaProjectState(state),
+        new Map(),
+        [],
+        {}
+      )
     const ghost = list().find((row) => row.closed)!
     expect(ghost.tab.id).toBe('worker')
     closeAgentRow(ghost)
     const rows = list()
     const visible = projectSidebarAgentTree(
-      rows, new Map(rows.map((row) => [row.id, row])), new Map([['worker:pane', 'closed-parent:gone']])
+      rows,
+      new Map(rows.map((row) => [row.id, row])),
+      new Map([['worker:pane', 'closed-parent:gone']])
     )
     expect(visible.roots.map((row) => row.id)).toEqual(['worker:pane'])
   })
@@ -121,11 +174,15 @@ describe('sidebar agent tree', () => {
     retained.rowSource = 'retained'
     const state = createTestStore().getState()
     const inputs = readSidebarAgentRows(state).inputs
-    const list = () => buildSidebarAgentList(
-      tree([retained]),
-      { ...inputs, dismissed: useDismissedAgentRows.getState() },
-      selectRaProjectState(state), new Map(), [], {}
-    )
+    const list = () =>
+      buildSidebarAgentList(
+        tree([retained]),
+        { ...inputs, dismissed: useDismissedAgentRows.getState() },
+        selectRaProjectState(state),
+        new Map(),
+        [],
+        {}
+      )
     closeAgentRow(list()[0])
     expect(list()).toEqual([])
   })
@@ -135,23 +192,32 @@ describe('sidebar agent tree', () => {
     const first = agent('first', 'blocked', 'second')
     const second = agent('second', 'working', 'first')
     const result = tree([orphan, first, second])
-    expect(result.rootRows.map((row) => row.paneKey)).toEqual(['closed-parent:missing', first.paneKey, second.paneKey])
+    expect(result.rootRows.map((row) => row.paneKey)).toEqual([
+      'closed-parent:missing',
+      first.paneKey,
+      second.paneKey
+    ])
     expect(result.childrenByParentPaneKey.get('closed-parent:missing')).toEqual([orphan])
     expect(result.closedParentPaneKeys.has('closed-parent:missing')).toBe(true)
   })
 
   // RA: all lifecycle states share one stable tree, including after a parent's turn ends.
-  it.each(['working', 'done', 'idle', 'blocked', 'waiting'] as const)('keeps a %s helper under a finished parent', (state) => {
-    const parent = agent('parent', 'done')
-    const child = agent('child', state, 'parent')
-    expect(tree([parent, child]).rootRows).toEqual([parent])
-    expect(tree([parent, child]).childrenByParentPaneKey.get(parent.paneKey)).toEqual([child])
-  })
+  it.each(['working', 'done', 'idle', 'blocked', 'waiting'] as const)(
+    'keeps a %s helper under a finished parent',
+    (state) => {
+      const parent = agent('parent', 'done')
+      const child = agent('child', state, 'parent')
+      expect(tree([parent, child]).rootRows).toEqual([parent])
+      expect(tree([parent, child]).childrenByParentPaneKey.get(parent.paneKey)).toEqual([child])
+    }
+  )
 
   it('keeps three orchestrators and their helpers separate, including a nested orchestrator', () => {
     const roots = ['a', 'b', 'c'].map((id) => agent(id, 'idle'))
-    const children = roots.flatMap((root) => [agent(`${root.tab.id}-1`, 'working', root.tab.id),
-      agent(`${root.tab.id}-2`, 'done', root.tab.id)])
+    const children = roots.flatMap((root) => [
+      agent(`${root.tab.id}-1`, 'working', root.tab.id),
+      agent(`${root.tab.id}-2`, 'done', root.tab.id)
+    ])
     const grandchild = agent('nested', 'blocked', 'b-1')
     const result = tree([...roots, ...children, grandchild])
     expect(result.rootRows).toEqual(roots)
@@ -182,10 +248,15 @@ describe('sidebar agent tree', () => {
   it('restores several closed ancestors from main-owned lineage after restart', () => {
     const child = agent('child', 'working')
     child.entry.orchestration = { parentPaneKey: 'middle:pane', parentTitle: 'Middle task' }
-    const result = buildSidebarAgentTree([child], {
-      agentStatusByPaneKey: { [child.paneKey]: child.entry },
-      retainedAgentsByPaneKey: {}, acknowledgedAgentsByPaneKey: {}
-    }, { 'middle:pane': { parentPaneKey: 'parent:pane', parentTitle: 'Parent task' } })
+    const result = buildSidebarAgentTree(
+      [child],
+      {
+        agentStatusByPaneKey: { [child.paneKey]: child.entry },
+        retainedAgentsByPaneKey: {},
+        acknowledgedAgentsByPaneKey: {}
+      },
+      { 'middle:pane': { parentPaneKey: 'parent:pane', parentTitle: 'Parent task' } }
+    )
     expect(result.rootRows.map((row) => row.paneKey)).toEqual(['parent:pane'])
     expect(result.childrenByParentPaneKey.get('parent:pane')?.[0].paneKey).toBe('middle:pane')
     expect(result.childrenByParentPaneKey.get('middle:pane')).toEqual([child])

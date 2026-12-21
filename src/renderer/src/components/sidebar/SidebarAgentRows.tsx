@@ -165,7 +165,11 @@ export function SidebarAgentRows({
                   .map((row) => row.tab.id)
               )
               for (const row of allFinished ?? finished) {
-                closeAgentRow({ ...row, onlySettledPane: busy.has(row.tab.id) })
+                closeAgentRow({
+                  ...row,
+                  clearFinished: true,
+                  onlySettledPane: busy.has(row.tab.id)
+                })
                 if (!row.dismissOnly) {
                   busy.add(row.tab.id)
                 }

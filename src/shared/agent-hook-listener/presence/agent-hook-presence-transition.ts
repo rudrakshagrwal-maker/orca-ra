@@ -211,7 +211,11 @@ function transitionHookPresence(
         ? {
             ...incoming,
             payload: previous?.payload ?? incoming.payload,
-            agentPresence: { ...owner, ended: true }
+            agentPresence: {
+              ...owner,
+              ended: true,
+              ...(incoming.agentPresence?.endedByUser ? { endedByUser: true as const } : {})
+            }
           }
         : undefined
     }

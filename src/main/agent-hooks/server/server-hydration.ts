@@ -97,6 +97,14 @@ export abstract class AgentHookServerHydration extends AgentHookServerTabCleanup
           : { ...(rawEntry as Record<string, unknown>), paneKey: resolvedPaneKey }
       const entry = sanitizeHydratedEntry(resolvedPaneKey, rawResolvedEntry)
       if (entry && entry.receivedAt >= ttlCutoff) {
+        if (
+          entry.providerSessionOnly &&
+          rawResolvedEntry &&
+          'resumeLaunch' in rawResolvedEntry &&
+          rawResolvedEntry.resumeLaunch === true
+        ) {
+          entry.observation = this.stampObservation(entry, 'launch', entry.receivedAt)
+        }
         const launchTokenHash = readPersistedLaunchTokenHash(rawResolvedEntry)
         if (launchTokenHash) {
           this.hydratedLaunchTokenHashByPaneKey.set(resolvedPaneKey, launchTokenHash)

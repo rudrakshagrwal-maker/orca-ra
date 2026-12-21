@@ -35,7 +35,7 @@ export class RuntimeAgentOrchestrationProjection extends UpstreamAgentOrchestrat
     }
     return context?.parentTerminalHandle || context?.parentPaneKey
       ? context
-      : { ...context, ...parent }
+      : { ...parent, ...context }
   }
 
   // RA: Merge launch ancestry after dispatch attention; never invent task/dispatch IDs.
@@ -62,7 +62,7 @@ export class RuntimeAgentOrchestrationProjection extends UpstreamAgentOrchestrat
       if (!context?.parentTerminalHandle && !context?.parentPaneKey) {
         const launchParent = this.launchParentContext(handle, parent)
         if (launchParent && launchParent.parentPaneKey !== paneKey) {
-          contexts[paneKey] = { ...context, ...launchParent }
+          contexts[paneKey] = { ...launchParent, ...context }
         }
       }
     }
@@ -85,6 +85,7 @@ export class RuntimeAgentOrchestrationProjection extends UpstreamAgentOrchestrat
     const parentPaneKey =
       parent.parentPaneKey ?? this.lineageDeps.getPaneKey(parent.parentTerminalHandle)
     return {
+      ...parent.workerDisplay,
       parentTerminalHandle: parent.parentTerminalHandle,
       ...(parentPaneKey ? { parentPaneKey } : {}),
       // RA: preserve a useful label when the parent tab is closed.

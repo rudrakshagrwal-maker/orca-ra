@@ -99,6 +99,12 @@ describe('federated worker release ownership', () => {
     await expect(
       call('orchestration.workerKeepOpen', 'ctx_kept', { paneKey: PANE_KEY, keep: true })
     ).resolves.toEqual({ autoClose: { kept: true } })
+    await expect(call('orchestration.federationStop', 'ctx_kept')).resolves.toMatchObject({
+      alreadySettled: true,
+      keptOpen: true,
+      processAction: 'none',
+      warning: 'Worker terminal retained: user_kept'
+    })
     await expect(call('orchestration.federationRelease', 'ctx_kept')).resolves.toMatchObject({
       state: 'retained',
       reason: 'user_kept',

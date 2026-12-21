@@ -29,6 +29,7 @@ export function seedResumeLaunchIdentityFromSpawn(args: {
   }
   seedResumeLaunchIdentity({
     ...args,
+    wslDistro: args.result.wslDistro,
     paneKey: args.paneKey,
     launchedAt: args.launchedAt.getTime()
   })
@@ -37,6 +38,7 @@ export function seedResumeLaunchIdentityFromSpawn(args: {
 /** Seed resumes typed into existing shell panes, including phone Session History; callers exclude SSH. */
 export function seedResumeLaunchIdentity(args: {
   paneKey: string
+  wslDistro?: string | null
   launchAgent: unknown
   resumeProviderSession: unknown
   worktreeId: unknown
@@ -54,6 +56,7 @@ export function seedResumeLaunchIdentity(args: {
   agentHookServer.recordLaunchResumeIdentity({
     paneKey: args.paneKey,
     ...(typeof args.worktreeId === 'string' ? { worktreeId: args.worktreeId } : {}),
+    wslDistro: args.wslDistro,
     agentType: agent,
     providerSession,
     launchedAt: args.launchedAt

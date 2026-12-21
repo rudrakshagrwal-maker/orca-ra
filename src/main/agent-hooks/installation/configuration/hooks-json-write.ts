@@ -1,3 +1,5 @@
+import { isBlankFileContent } from './hooks-json-read'
+import { renameFileWithWindowsRetry } from '../../../../shared/windows-retry-file-operations'
 import {
   existsSync,
   mkdirSync,
@@ -5,7 +7,6 @@ import {
   statSync,
   writeFileSync,
   chmodSync,
-  renameSync,
   unlinkSync
 } from 'node:fs'
 
@@ -35,15 +36,9 @@ export function writeHooksJson(
       ? statSync(writePath).mode & 0o777
       : options?.defaultMode
 
-  // Identical reinstalls must not rotate away the last recoverable backup.
-  if (existsSync(writePath)) {
-    try {
-      if (readFileSync(writePath, 'utf-8') === serialized) {
-        return
-      }
-    } catch {
-      // Retry through the write path after a failed read.
-    }
+  const existing = existsSync(writePath) ? readFileSync(writePath, 'utf-8') : null
+  if (existing === serialized) {
+    return
   }
 
   try {
@@ -55,10 +50,18 @@ export function writeHooksJson(
       chmodSync(tmpPath, existingMode)
     }
     // Keep one prior version for recovery from a bad merge.
-    if (existsSync(writePath)) {
+    if (existing !== null && !isBlankFileContent(existing)) {
       writeRollingFileBackup(writePath, `${writePath}.bak`)
     }
-    renameSync(tmpPath, writePath)
+    if (
+      !renameFileWithWindowsRetry(
+        tmpPath,
+        writePath,
+        () => (existsSync(writePath) ? readFileSync(writePath, 'utf-8') : null) === existing
+      )
+    ) {
+      throw new Error('Hook configuration changed during write')
+    }
   } finally {
     if (existsSync(tmpPath)) {
       try {

@@ -1,6 +1,5 @@
 import type { WorkerStopReceipt } from '../../../../../../shared/orchestration/workers/orchestration-worker-stop-receipt'
 import type { OrcaRuntimeService } from '../../../../orca-runtime'
-import { refuseStopWhileKeptOpen } from '../../../../orchestration/db/worker-terminal/worker-terminal-user-keep'
 import {
   completeWorkerTerminalRelease,
   type WorkerReleaseReceipt
@@ -15,7 +14,6 @@ export async function stopSettledWorker(
   if (state !== 'succeeded' && state !== 'failed') {
     return settledReceipt(dispatchId, state)
   }
-  refuseStopWhileKeptOpen(db, dispatchId)
   const requested = db.requestWorkerTerminalRelease(dispatchId)
   if (requested.disposition !== 'requested') {
     return settledReceipt(dispatchId, state, {
@@ -48,6 +46,7 @@ export function settledReceipt(
     ...(uncertain || release?.lastError
       ? { lastError: release?.lastError ?? 'The worker terminal close is unconfirmed.' }
       : {}),
+    ...(release?.reason === 'user_kept' ? { keptOpen: true } : {}),
     ...(release?.reason ? { warning: `Worker terminal retained: ${release.reason}` } : {})
   }
 }

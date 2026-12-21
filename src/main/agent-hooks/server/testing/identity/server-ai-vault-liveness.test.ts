@@ -8,7 +8,7 @@ import { AgentHookServer } from '../../agent-hook-server'
 const PANE = makePaneKey('external-live', '11111111-1111-4111-8111-111111111111')
 const PROVIDER_SESSION = { key: 'session_id' as const, id: 'session-live' }
 
-function seedLocalIdentity(server: AgentHookServer): void {
+function seedIdentity(server: AgentHookServer, connectionId: string | null): void {
   server.ingestRemote(
     {
       paneKey: PANE,
@@ -19,18 +19,25 @@ function seedLocalIdentity(server: AgentHookServer): void {
   )
   server.ingestTerminalStatus({
     paneKey: PANE,
-    connectionId: null,
+    connectionId,
     payload: { state: 'working', prompt: 'test', agentType: 'gemini' }
   })
 }
 
 describe('AgentHookServer AI Vault liveness identity', () => {
+  it('keeps a remote chat separate from a local terminal on the same pane', () => {
+    const server = new AgentHookServer()
+    seedIdentity(server, null)
+    expect(server.getStatusSnapshotForPane(PANE)[0]).toMatchObject({ connectionId: null })
+    expect(server.getStatusSnapshotForPane(PANE)[0]?.providerSession).toBeUndefined()
+  })
+
   it('hydrates dismissed provider identity without reviving visible status', async () => {
     const userDataPath = await mkdtemp(join(tmpdir(), 'orca-ai-vault-liveness-'))
     const first = new AgentHookServer()
     try {
       await first.start({ env: 'production', userDataPath })
-      seedLocalIdentity(first)
+      seedIdentity(first, 'seed-connection')
       first.dropStatusEntry(PANE)
       first.flushStatusPersistSync()
       first.stop()

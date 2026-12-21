@@ -19,12 +19,29 @@ type Sources = {
   places: PaletteRow[]
   commands: PaletteRow[]
   projects: PaletteRow[]
-  tabs: PaletteRow[]
+  tabs: (PaletteRow & { worker?: boolean; agentId?: string })[]
   agents: PaletteRow[]
   snapshot?: TaskSnapshot
   openTask: (task: OpenTask | CompletedTask) => void
   run: (task: OpenTask, agent: 'codex' | 'agy' | 'claude') => unknown
   add: (text: string) => unknown
+}
+
+export function paletteTitle(title: string) {
+  return title.startsWith('worker-task_') ? 'Worker' : title
+}
+
+export function paletteTab(
+  label: string,
+  worker: boolean,
+  row?: { title: string; agentType?: string; agent?: { paneKey: string } }
+) {
+  const title = row?.agent || row?.agentType ? row.title : label
+  return {
+    title: paletteTitle(title),
+    worker: worker || label.startsWith('worker-task_') || title.startsWith('worker-task_'),
+    agentId: row?.agent?.paneKey
+  }
 }
 
 // RA: keep the task above its actions so Enter cannot start the first match by accident.
@@ -36,7 +53,7 @@ export function commandResults(input: string, sources: Sources) {
       groups.push({ heading, rows })
     }
   }
-  const match = (rows: PaletteRow[]) =>
+  const match = <T extends PaletteRow>(rows: T[]) =>
     query
       ? rows
           .map((row) => ({ row, score: defaultFilter(row.title, query, row.keywords) }))
@@ -44,14 +61,23 @@ export function commandResults(input: string, sources: Sources) {
           .sort((a, b) => b.score - a.score)
           .map(({ row }) => row)
       : rows
+  const agents = query ? match(sources.agents) : []
+  const agentIds = new Set(agents.map((row) => row.id))
+  // Prefer the exact pane action when a search also matches its enclosing tab.
+  const tabs = match(sources.tabs)
+    .filter((tab) => (query ? !tab.agentId || !agentIds.has(tab.agentId) : !tab.worker))
+    .slice(0, 5)
+  const projects = new Set([...tabs, ...agents].map((row) => row.hint))
+  const withHints = (rows: PaletteRow[]) =>
+    projects.size > 1 ? rows : rows.map((row) => ({ ...row, hint: undefined }))
+  if (!query) {
+    group('Recent tabs', withHints(tabs))
+  }
   group('Places', match(sources.places))
-  group(
-    query ? 'Open tabs' : 'Recent tabs',
-    (query ? match(sources.tabs) : sources.tabs).slice(0, 5)
-  )
   if (query) {
+    group('Open tabs', withHints(tabs))
     group('Projects', match(sources.projects))
-    group('Live agents', match(sources.agents))
+    group('Live agents', withHints(agents))
     const tasks = [...(sources.snapshot?.open ?? []), ...(sources.snapshot?.completed ?? [])]
     const byId = new Map(tasks.map((task) => [task.id, task]))
     group(

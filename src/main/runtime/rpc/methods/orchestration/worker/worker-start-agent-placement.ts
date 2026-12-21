@@ -21,6 +21,7 @@ import {
 } from './worker-topology'
 import { createWorkerWorktree, type WorkerWorktreeCreationTarget } from './worker-worktree-creation'
 import type { ReopenedWorker, WorkerFollowUp } from './worker-follow-up-placement'
+import { crewTaskDisplay } from '../../../../orchestration/crew/crew-rules'
 import { recordAgentLaunchParent } from '../../../../runtime-agent-launch-parents'
 
 /** Name only the two required fields so untyped worktree accessors cannot introduce any into unions. */
@@ -135,7 +136,9 @@ async function launchWorkerAgent(
         recordAgentLaunchParent(
           args.runtime,
           surface.outcome,
-          args.params.parentTerminalHandle ?? args.params.from
+          args.params.parentTerminalHandle ?? args.params.from,
+          false,
+          crewTaskDisplay(args.db.getTask(args.taskId))
         ),
       runtime: args.runtime,
       intent: {

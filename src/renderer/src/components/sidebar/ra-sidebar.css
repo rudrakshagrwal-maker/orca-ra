@@ -538,11 +538,7 @@
   background: transparent;
 }
 
-.ra-side-list
-  :is(.ra-company-label, .ra-agent-close, .ra-agent-menu):is(
-    :hover,
-    :focus-visible
-  ) {
+.ra-side-list :is(.ra-company-label, .ra-agent-close, .ra-agent-menu):is(:hover, :focus-visible) {
   background: var(--ra-raised);
 }
 
@@ -585,10 +581,10 @@
   align-items: center;
   gap: 2px;
   padding: 0 8px;
-  container-type: inline-size;
 }
 
 .ra-side-foot .ra-awake-button {
+  flex: none;
   width: 26px;
   height: 26px;
   border-radius: var(--radius-md);
@@ -608,8 +604,8 @@
   max-width: 100%;
   min-height: 24px;
   align-items: center;
-  gap: 8px;
-  padding: 0 4px;
+  gap: 4px;
+  padding: 0 2px;
   border-radius: var(--radius-sm);
   white-space: nowrap;
   font-size: 11px;
@@ -641,12 +637,6 @@
 
 .ra-usage-glyph svg path[fill]:not([fill='none']) {
   fill: currentColor;
-}
-
-@container (max-width: 238px) {
-  .ra-usage-name {
-    display: none;
-  }
 }
 
 .ra-usage-details {

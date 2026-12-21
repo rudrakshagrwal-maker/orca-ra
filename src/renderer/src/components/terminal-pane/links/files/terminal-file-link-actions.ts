@@ -1,3 +1,4 @@
+import { backgroundJobsDisabled } from '../../../../../../shared/fork-background-policy'
 import { buildHttpLinkActions } from '@/lib/browser/navigation/http-link-destinations'
 import { openDetectedFilePath } from './terminal-file-open-routing'
 import {
@@ -168,7 +169,9 @@ export function buildFileLinkActions(
       }
     : null
   // Why: eligibility is unknown until the path resolves, so the row may still be refused then.
+  const editorOff = backgroundJobsDisabled()
   const openInGroupRow =
+    !editorOff &&
     !deps.omitOpenInNewTab &&
     !worktreeRoot &&
     fileContext.sourceHostResolved &&
@@ -195,26 +198,28 @@ export function buildFileLinkActions(
           undefined,
           t
         )
-      : {
-          primary: {
-            label: worktreeRoot
-              ? t(
-                  'auto.components.terminal.pane.TerminalLinkActionPopover.switchWorkspace',
-                  'Switch workspace'
-                )
-              : looksLikeFolder
+      : editorOff && systemDefaultRow && !worktreeRoot
+        ? { primary: systemDefaultRow }
+        : {
+            primary: {
+              label: worktreeRoot
                 ? t(
-                    'auto.components.terminal.pane.TerminalLinkActionPopover.openFolder',
-                    'Open folder'
+                    'auto.components.terminal.pane.TerminalLinkActionPopover.switchWorkspace',
+                    'Switch workspace'
                   )
-                : t(
-                    'auto.components.terminal.pane.TerminalLinkActionPopover.openFile',
-                    'Open file'
-                  ),
-            run: () => openDetectedFilePath(filePath, line, column, deps)
-          },
-          ...(systemDefaultRow ? { alternate: systemDefaultRow } : {})
-        }
+                : looksLikeFolder
+                  ? t(
+                      'auto.components.terminal.pane.TerminalLinkActionPopover.openFolder',
+                      'Open folder'
+                    )
+                  : t(
+                      'auto.components.terminal.pane.TerminalLinkActionPopover.openFile',
+                      'Open file'
+                    ),
+              run: () => openDetectedFilePath(filePath, line, column, deps)
+            },
+            ...(systemDefaultRow ? { alternate: systemDefaultRow } : {})
+          }
   return {
     destination: mappedPath,
     kind: worktreeRoot ? 'workspace' : 'file',

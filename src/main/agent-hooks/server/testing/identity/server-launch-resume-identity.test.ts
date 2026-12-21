@@ -89,6 +89,76 @@ describe('a resume launch seeds the pane identity', () => {
     expect(row).toMatchObject({ state: 'working', providerSession: RESUMED })
   })
 
+  it.each(['working', 'done'] as const)(
+    'does not attach a departed session to a new %s report',
+    async (state) => {
+      const server = await startServer()
+      await postHookEvent(
+        server,
+        buildBody({ hook_event_name: 'UserPromptSubmit', session_id: 'departed', prompt: 'first' }),
+        '/hook/codex'
+      )
+      server.reconcileEndedProcessForPaneKeys([PANE], { preserveResumeIdentity: true })
+      expect(server.getStatusSnapshotForPane(PANE)[0]).toMatchObject({
+        providerSessionOnly: true,
+        providerSession: { id: 'departed' }
+      })
+      server.ingestTerminalStatus({
+        paneKey: PANE,
+        origin: 'process',
+        payload: { state, prompt: '', agentType: 'codex' }
+      })
+      expect(server.getStatusSnapshotForPane(PANE)[0]?.providerSession).toBeUndefined()
+    }
+  )
+
+  it('seeds the WSL relay for a resumed Codex pane', async () => {
+    const server = await startServer()
+    const launch = {
+      paneKey: PANE,
+      agentType: 'codex',
+      providerSession: RESUMED,
+      launchedAt: Date.now(),
+      wslDistro: 'Ubuntu'
+    }
+    server.recordLaunchResumeIdentity(launch)
+    server.stop()
+    servers.length = 0
+    const restarted = await startServer()
+    expect(restarted.getStatusSnapshotForPane(PANE)[0]).toMatchObject({
+      observation: { origin: 'launch' },
+      connectionId: 'wsl:Ubuntu',
+      providerSession: RESUMED
+    })
+  })
+
+  it.each(['Ubuntu', 'Debian'])(
+    'keeps a WSL chat only for its own PTY distro (%s)',
+    async (wslDistro) => {
+      const server = await startServer()
+      server.recordLaunchResumeIdentity({
+        paneKey: PANE,
+        agentType: 'codex',
+        providerSession: RESUMED,
+        launchedAt: Date.now(),
+        wslDistro: 'Ubuntu'
+      })
+      server.ingestTerminalStatus({
+        paneKey: PANE,
+        ptyId: 'pty',
+        wslDistro,
+        connectionId: null,
+        payload: { state: 'working', prompt: 'running', agentType: 'codex' }
+      })
+      const [row] = server.getStatusSnapshotForPane(PANE)
+      if (wslDistro === 'Ubuntu') {
+        expect(row).toMatchObject({ connectionId: 'wsl:Ubuntu', providerSession: RESUMED })
+      } else {
+        expect(row?.providerSession).toBeUndefined()
+      }
+    }
+  )
+
   it('keeps the seeded identity when terminal evidence starts the first turn', async () => {
     const server = await startServer()
     server.recordLaunchResumeIdentity({
@@ -106,6 +176,24 @@ describe('a resume launch seeds the pane identity', () => {
       state: 'working',
       providerSession: RESUMED
     })
+  })
+
+  it('retires a resume seed when Codex exits before its first hook', async () => {
+    const server = await startServer()
+    server.recordLaunchResumeIdentity({
+      paneKey: PANE,
+      agentType: 'codex',
+      providerSession: RESUMED,
+      launchedAt: Date.now()
+    })
+    server.reconcileEndedProcessForPaneKeys([PANE], { preserveResumeIdentity: true })
+    expect(server.getStatusSnapshotForPane(PANE)[0]?.providerSession).toEqual(RESUMED)
+    server.ingestTerminalStatus({
+      paneKey: PANE,
+      origin: 'process',
+      payload: { state: 'working', prompt: '', agentType: 'codex' }
+    })
+    expect(server.getStatusSnapshotForPane(PANE)[0]?.providerSession).toBeUndefined()
   })
 
   it('keeps the seeded identity across a host restart', async () => {
@@ -127,5 +215,22 @@ describe('a resume launch seeds the pane identity', () => {
         providerSessionOnly: true
       })
     ])
+    expect(restarted.getStatusSnapshotForPane(PANE)[0]?.observation?.origin).toBe('launch')
+    const observed = vi.fn()
+    restarted.subscribeEnrichedStatus(observed)
+    restarted.recordLaunchResumeIdentity({
+      paneKey: PANE,
+      worktreeId: 'wt-1',
+      agentType: 'codex',
+      providerSession: RESUMED,
+      launchedAt: Date.now() + 1
+    })
+    expect(observed).toHaveBeenCalledWith(
+      expect.objectContaining({
+        paneKey: PANE,
+        providerSessionOnly: true,
+        providerSession: RESUMED
+      })
+    )
   })
 })

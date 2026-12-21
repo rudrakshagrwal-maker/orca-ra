@@ -19,6 +19,7 @@ export type OpenTask = TaskIdentity & {
   added: string
   files: string[]
   notes?: string
+  tags?: string[]
 }
 
 export type CompletedTask = TaskIdentity & { completedAt: string }
@@ -38,8 +39,18 @@ export function taskProject(task: Pick<TaskIdentity, 'project' | 'company'>): st
   return task.project?.trim() || taskProjects[task.company]
 }
 
+export function hasTaskGate(task: OpenTask): boolean {
+  return task.tags?.some((tag) => tag.toLowerCase() === 'gate') ?? false
+}
+
 export function canRunTask(task: OpenTask | CompletedTask): task is OpenTask {
-  return 'state' in task && task.state === 'todo' && task.owner !== 'RA' && !task.blocked_on.trim()
+  return (
+    'state' in task &&
+    task.state === 'todo' &&
+    task.owner !== 'RA' &&
+    !task.blocked_on.trim() &&
+    !hasTaskGate(task)
+  )
 }
 
 export const DEFAULT_STARTUP_TASK_AGENT_LIMIT = 2
@@ -99,30 +110,61 @@ export type Idea = {
   context: string
   label: { bucket?: string; why?: string } | null
 }
-export type IdeaAction =
-  | { command: 'add'; text: string; project: TaskFilter }
-  | { command: 'make-task'; id: string; text: string; company: TaskCompany; project: TaskFilter }
-  | { command: 'park' | 'kill' | 'reopen'; id: string }
+export type PlanTask = OpenTask & {
+  lane: string
+  tags: string[]
+  last_note: string
+  due_soon: boolean
+  label: Idea['label']
+}
+export type PlanIdea = Idea & { lane: string; revisit: string }
+export type PlansPage = { tasks: PlanTask[]; ideas: PlanIdea[]; completed: CompletedTask[] }
+export type PlanChange =
+  | { route: 'task/quick' | 'seed/add'; text: string }
+  | {
+      route:
+        | 'page/today'
+        | 'page/later'
+        | 'page/keep'
+        | 'page/agent'
+        | 'page/done'
+        | 'page/drop'
+        | 'page/approve'
+        | 'page/block'
+      id: string
+      review: ReturnType<typeof reviewedTask>
+      reason?: string
+    }
+  | { route: 'seed/park' | 'seed/reopen' | 'seed/kill'; id: string }
+  | { route: 'seed/make-task'; id: string; mine: true; company: TaskCompany; project?: TaskFilter }
+  | { route: 'idea/label'; id: string; bucket: 'valuable' }
+  | { route: 'undo'; token: string }
+export type PlanResult = { undo?: string; task_id?: string | null; warnings?: string[] }
 
 // RA: compare these fields under the tasks.py lock before acting on a displayed row.
 export function reviewedTask(task: OpenTask) {
-  return [task.task, taskProject(task), task.owner, task.state, task.blocked_on] as const
+  return [
+    task.task,
+    taskProject(task),
+    task.owner,
+    task.state,
+    task.blocked_on,
+    task.tags ?? [],
+    task.due,
+    task.notes ?? ''
+  ] as const
 }
 type Reviewed = { id: string; expect: ReturnType<typeof reviewedTask> }
 export type TaskAction =
-  // RA types only the text; the CLI places company and owner and tags it for Donna's triage.
-  | { command: 'add'; task: string; project?: TaskFilter }
-  | { command: 'note'; id: string; text: string }
+  | { command: 'add'; task: string }
   | (Reviewed & { command: 'start'; agent: TaskAgent; approve: boolean })
-  | (Reviewed & { command: 'block'; reason: string })
-  | (Reviewed & { command: 'unblock'; answer: string })
-  | (Reviewed & { command: 'done' })
 
 export type RaTasksApi = {
   handoff: (repoId: string, enabled?: boolean) => Promise<boolean>
   getSnapshot: () => Promise<TaskSnapshot>
   getIdeas: () => Promise<Idea[]>
-  changeIdea: (action: IdeaAction) => Promise<void>
+  getPage: () => Promise<PlansPage>
+  changePage: (action: PlanChange) => Promise<PlanResult>
   claimStartup: () => Promise<RaStartupTasks | null>
   canStartAgent: () => Promise<boolean>
   run: (action: TaskAction) => Promise<void>

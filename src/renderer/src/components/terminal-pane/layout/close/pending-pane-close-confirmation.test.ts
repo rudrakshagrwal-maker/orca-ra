@@ -6,6 +6,37 @@ import type { PtyRunningWorkProbe } from '../../../../../../shared/terminal/pty/
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../../../shared/layout-owner-switch'
 
 beforeEach(() => vi.clearAllMocks())
+
+it('the pane header stops only its worker and waits for the host leaf notice', async () => {
+  const p = await preparePendingSplitClose()
+  Object.assign(p.state, {
+    runtimeAgentOrchestrationByPaneKey: {
+      [`${p.tabId}:${p.leafId}`]: { dispatchId: 'target', dispatchStatus: 'dispatched' },
+      [`${p.tabId}:${p.siblingLeafId}`]: { dispatchId: 'sibling', dispatchStatus: 'dispatched' }
+    }
+  })
+  const rpc = await import('@/runtime/rpc/calls/runtime-rpc-call')
+  const stop = vi.spyOn(rpc, 'callRuntimeRpc').mockResolvedValueOnce({
+    dispatchId: 'target',
+    state: 'stopped',
+    processAction: 'closed_agent_terminal'
+  })
+  const { useRunningTerminalCloseConfirmStore } =
+    await import('@/store/slices/tabs/closing/running-terminal-close-confirm')
+  p.actions.handleRequestClosePane(1)
+  expect(stop).not.toHaveBeenCalled()
+  useRunningTerminalCloseConfirmStore.getState().confirmRunningTerminalClose()
+  await flushPtySideEffects()
+  expect(stop).toHaveBeenCalledExactlyOnceWith({ kind: 'local' }, 'orchestration.workerStop', {
+    dispatch: 'target'
+  })
+  expect(p.sentPaneCloses()).toEqual([])
+  expect(p.controller.onCloseTab).not.toHaveBeenCalled()
+  expect(window.api.pty.kill).not.toHaveBeenCalled()
+  p.spawn.resolve({ id: 'pty-restored', isReattach: true })
+  await p.connecting
+  p.transport.detach?.({ preserveExitObserver: false })
+})
 afterEach(() => vi.useRealTimers())
 
 async function prepare(remote = false, requestedPtyId?: string) {

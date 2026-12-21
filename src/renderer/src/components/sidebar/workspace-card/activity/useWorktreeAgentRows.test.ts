@@ -89,6 +89,21 @@ function makeSplitPaneLayout(firstLeafId: string, secondLeafId: string): Termina
 }
 
 describe('buildWorktreeAgentRows', () => {
+  it('settles a hookless agy worker despite its last working title', () => {
+    const rows = buildWorktreeAgentRows({
+      tabs: [makeTab('tab-1', { title: '\u280b agy', launchAgent: 'antigravity', ptyId: 'pty' })],
+      entries: [],
+      retained: [],
+      ptyIdsByTabId: { 'tab-1': ['pty'] },
+      terminalLayoutsByTabId: { 'tab-1': makeSinglePaneLayout(LEAF_ID_1) },
+      runtimeAgentOrchestrationByPaneKey: {
+        [PANE_KEY_1]: { dispatchId: 'ctx', dispatchStatus: 'completed' }
+      },
+      now: 2000
+    })
+    expect(rows).toMatchObject([{ paneKey: PANE_KEY_1, state: 'done', entry: { state: 'done' } }])
+  })
+
   it('drops retained sessions when their tabs are gone', () => {
     expect(
       buildWorktreeAgentRows({
@@ -105,7 +120,13 @@ describe('buildWorktreeAgentRows', () => {
       state: 'working',
       model: 'Opus',
       subagents: [
-        { id: 'b12345678', kind: 'command', agentType: 'antigravity', state: 'working', startedAt: 1100 },
+        {
+          id: 'b12345678',
+          kind: 'command',
+          agentType: 'antigravity',
+          state: 'working',
+          startedAt: 1100
+        },
         { id: 'b87654321', kind: 'command', state: 'working', startedAt: 1200 },
         { id: 'b00000000', state: 'working', startedAt: 1300 }
       ]

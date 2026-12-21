@@ -1,3 +1,4 @@
+import { backgroundJobsDisabled } from '../../../../../../shared/fork-background-policy'
 import { hasBinaryFileExtension } from '../../../../../../shared/file-preview/binary-file-extensions'
 import { filePreviewForPath } from '../../../../../../shared/file-preview/file-preview-kind'
 import { downloadAndOpenRemoteTerminalFile } from './terminal-remote-file-download-open'
@@ -178,7 +179,8 @@ export function openDetectedFilePath(
     const canOpenWithSystemDefault = shouldOpenTerminalFileWithSystemDefault(fileContext)
     const unsupportedBinary =
       hasBinaryFileExtension(mappedFilePath) && filePreviewForPath(mappedFilePath) === null
-    const needsSystemDefault = openWithSystemDefault || unsupportedBinary
+    const editorOff = backgroundJobsDisabled()
+    const needsSystemDefault = openWithSystemDefault || unsupportedBinary || editorOff
     if (explicitGroupRequest && needsSystemDefault) {
       refuseExplicitNonEditorRoute()
       return
@@ -269,6 +271,12 @@ export function openDetectedFilePath(
       return
     }
 
+    if (editorOff) {
+      if (isCurrentRequest()) {
+        deps.onOpenFailure?.({ verdict: 'unavailable' })
+      }
+      return
+    }
     const {
       worktreeId: targetWorktreeId,
       executionHostId: targetExecutionHostId,

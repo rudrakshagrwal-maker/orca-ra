@@ -61,3 +61,18 @@ it('reads the CLI ledger in reverse completion order', () => {
     { id: 'T104', company: 'EV', owner: 'agy', task: 'Review हिंदी | FAQ', completedAt: '09:20:45' }
   ])
 })
+
+it('removes reopened completions and counts only the latest finish', () => {
+  const history = [
+    '09:20:45 · STATE · T104 done · [EV/agy] Check price',
+    '09:21:45 · STATE · T105 dropped · [EV/agy] Check label',
+    '09:22:45 · STATE · T104 reopened · [EV/agy] Check price',
+    '09:23:45 · STATE · T105 reopened · [EV/agy] Check label'
+  ].join('\n')
+  expect(parseTaskCompletionLog(history)).toEqual([])
+  expect(
+    parseTaskCompletionLog(`${history}\n09:24:45 · STATE · T104 done · [EV/agy] Check new price`)
+  ).toEqual([
+    { id: 'T104', company: 'EV', owner: 'agy', task: 'Check new price', completedAt: '09:24:45' }
+  ])
+})

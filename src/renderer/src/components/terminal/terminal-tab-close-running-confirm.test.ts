@@ -48,7 +48,9 @@ vi.mock('@/runtime/hosted-terminals/inspection/runtime-terminal-process-inspecti
 }))
 
 import { useRunningTerminalCloseConfirmStore } from '@/store/slices/tabs/closing/running-terminal-close-confirm'
-import { closeTerminalTab } from './terminal-tab-actions'
+vi.mock('@/runtime/rpc/calls/runtime-rpc-call', () => ({ callRuntimeRpc: vi.fn() }))
+import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import { closeOtherTerminalTabs, closeTerminalTab } from './terminal-tab-actions'
 import { terminalOwnerRows } from './terminal-tab-owner-rows.test-fixture'
 
 const LEAF = '33333333-3333-4333-8333-333333333333'
@@ -57,7 +59,11 @@ const closeTab = vi.fn()
 
 function busyTabState(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
-    settings: { activeRuntimeEnvironmentId: null, confirmClosePinnedTab: true, workerTabsShown: true },
+    settings: {
+      activeRuntimeEnvironmentId: null,
+      confirmClosePinnedTab: true,
+      workerTabsShown: true
+    },
     ...terminalOwnerRows(null),
     tabsByWorktree: { 'wt-1': [{ id: 'tab-busy' }, { id: 'tab-other' }] },
     unifiedTabsByWorktree: {
@@ -119,6 +125,62 @@ describe('closeTerminalTab running-process confirmation', () => {
       store.dismissRunningTerminalClose()
     }
   })
+
+  it.each(['cancel', 'confirm', 'others', 'cancel others'] as const)(
+    'closes a mixed split only after consent: %s',
+    async (action) => {
+      const second = '11111111-1111-4111-8111-111111111111'
+      const state = busyTabState({
+        terminalLayoutsByTabId: {
+          'tab-busy': {
+            root: {
+              type: 'split',
+              first: { type: 'leaf', leafId: LEAF },
+              second: { type: 'leaf', leafId: second }
+            },
+            ptyIdsByLeafId: { [LEAF]: 'pty-busy', [second]: 'pty-shell' }
+          }
+        },
+        ptyIdsByTabId: { 'tab-busy': ['pty-busy', 'pty-shell'] },
+        runtimeAgentOrchestrationByPaneKey: {
+          [`tab-busy:${LEAF}`]: { dispatchId: 'ctx', dispatchStatus: 'dispatched' }
+        }
+      })
+      getStateMock.mockReturnValue(state)
+      vi.mocked(callRuntimeRpc).mockResolvedValue({
+        dispatchId: 'ctx',
+        state: 'stopped',
+        processAction: 'closed_agent_terminal'
+      })
+      if (action.endsWith('others')) {
+        closeOtherTerminalTabs('tab-other', 'wt-1')
+      } else {
+        closeTerminalTab('tab-busy', { reason: 'user' })
+      }
+      await settleProbe()
+      expect(callRuntimeRpc).not.toHaveBeenCalled()
+      expect(visibleRequest()).toBeTruthy()
+      if (action.startsWith('cancel')) {
+        useRunningTerminalCloseConfirmStore.getState().dismissRunningTerminalClose()
+        await settleProbe()
+        expect(callRuntimeRpc).not.toHaveBeenCalled()
+        expect(closeTab).not.toHaveBeenCalled()
+        return
+      }
+      useRunningTerminalCloseConfirmStore.getState().confirmRunningTerminalClose()
+      await settleProbe()
+      expect(callRuntimeRpc).toHaveBeenCalledExactlyOnceWith(
+        { kind: 'local' },
+        'orchestration.workerStop',
+        { dispatch: 'ctx' }
+      )
+      expect(closeTab).toHaveBeenCalledExactlyOnceWith(
+        'tab-busy',
+        expect.objectContaining({ allowWorkerRetirement: true })
+      )
+      expect(visibleRequest()).toBeNull()
+    }
+  )
 
   it('keeps the tab and runs onCancel when the confirmation is dismissed', async () => {
     const onCancel = vi.fn()
@@ -185,7 +247,10 @@ describe('closeTerminalTab running-process confirmation', () => {
     onConfirm()
 
     expect(inspectRuntimeTerminalProcessMock).not.toHaveBeenCalled()
-    expect(closeTab).toHaveBeenCalledWith('tab-busy', { reason: 'user', allowWorkerRetirement: false })
+    expect(closeTab).toHaveBeenCalledWith('tab-busy', {
+      reason: 'user',
+      allowWorkerRetirement: false
+    })
   })
 
   // Only an actual pin prompt supersedes process confirmation; disabling pin confirmation still requires the busy-command prompt.
@@ -207,7 +272,10 @@ describe('closeTerminalTab running-process confirmation', () => {
 
     useRunningTerminalCloseConfirmStore.getState().confirmRunningTerminalClose()
 
-    expect(closeTab).toHaveBeenCalledWith('tab-busy', { reason: 'user', allowWorkerRetirement: false })
+    expect(closeTab).toHaveBeenCalledWith('tab-busy', {
+      reason: 'user',
+      allowWorkerRetirement: false
+    })
   })
 
   it('rejects a pinned tab for a CLI close even when pin confirmation is off', () => {

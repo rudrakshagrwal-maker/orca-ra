@@ -10,7 +10,11 @@ import {
   TASK_COMPANIES,
   TASK_OWNERS,
   taskFilters,
-  type Idea,
+  canApproveTask,
+  canRunTask,
+  reviewedTask,
+  type PlansPage,
+  type PlanResult,
   taskDay,
   type RaStartupTasks,
   type TaskSnapshot
@@ -18,6 +22,10 @@ import {
 import type { GlobalSettings } from '../../shared/global-settings-types'
 import { isTrustedUIRenderer, sendToTrustedUIRenderer } from './ui'
 import {
+  launchTaskOutput,
+  ideaId,
+  pageOutput,
+  changeOutput,
   parseTaskCliOutput,
   parseTaskCompletionLog,
   taskActionOutput,
@@ -52,62 +60,49 @@ const reviewed = {
     line,
     z.enum(TASK_OWNERS),
     z.enum(['doing', 'todo', 'blocked']),
-    z.string().max(8000)
+    z.string().max(8000),
+    z.array(z.string()),
+    z.string(),
+    z.string()
   ])
 }
 const taskAction = z.discriminatedUnion('command', [
-  z.object({
-    command: z.literal('add'),
-    task: line,
-    project: project.optional()
-  }),
-  z.object({ command: z.literal('note'), id: taskId, text: line }),
+  z.object({ command: z.literal('add'), task: line }),
   z.object({
     command: z.literal('start'),
     ...reviewed,
     agent: z.enum(['codex', 'agy', 'claude']),
     approve: z.boolean()
-  }),
-  z.object({ command: z.literal('block'), ...reviewed, reason: line }),
-  z.object({ command: z.literal('unblock'), ...reviewed, answer: line }),
-  z.object({ command: z.literal('done'), ...reviewed })
-])
-
-const ideaId = z.string().regex(/^[a-f0-9]{24}$/)
-const company = z.enum(TASK_COMPANIES)
-const ideaList = z.array(
-  z.object({
-    id: ideaId,
-    title: z.string(),
-    date: z.iso.date(),
-    company,
-    project: project.optional(),
-    status: z.string(),
-    quote: z.string(),
-    first_move: z.string(),
-    task_title: z.string(),
-    context: z.string(),
-    label: z.object({ bucket: z.string().optional(), why: z.string().optional() }).nullable()
   })
-)
-const ideaAction = z.discriminatedUnion('command', [
-  z.object({
-    command: z.literal('add'),
-    text: z
-      .string()
-      .min(1)
-      .max(8000)
-      .regex(/^[^\r\n\0]+$/),
-    project
-  }),
-  z.object({ command: z.literal('make-task'), id: ideaId, company, project, text: line }),
-  z.object({ command: z.enum(['park', 'kill', 'reopen']), id: ideaId })
 ])
-const ideaResult = z.object({
-  status: z.enum(['open', 'parked', 'killed', 'moving']),
-  task_id: taskId.nullable()
-})
-
+const pageChange = z.discriminatedUnion('route', [
+  z.object({ route: z.enum(['task/quick', 'seed/add']), text: line }),
+  z.object({
+    route: z.enum([
+      'page/today',
+      'page/later',
+      'page/agent',
+      'page/keep',
+      'page/done',
+      'page/drop',
+      'page/block',
+      'page/approve'
+    ]),
+    id: taskId,
+    review: reviewed.expect,
+    reason: line.optional()
+  }),
+  z.object({ route: z.enum(['seed/park', 'seed/kill', 'seed/reopen']), id: ideaId }),
+  z.object({
+    route: z.literal('seed/make-task'),
+    id: ideaId,
+    company: z.enum(TASK_COMPANIES),
+    project: project.optional(),
+    mine: z.literal(true)
+  }),
+  z.object({ route: z.literal('idea/label'), id: ideaId, bucket: z.literal('valuable') }),
+  z.object({ route: z.literal('undo'), token: z.string().regex(/^[a-f0-9]{32}$/) })
+])
 function requireTaskWindow(event: IpcMainInvokeEvent, windowsOnly = true): void {
   if (
     !event.senderFrame ||
@@ -124,7 +119,8 @@ function requireTaskWindow(event: IpcMainInvokeEvent, windowsOnly = true): void 
 async function runTaskCli<T>(
   args: string[],
   schema: z.ZodType<T>,
-  startupScript?: string
+  startupScript?: string,
+  input?: string
 ): Promise<T> {
   const script = startupScript ?? taskScript
   if (startupScript === undefined) {
@@ -142,10 +138,11 @@ async function runTaskCli<T>(
       'utf8',
       '-B',
       script,
-      ...(script === ideaScript ? ['ideas'] : ['--json']),
+      ...(script === ideaScript ? ['page'] : ['--json']),
       ...(startupScript === undefined ? ['--store', taskStore] : []),
       ...args
     ],
+    input,
     env: { ...process.env, PYTHONIOENCODING: 'utf-8' },
     timeoutMs: 20_000
   }).catch(() => {
@@ -157,8 +154,7 @@ async function runTaskCli<T>(
   return parseTaskCliOutput(result.stdout, result.code, schema, result.stderr)
 }
 
-async function readTasks(): Promise<TaskSnapshot> {
-  const open = await runTaskCli(['list'], taskListOutput)
+async function readCompleted() {
   const log = await readFile(
     join(tasksDirectory, '_ledger', `${taskDay(Date.now())}-tasks.log`),
     'utf8'
@@ -168,7 +164,12 @@ async function readTasks(): Promise<TaskSnapshot> {
     }
     throw error
   })
-  const completed = parseTaskCompletionLog(log)
+  return parseTaskCompletionLog(log)
+}
+
+async function readTasks(): Promise<TaskSnapshot> {
+  const open = await runTaskCli(['list'], taskListOutput)
+  const completed = await readCompleted()
   const completedIds = new Set(completed.map((task) => task.id))
   return { workspacePath, open: open.filter((task) => !completedIds.has(task.id)), completed }
 }
@@ -188,16 +189,18 @@ export function registerRaTaskHandlers(
   })
   let stopWatch: (() => void) | undefined
   let stopIdeas: (() => void) | undefined
+  let stopLabels: (() => void) | undefined
   let startupClaimed = false
-  app.once('will-quit', () => {
+  function stopWatching() {
     stopWatch?.()
     stopIdeas?.()
-  })
+    stopLabels?.()
+    stopWatch = stopIdeas = stopLabels = undefined
+  }
+  app.once('will-quit', stopWatching)
   ipcMain.handle('raTasks:stopWatching', (event) => {
     requireTaskWindow(event, false)
-    stopWatch?.()
-    stopIdeas?.()
-    stopWatch = stopIdeas = undefined
+    stopWatching()
   })
   ipcMain.handle('raTasks:claimStartup', async (event): Promise<RaStartupTasks | null> => {
     requireTaskWindow(event, false)
@@ -236,67 +239,69 @@ export function registerRaTaskHandlers(
     requireTaskWindow(event, false)
     return readSettings()?.startAgentsOnOpenTasks !== false && freemem() >= MIN_STARTUP_FREE_MEMORY
   })
+  const changed = () => sendToTrustedUIRenderer('raTasks:changed', null)
   ipcMain.handle('raTasks:getSnapshot', (event) => {
     requireTaskWindow(event)
-    stopWatch ??= watchRaTaskFile(taskStore, () => sendToTrustedUIRenderer('raTasks:changed', null))
+    stopWatch ??= watchRaTaskFile(taskStore, changed)
     return readTasks()
   })
-  ipcMain.handle('raTasks:getIdeas', (event): Promise<Idea[]> => {
+  const getPage = async (event: IpcMainInvokeEvent): Promise<PlansPage> => {
     requireTaskWindow(event)
-    stopIdeas ??= watchRaTaskFile(ideaStore, () => sendToTrustedUIRenderer('raTasks:changed', null))
-    return runTaskCli(['list'], ideaList, ideaScript)
-  })
-  ipcMain.handle('raTasks:changeIdea', async (event, raw: unknown) => {
+    stopWatch ??= watchRaTaskFile(taskStore, changed)
+    stopIdeas ??= watchRaTaskFile(ideaStore, changed)
+    stopLabels ??= watchRaTaskFile(
+      join(workspacePath, 'Projects', 'Agents', 'plans', 'labels.json'),
+      changed
+    )
+    await access(taskStore)
+    const page = await runTaskCli([], pageOutput, ideaScript, JSON.stringify({ route: 'list' }))
+    return { ...page, completed: await readCompleted() }
+  }
+  ipcMain.handle('raTasks:getPage', getPage)
+  ipcMain.handle('raTasks:getIdeas', async (event) => (await getPage(event)).ideas)
+
+  // Only main holds the before/after records. A renderer can return the last token once.
+  let undo: z.infer<typeof changeOutput>['entry'] = null
+  let saving = false
+  const changePage = async (event: IpcMainInvokeEvent, raw: unknown): Promise<PlanResult> => {
     requireTaskWindow(event)
-    const { command, ...payload } = ideaAction.parse(raw)
-    await runTaskCli([command, JSON.stringify(payload)], ideaResult, ideaScript)
-  })
+    const action = pageChange.parse(raw)
+    if (saving) {
+      throw new Error('A change is still saving.')
+    }
+    if (action.route === 'undo' && action.token !== undo?.token) {
+      throw new Error('Another change replaced this Undo.')
+    }
+    saving = true
+    try {
+      await Promise.all([access(taskStore), access(ideaStore)])
+      const input = action.route === 'undo' ? { ...action, entry: undo } : action
+      const result = await runTaskCli([], changeOutput, ideaScript, JSON.stringify(input))
+      undo = result.entry
+      return { undo: undo?.token, task_id: result.task_id, warnings: result.warnings }
+    } finally {
+      saving = false
+    }
+  }
+  ipcMain.handle('raTasks:changePage', changePage)
   ipcMain.handle('raTasks:run', async (event, raw: unknown) => {
     requireTaskWindow(event)
-    const parsed = taskAction.safeParse(raw)
-    if (!parsed.success) {
-      throw new Error('Enter a valid task action and keep task text on one line.')
-    }
-    const action = parsed.data
+    const action = taskAction.parse(raw)
     if (action.command === 'add') {
-      const names = {
-        SAFURE: 'SAFURE',
-        EcoValley: 'EV',
-        A2Z: 'A2Z',
-        'Surbhi Sewa': 'SIDE',
-        Tools: 'SETUP',
-        'Side projects': 'SIDE'
-      }
-      const target = action.project === 'Surbhi Sewa' ? ['--project', action.project] : []
-      await runTaskCli(
-        [
-          'add',
-          ...target,
-          '--',
-          action.project ? names[action.project] : 'auto',
-          'auto',
-          action.task
-        ],
-        taskActionOutput
-      )
-    } else if (action.command === 'note') {
-      await runTaskCli(['note', '--', action.id, action.text], taskActionOutput)
-    } else {
-      const args = [action.command, '--expect', JSON.stringify(action.expect)]
-      if (action.command === 'start') {
-        args.push('--agent', action.agent)
-        if (action.approve) {
-          args.push('--approve')
-        }
-      }
-      if (action.command === 'unblock') {
-        args.push(`--answer=${action.answer}`)
-      }
-      args.push('--', action.id)
-      if (action.command === 'block') {
-        args.push(action.reason)
-      }
-      await runTaskCli(args, taskActionOutput)
+      await changePage(event, { route: 'task/quick', text: action.task })
+      return
     }
+    const current = await runTaskCli(['show', action.id], launchTaskOutput)
+    if (JSON.stringify(reviewedTask(current)) !== JSON.stringify(action.expect)) {
+      throw new Error('This task changed. Review it again.')
+    }
+    if (!(action.approve ? canApproveTask(current) : canRunTask(current))) {
+      throw new Error('Review this task before starting an agent.')
+    }
+    const args = ['start', '--expect', JSON.stringify(action.expect), '--agent', action.agent]
+    if (action.approve) {
+      args.push('--approve')
+    }
+    await runTaskCli([...args, '--', action.id], taskActionOutput)
   })
 }

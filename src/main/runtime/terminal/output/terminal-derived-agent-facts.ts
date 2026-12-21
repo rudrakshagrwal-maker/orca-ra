@@ -134,6 +134,7 @@ export abstract class OrcaRuntimeWithCreateTerminalSideEffectCommandCodeDetector
       }
     }
     const targets = this.resolveTerminalAgentStatusTargets(ptyId)
+    const wslDistro = this.wslDistroByPtyId.get(ptyId) ?? this.ptysById.get(ptyId)?.wslDistro
     // Why before the payloads: each row this chunk publishes must already carry the program's
     // latest report, or a reader acting between the two (the 133;D drop) sees a stale facet.
     if (facet !== undefined && this.onTerminalProgramStatusFacet) {
@@ -169,6 +170,7 @@ export abstract class OrcaRuntimeWithCreateTerminalSideEffectCommandCodeDetector
           this.onTerminalAgentStatus({
             ptyId,
             ...target,
+            ...(wslDistro ? { wslDistro } : {}),
             payload,
             ...provenance,
             ...(chunk.programStatusPayloads?.has(payload) ? { fromProgramStatus: true } : {}),

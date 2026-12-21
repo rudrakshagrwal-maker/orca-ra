@@ -228,6 +228,17 @@ afterEach(() => {
 })
 
 describe('reconcileCodexHooks', () => {
+  it('restores a crash-blanked hooks file even if the backup already contains all managed entries', async () => {
+    await start()
+    const installed = readFileSync(hooksPath(), 'utf8')
+    const backup = `${hooksPath()}.bak`
+    writeFileSync(backup, installed)
+    writeFileSync(hooksPath(), Buffer.alloc(512))
+    await reconcileCodexHooks()
+    expect(readFileSync(hooksPath(), 'utf8')).toBe(installed)
+    expect(readFileSync(backup, 'utf8')).toBe(installed)
+  })
+
   it('asks Codex and converts an older build only once PATH is hydrated, with launches waiting on it', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     writeHooks({ Stop: [olderBuildStop()] })

@@ -1,3 +1,4 @@
+import { renameFileWithWindowsRetry } from '../windows-retry-file-operations'
 import { randomBytes } from 'node:crypto'
 import {
   chmodSync,
@@ -6,7 +7,6 @@ import {
   fsyncSync,
   mkdirSync,
   openSync,
-  renameSync,
   rmSync,
   writeFileSync
 } from 'node:fs'
@@ -141,12 +141,10 @@ export function writeSecureFile(
       fsyncFileSync(tmpFile)
     }
     // Recheck after hardening; the check and rename are separate, non-atomic operations.
-    if (options.shouldPublish && !options.shouldPublish()) {
+    if (!renameFileWithWindowsRetry(tmpFile, targetPath, options.shouldPublish)) {
       rmSync(tmpFile, { force: true })
       return false
     }
-    // The rename publishes the staged inode, so its DACL or mode is already the published file's.
-    renameSync(tmpFile, targetPath)
     // Cache only on confirmed success so failures retry; a success also clears the read path's backoff.
     if (restricted) {
       rememberHardenedPath(targetPath, false)

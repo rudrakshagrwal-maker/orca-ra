@@ -1,3 +1,5 @@
+import { isBlankFileContent } from './hooks-json-read'
+import { renameFileWithWindowsRetryAsync } from '../../../../shared/windows-retry-file-operations'
 import { preserveGlobalAgentConfiguration } from '../../../../shared/fork-background-policy'
 import { randomUUID } from 'node:crypto'
 import {
@@ -9,7 +11,6 @@ import {
   stat,
   chmod,
   copyFile,
-  rename,
   rm
 } from 'node:fs/promises'
 import { dirname } from 'node:path'
@@ -31,12 +32,14 @@ export async function writeHooksJsonAsync(
   })
   const writePath = link?.isSymbolicLink() ? await realpath(configPath) : configPath
   const serialized = options?.serialized ?? `${JSON.stringify(config, null, 2)}\n`
-  const original = await readFile(writePath, 'utf8').catch((error: unknown) => {
-    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
-      return null
-    }
-    throw error
-  })
+  const readCurrent = () =>
+    readFile(writePath, 'utf8').catch((error: unknown) => {
+      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+        return null
+      }
+      throw error
+    })
+  const original = await readCurrent()
   if (original === serialized) {
     return
   }
@@ -50,7 +53,7 @@ export async function writeHooksJsonAsync(
     if (process.platform !== 'win32') {
       await chmod(tmp, mode)
     }
-    if (original !== null) {
+    if (original !== null && !isBlankFileContent(original)) {
       const backupLink = await lstat(backup).catch((error: unknown) => {
         if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
           return null
@@ -61,9 +64,17 @@ export async function writeHooksJsonAsync(
         throw new Error(`Refusing to overwrite symlinked backup: ${backup}`)
       }
       await copyFile(writePath, backupTmp)
-      await rename(backupTmp, backup)
+      await renameFileWithWindowsRetryAsync(backupTmp, backup)
     }
-    await rename(tmp, writePath)
+    if (
+      !(await renameFileWithWindowsRetryAsync(
+        tmp,
+        writePath,
+        async () => (await readCurrent()) === original
+      ))
+    ) {
+      throw new Error('Hook configuration changed during write')
+    }
   } finally {
     await Promise.all([rm(tmp, { force: true }), rm(backupTmp, { force: true })])
   }

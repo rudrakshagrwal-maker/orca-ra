@@ -15,8 +15,18 @@ import { openProjectBoardFromUi } from '@/lib/editor/file-operations/open-projec
 import { getIndexedWorktreeMap } from '@/store/slices/worktrees/listing/worktree-catalog-index'
 import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
 import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
-import { activateWorkspaceTabPaletteResult } from '@/lib/workspace/search/tabs/workspace-tab-palette-activation'
-import { commandResults, type PaletteRow } from '@/lib/workspace/search/palette/ra-command-results'
+import {
+  activateWorkspaceTabPaletteResult,
+  paletteLeafExists
+} from '@/lib/workspace/search/tabs/workspace-tab-palette-activation'
+import { isWorkerTab } from './terminal/worker-tab-visibility'
+import {
+  commandResults,
+  paletteTab,
+  paletteTitle,
+  type PaletteRow
+} from '@/lib/workspace/search/palette/ra-command-results'
+import { parsePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
 import { resolveUnifiedTabLabel } from '../../../shared/tab-title-resolution'
 import { buildSidebarAgentList, buildSidebarProjects } from './sidebar/sidebar-agent-list'
 import { readSidebarAgentRows } from './sidebar/use-sidebar-agent-rows'
@@ -32,7 +42,9 @@ function destinations() {
   const state = useAppStore.getState()
   const projectState = selectRaProjectState(state)
   const worktrees = getIndexedWorktreeMap(selectWorktreesByRepo(state))
-  const projects = buildSidebarProjects(projectState, worktrees, []).flatMap((project) => {
+  const sidebarProjects = buildSidebarProjects(projectState, worktrees, [])
+  const projectNames = new Map(sidebarProjects.map(({ id, label }) => [id, label]))
+  const projects = sidebarProjects.flatMap((project) => {
     const target = project.target
     if (!target) {
       return []
@@ -52,14 +64,15 @@ function destinations() {
     { ...inputs, acknowledgedAgentsByPaneKey: state.acknowledgedAgentsByPaneKey },
     inputs.runtimeAgentOrchestrationByPaneKey
   )
-  const agents = buildSidebarAgentList(
+  const sidebar = buildSidebarAgentList(
     tree,
     inputs,
     projectState,
     worktrees,
     [],
     state.sleepingAgentSessionsByPaneKey
-  ).flatMap(({ agent, closed, title, project }) => {
+  )
+  const agents = sidebar.flatMap(({ agent, closed, title, companyId }) => {
     if (!agent || closed || !live.has(agent.paneKey)) {
       return []
     }
@@ -67,8 +80,8 @@ function destinations() {
       {
         id: agent.paneKey,
         taskId: liveTaskId(agent.tab.quickCommandLabel, agent.entry.prompt),
-        title,
-        hint: project,
+        title: paletteTitle(title),
+        hint: projectNames.get(companyId),
         keywords: [agent.agentType],
         select: () =>
           activateWorktreeAgentPane(
@@ -79,34 +92,59 @@ function destinations() {
       }
     ]
   })
+  const byTab = new Map<string, (typeof sidebar)[number]>()
+  const key = (worktree: string, id: string) => `${worktree}\0${id}`
+  for (const row of sidebar) {
+    const pane = row.agent && parsePaneKey(row.agent.activationPaneKey ?? row.agent.paneKey)
+    if (pane && !paletteLeafExists(state, row.tab.id, pane.leafId)) {
+      continue
+    }
+    const id = key(row.tab.worktreeId, row.tab.id)
+    if (!row.closed && row.agent?.rowSource !== 'subagent' && !byTab.has(id)) {
+      byTab.set(id, row)
+    }
+  }
   const tabs = Object.values(state.unifiedTabsByWorktree)
     .flatMap((items) => items ?? [])
     .sort((a, b) => (b.lastFocusedAt ?? b.createdAt) - (a.lastFocusedAt ?? a.createdAt))
-    .map((tab) => ({
-      id: [tab.executionHostId, tab.worktreeId, tab.groupId, tab.id].join(':'),
-      title: resolveUnifiedTabLabel(
+    .map((tab) => {
+      const terminal = tab.contentType === 'terminal' || tab.contentType === 'agent-session'
+      const row = terminal
+        ? (byTab.get(key(tab.worktreeId, tab.entityId)) ?? byTab.get(key(tab.worktreeId, tab.id)))
+        : undefined
+      const leafId =
+        row?.agent && parsePaneKey(row.agent.activationPaneKey ?? row.agent.paneKey)?.leafId
+      const worktree = state.getKnownWorktreeById(tab.worktreeId, tab.executionHostId)
+      const label = resolveUnifiedTabLabel(
         tab,
         state.settings?.tabAutoGenerateTitle === true,
         'Untitled tab'
-      ),
-      hint: state.getKnownWorktreeById(tab.worktreeId, tab.executionHostId)?.displayName,
-      select: () => {
-        const current = useAppStore.getState()
-        const { contentType, worktreeId, executionHostId } = tab
-        if (contentType === 'browser' || contentType === 'simulator') {
-          if (activateAndRevealWorkspace(worktreeId, { executionHostId })) {
-            current.focusGroup(worktreeId, tab.groupId)
-            current.activateTab(tab.id, { worktreeId })
-            current.setActiveTabType(contentType, worktreeId)
+      )
+      return {
+        id: [tab.executionHostId, tab.worktreeId, tab.groupId, tab.id].join(':'),
+        ...(terminal
+          ? paletteTab(label, isWorkerTab(state, tab.worktreeId, tab.id), row)
+          : { title: label }),
+        hint:
+          projectNames.get(worktree?.repoId ?? tab.worktreeId) ?? projectNames.get(tab.worktreeId),
+        select: () => {
+          const current = useAppStore.getState()
+          const { contentType, worktreeId, executionHostId } = tab
+          if (contentType === 'browser' || contentType === 'simulator') {
+            if (activateAndRevealWorkspace(worktreeId, { executionHostId })) {
+              current.focusGroup(worktreeId, tab.groupId)
+              current.activateTab(tab.id, { worktreeId })
+              current.setActiveTabType(contentType, worktreeId)
+            }
+          } else if (
+            activateWorkspaceTabPaletteResult({ ...tab, tabId: tab.id, contentType, leafId })
+              .status === 'failed'
+          ) {
+            toast.error('Tab no longer available.')
           }
-        } else if (
-          activateWorkspaceTabPaletteResult({ ...tab, tabId: tab.id, contentType }).status ===
-          'failed'
-        ) {
-          toast.error('Tab no longer available.')
         }
       }
-    }))
+    })
   const commands: PaletteRow[] = [
     {
       id: 'new',

@@ -5,6 +5,7 @@ vi.mock('electron', () => ({}))
 
 it('publishes live agent counts and the result of acquiring the sleep blocker', () => {
   let holding = false
+  let requested: string | undefined
   const service = new AgentAwakeService({
     blocker: {
       start: vi
@@ -12,7 +13,8 @@ it('publishes live agent counts and the result of acquiring the sleep blocker', 
         .mockImplementationOnce(() => {
           throw new Error('Could not acquire the blocker')
         })
-        .mockImplementation(() => {
+        .mockImplementation((type: string) => {
+          requested = type
           holding = true
           return 1
         }),
@@ -46,6 +48,7 @@ it('publishes live agent counts and the result of acquiring the sleep blocker', 
     service.setStatuses([first])
     expect(publish).toHaveBeenLastCalledWith({ mode: 'auto', active: true, workingAgentCount: 1 })
 
+    expect(requested).toBe('prevent-app-suspension')
     service.setStatuses([])
     expect(service.getStatus()).toEqual({ mode: 'auto', active: false, workingAgentCount: 0 })
     expect(holding).toBe(false)

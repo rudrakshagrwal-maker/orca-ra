@@ -98,13 +98,12 @@ export function SidebarAgentUsage({
               className="ra-usage-summary"
               aria-label={`Usage details: ${readings.map(({ label, window }) => `${label} ${usagePercent(window)}`).join(', ')}`}
             >
-              {readings.map(({ id, label, window }) => (
+              {readings.map(({ id, window }) => (
                 <span key={id} data-high-usage={window.usedPercent > 90 || undefined}>
                   <span className="ra-usage-glyph" aria-hidden>
                     <AgentIcon agent={id} size={12} />
                   </span>
-                  <span className="ra-usage-name">{label}</span>
-                  <span>{usagePercent(window)}</span>
+                  <span>{Math.round(window.usedPercent)}%</span>
                 </span>
               ))}
             </button>

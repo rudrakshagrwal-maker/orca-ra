@@ -1,3 +1,4 @@
+import { isSettledWorker } from '@/components/terminal/worker-tab-stop'
 import type { TitleDerivedAgentRowsInput } from './title-derived-agent-row-input'
 import type { DashboardAgentRow } from '@/components/dashboard/useDashboardData'
 import { formatAgentTypeLabel } from '../../../../../../shared/agent-status/presentation/agent-type-label'
@@ -12,7 +13,6 @@ import { tabHasLivePty } from '../../../../../../shared/tab-has-live-pty'
 import type {
   AgentStatusEntry,
   AgentStatusOrchestrationContext,
-  AgentStatusState,
   AgentType
 } from '../../../../../../shared/agent-status/contracts/agent-status-types'
 import { FIRST_PANE_ID } from '../../../../../../shared/pane-key'
@@ -192,17 +192,18 @@ function buildTitleDerivedAgentRow(args: {
     (agentType === 'unknown' || TITLE_AGENT_LABEL_TO_TYPE[label] === agentType)
       ? label
       : formatAgentTypeLabel(agentType)
-  const rowState = titleStatusToRowState(status)
-  const secondary =
-    status === 'permission'
+  const finished = !orchestration?.workerResumed && isSettledWorker(orchestration?.dispatchStatus)
+  const rowState = finished ? 'done' : status === 'permission' ? 'waiting' : status
+  const secondary = finished
+    ? undefined
+    : status === 'permission'
       ? translate('auto.components.sidebar.titleDerivedAgentRows.needsInput', 'Needs input')
       : status === 'working'
         ? translate('auto.components.sidebar.titleDerivedAgentRows.running', 'Running')
         : translate('auto.components.sidebar.titleDerivedAgentRows.idle', 'Idle')
-  const entryState: AgentStatusState = rowState === 'waiting' ? 'waiting' : 'working'
   const entry: AgentStatusEntry = {
     paneKey,
-    state: entryState,
+    state: rowState === 'idle' ? 'working' : rowState,
     prompt: rowLabel,
     updatedAt: args.now,
     stateStartedAt: args.now,
@@ -264,18 +265,6 @@ export function resolveAgentTypeFromTerminalTitle(
         options
       ) ?? null)
     : null
-}
-
-function titleStatusToRowState(
-  status: 'working' | 'permission' | 'idle'
-): AgentStatusState | 'idle' {
-  if (status === 'permission') {
-    return 'waiting'
-  }
-  if (status === 'working') {
-    return 'working'
-  }
-  return 'idle'
 }
 
 /** Map negative parked slots by leaf traversal and live IDs by creation/PTY bindings; sorting both together misattributes sibling titles. */

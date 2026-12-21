@@ -201,6 +201,7 @@ export abstract class OrcaRuntimeWithCreateMobileSessionTerminal extends OrcaRun
     }
     seedResumeLaunchIdentity({
       paneKey,
+      wslDistro: this.wslDistroByPtyId.get(pty.ptyId) ?? pty.wslDistro,
       launchAgent: opts.launchAgent,
       resumeProviderSession: opts.resumeProviderSession,
       worktreeId: pty.worktreeId,

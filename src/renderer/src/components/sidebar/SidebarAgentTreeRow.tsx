@@ -163,8 +163,8 @@ export const SidebarAgentTreeRow = memo(function SidebarAgentTreeRow({
       {!usagePause && cacheTimer ? (
         <CacheTimer {...cacheTimer} className="ra-sidebar-cache-timer" />
       ) : null}
-      {!usagePause && !activity && dotState === 'working' ? (
-        <AgentStateDot state="working" size="md" className="ra-row-state" />
+      {!usagePause && !activity && (dotState === 'working' || dotState === 'unverifiable') ? (
+        <AgentStateDot state={dotState} size="md" className="ra-row-state" />
       ) : null}
       {onClose ? (
         <button

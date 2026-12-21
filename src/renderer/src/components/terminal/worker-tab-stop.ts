@@ -1,8 +1,10 @@
+import { isSettledWorker } from '@/store/slices/agent-status/agent-status-orchestration-context'
 import { toast } from 'sonner'
 import type { AppState } from '@/store/types'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import {
   canonicalOrchestrationForRow,
+  hasLaterPaneActivity,
   orchestrationProducer
 } from '@/runtime/agent-orchestration/visible-agent-orchestration'
 import { selectWorktreeAgentOrchestration } from '../sidebar/workspace-card/activity/worktree-agent-orchestration-index'
@@ -10,9 +12,7 @@ import { parseAgentStatusPaneIdentity } from '../../../../shared/agent-status/id
 import { parseExecutionHostId } from '../../../../shared/execution-host'
 import type { WorkerStopReceipt } from '../../../../shared/orchestration/workers/orchestration-worker-stop-receipt'
 
-export function isSettledWorker(status: string | undefined): boolean {
-  return status === 'completed' || status === 'failed' || status === 'circuit_broken'
-}
+export { isSettledWorker } from '@/store/slices/agent-status/agent-status-orchestration-context'
 
 export function workersForTab(
   state: AppState,
@@ -30,6 +30,7 @@ export function workersForTab(
     if (
       !dispatchId ||
       isSettledWorker(dispatchStatus) !== (phase === 'settled') ||
+      (phase === 'settled' && hasLaterPaneActivity(state, key, context.dispatchCompletedAt)) ||
       parseAgentStatusPaneIdentity(key, chat)?.tabId !== tabId
     ) {
       continue
@@ -40,21 +41,35 @@ export function workersForTab(
   return workers
 }
 
-export async function stopWorker(dispatch: string, owner: string) {
+export async function stopWorker(
+  dispatch: string,
+  owner: string,
+  closeKeptPane?: () => string | undefined
+): Promise<WorkerStopReceipt> {
   const host = parseExecutionHostId(owner)
-  const result = await callRuntimeRpc<WorkerStopReceipt>(
+  const target =
     host?.kind === 'runtime'
-      ? { kind: 'environment', environmentId: host.environmentId }
-      : { kind: 'local' },
-    'orchestration.workerStop',
-    { dispatch }
-  )
+      ? { kind: 'environment' as const, environmentId: host.environmentId }
+      : { kind: 'local' as const }
+  const result = await callRuntimeRpc<WorkerStopReceipt>(target, 'orchestration.workerStop', {
+    dispatch
+  })
   if (
     result.dispatchId !== dispatch ||
     result.lastError ||
     (!result.alreadySettled && result.state !== 'stopped')
   ) {
     throw new Error(result.lastError || 'Orca could not confirm the worker stopped.')
+  }
+  if (result.keptOpen && result.alreadySettled && result.processAction === 'none') {
+    const paneKey = closeKeptPane?.()
+    if (paneKey) {
+      await callRuntimeRpc(target, 'orchestration.workerKeepOpen', { paneKey, keep: false })
+      return stopWorker(dispatch, owner)
+    }
+  }
+  if (result.warning && result.processAction === 'none') {
+    throw new Error(result.warning)
   }
   if (result.helperStopError || result.helpers?.some((h) => h.outcome === 'unconfirmed')) {
     toast.error(result.helperStopError || 'Orca could not confirm that all helpers stopped.')
@@ -70,7 +85,11 @@ export function stopWorkersBeforeClose(
   retire: () => void,
   terminal?: { onCancel?: () => void; onClosed?: () => void }
 ): boolean {
-  const workers = workersForTab(get(), worktreeId, tabId)
+  const state = get()
+  const workers = workersForTab(state, worktreeId, tabId)
+  const split =
+    state.terminalLayoutsByTabId?.[tabId]?.root?.type === 'split' ||
+    (state.ptyIdsByTabId?.[tabId]?.length ?? 0) > 1
   if (!workers.size) {
     return false
   }
@@ -82,8 +101,14 @@ export function stopWorkersBeforeClose(
           return
         }
       }
-      // workerStop owns terminal teardown. A settled race or a chat can still need its tab removed.
-      if (terminal && results.every((result) => result.processAction === 'closed_agent_terminal')) {
+      // A split stop removes only a leaf. A whole-tab close must retire any surviving panes.
+      const remainingSplit =
+        split && get().tabsByWorktree[worktreeId]?.some((tab) => tab.id === tabId)
+      if (
+        terminal &&
+        !remainingSplit &&
+        results.every((result) => result.processAction === 'closed_agent_terminal')
+      ) {
         terminal.onClosed?.()
       } else {
         retire()

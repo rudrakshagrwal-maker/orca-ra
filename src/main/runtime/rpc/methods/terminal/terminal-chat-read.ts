@@ -43,7 +43,7 @@ function chatMessage(message: NativeChatMessage | null): RuntimeTerminalChatMess
 }
 
 export async function readTerminalChat(
-  runtime: Pick<OrcaRuntimeService, 'getExactWorkerProviderSession'>,
+  runtime: Pick<OrcaRuntimeService, 'getTerminalChatProviderSession'>,
   terminal: string,
   cursor: string | undefined,
   limit = 40,
@@ -59,7 +59,7 @@ export async function readTerminalChat(
   if (previous && (previous.source !== 'transcript' || !previous.boundaryCheckpoint)) {
     throw chatError('cursor_invalid', 'Use a chat cursor returned for this same terminal.')
   }
-  const session = runtime.getExactWorkerProviderSession(terminal, 0)
+  const session = await runtime.getTerminalChatProviderSession(terminal)
   const decode = session && nativeChatLineDecoderForAgent(session.agent)
   if (!session || !decode) {
     if (previous) {
@@ -168,7 +168,7 @@ export async function readTerminalChat(
     file,
     page.sourceFingerprint
   ])
-  const current = runtime.getExactWorkerProviderSession(terminal, 0)
+  const current = await runtime.getTerminalChatProviderSession(terminal)
   if (
     (previous && previous.sourceIdentity !== sourceIdentity) ||
     !current ||

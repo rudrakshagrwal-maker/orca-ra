@@ -101,10 +101,17 @@ export const useRunningTerminalCloseConfirmStore = create<RunningTerminalCloseCo
         return
       }
       const pending = [get().runningTerminalCloseConfirm, ...queuedRequests.splice(0)]
-      set({ runningTerminalCloseConfirm: null })
-      // No guard to arm: the queue is empty, so there is no next prompt to mis-click.
+      // An opt-out for individual terminals never approves an unseen group close.
       for (const request of pending) {
-        request?.onConfirm()
+        if (request?.copyKind === 'bulk') {
+          queuedRequests.push(request)
+        }
+      }
+      guardNextAction(advanceRequest())
+      for (const request of pending) {
+        if (request && request.copyKind !== 'bulk') {
+          request.onConfirm()
+        }
       }
     },
 

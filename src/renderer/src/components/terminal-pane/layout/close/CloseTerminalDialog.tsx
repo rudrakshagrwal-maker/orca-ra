@@ -12,7 +12,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { useTranslate } from '@/i18n/use-translate'
 
-export type CloseTerminalDialogCopyKind = 'command' | 'agent' | 'chat-agent'
+export type CloseTerminalDialogCopyKind = 'command' | 'agent' | 'chat-agent' | 'bulk'
 
 export default function CloseTerminalDialog({
   open,
@@ -97,6 +97,26 @@ function CloseTerminalDialogBody({
   onConfirm: (dontAskAgain: boolean) => void
 }): React.JSX.Element {
   const t = useTranslate()
+  if (copyKind === 'bulk') {
+    return (
+      <>
+        <DialogHeader>
+          <DialogTitle className="text-sm">Close {trimmedTabLabel?.toLowerCase()}?</DialogTitle>
+          <DialogDescription className="text-xs">
+            Closing these tabs stops their running agents. Pinned tabs stay open.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter className="gap-2">
+          <Button variant="outline" size="sm" onClick={onCancel}>
+            Cancel
+          </Button>
+          <Button variant="destructive" size="sm" onClick={() => onConfirm(false)}>
+            Stop agents and close tabs
+          </Button>
+        </DialogFooter>
+      </>
+    )
+  }
   const isAgent = copyKind !== 'command'
   const isChat = copyKind === 'chat-agent'
   return (

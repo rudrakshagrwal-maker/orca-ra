@@ -1,123 +1,354 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import type { PlanTask, PlanIdea, PlansPage } from '../../../../../shared/ra-tasks'
 import { RaTaskPage } from './RaTaskPage'
 
-vi.mock('./use-ra-task-data', async () => ({
-  useLiveTaskAgents: () => new Map(),
-  useRaTaskData: (await import('@/hooks/use-ra-task-data')).useRaTaskData
+const mocks = vi.hoisted(() => ({
+  run: vi.fn(),
+  jump: vi.fn(),
+  error: vi.fn(),
+  toast:
+    vi.fn<
+      (
+        message: string,
+        options: { action?: { onClick: () => void }; onAutoClose: () => void }
+      ) => void
+    >()
 }))
-vi.mock('@/components/ra-new-agent/ra-task-start', () => ({ startRaTask: vi.fn() }))
+vi.mock('sonner', () => ({ toast: { success: mocks.toast, error: mocks.error, dismiss: vi.fn() } }))
+vi.mock('@/components/ra-new-agent/ra-task-start', () => ({
+  startRaTask: mocks.run,
+  liveTaskId: () => 'T403'
+}))
+vi.mock('@/components/sidebar/ra-project-rows', () => ({
+  selectLiveSidebarAgents: () => [
+    { tab: { id: 'live', worktreeId: 'work' }, entry: {}, paneKey: 'pane' }
+  ]
+}))
+vi.mock('@/components/sidebar/use-sidebar-agent-rows', () => ({ useSidebarAgentRows: () => [] }))
+vi.mock('@/components/sidebar/workspace-card/activity/use-worktree-agent-activation', () => ({
+  activateWorktreeAgentPane: mocks.jump
+}))
 vi.mock('@/components/ra-board/RaAgentMark', () => ({ RaAgentTile: () => null }))
 vi.mock('@/components/ShortcutKeyCombo', () => ({ ShortcutKeyCombo: () => null }))
+
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  vi.clearAllMocks()
 })
-function setup() {
-  const api = {
-    getSnapshot: vi.fn().mockResolvedValue({ open: [], completed: [] }),
-    getIdeas: vi.fn().mockResolvedValue([]),
-    onChanged: vi.fn((_callback: () => void) => vi.fn()),
-    run: vi.fn().mockResolvedValue(undefined),
-    changeIdea: vi.fn().mockResolvedValue(undefined)
-  }
-  vi.stubGlobal('api', { raTasks: api })
-  return api
-}
-
-it.each(['getSnapshot', 'getIdeas'] as const)(
-  'shows a failed %s read with a retry instead of empty sections',
-  async (key) => {
-    const api = setup()
-    api[key].mockRejectedValueOnce(new Error('Permission denied'))
-    render(<RaTaskPage />)
-    expect((await screen.findByRole('alert')).textContent).toContain('Permission denied')
-    expect(screen.queryByRole('textbox')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
-    expect(await screen.findByRole('textbox')).toBeTruthy()
-  }
-)
-
-it('uses the same project for Enter and Shift Enter without starting anything', async () => {
-  const api = setup()
-  render(<RaTaskPage />)
-  const input = await screen.findByRole('textbox')
-  fireEvent.click(screen.getByRole('button', { name: /EcoValley/ }))
-  fireEvent.change(input, { target: { value: 'Try a  new lamp' } })
-  fireEvent.keyDown(input, { key: 'Enter', shiftKey: true })
-  await waitFor(() =>
-    expect(api.changeIdea).toHaveBeenCalledWith({
-      command: 'add',
-      project: 'EcoValley',
-      text: 'Try a  new lamp'
-    })
-  )
-  expect(api.run).not.toHaveBeenCalled()
-  fireEvent.change(input, { target: { value: 'Check the samples' } })
-  fireEvent.keyDown(input, { key: 'Enter' })
-  await waitFor(() =>
-    expect(api.run).toHaveBeenCalledWith({
-      command: 'add',
-      project: 'EcoValley',
-      task: 'Check the samples'
-    })
-  )
-})
-
-it('only shows Run for a ready task, and unblocks an answer without launching', async () => {
-  const api = setup()
-  const blocked = {
-    id: 'T234',
+function task(id: string, lane = 'today'): PlanTask {
+  return {
+    id,
+    lane,
+    task: `Check ${id}`,
+    owner: 'codex',
+    state: 'todo',
+    tags: [],
+    added: '2026-12-20',
+    blocked_on: '',
     company: 'EV',
-    owner: 'claude',
-    task: 'Review the labels',
-    state: 'blocked',
-    blocked_on: 'RA picks the colour',
-    added: '2026-12-12',
     due: '',
-    files: []
+    due_soon: false,
+    files: [],
+    last_note: '',
+    label: null
   }
-  api.getSnapshot.mockResolvedValue({ open: [blocked], completed: [] })
-  render(<RaTaskPage />)
-  fireEvent.click(await screen.findByRole('button', { name: 'Answer' }))
-  expect(screen.queryByRole('button', { name: 'Run' })).toBeNull()
-  const reply = screen.getByPlaceholderText('Your answer')
-  fireEvent.change(reply, { target: { value: 'Use green' } })
-  fireEvent.keyDown(reply, { key: 'Enter' })
-  expect(api.run).toHaveBeenCalledWith({
-    command: 'unblock',
-    id: 'T234',
-    expect: ['Review the labels', 'EcoValley', 'claude', 'blocked', 'RA picks the colour'],
-    answer: 'Use green'
-  })
-})
-
-it('caps ideas in both views, refreshes on change and releases the subscription on close', async () => {
-  const api = setup()
-  const ideas = Array.from({ length: 10 }, (_, i) => ({
-    id: String(i),
-    date: '2026-12-16',
-    title: `Sample ${i}`,
+}
+function idea(id: string, lane = 'i-top'): PlanIdea {
+  return {
+    id,
+    lane,
+    title: `Idea ${id}`,
     company: 'EV',
-    status: 'open',
-    first_move: '',
+    date: '2026-12-20',
+    status: lane === 'i-park' ? 'parked' : 'open',
     quote: '',
     context: '',
+    first_move: '',
+    revisit: '',
     label: null
-  }))
-  api.getIdeas.mockResolvedValue(ideas)
-  const page = render(<RaTaskPage />)
-  expect(await screen.findByText('Sample 7')).toBeTruthy()
-  expect(screen.queryByText('Sample 8')).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'Board' }))
-  expect(screen.queryByText('Sample 8')).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'Show more' }))
-  expect(screen.getByText('Sample 9')).toBeTruthy()
-  api.getIdeas.mockResolvedValue([{ ...ideas[0], title: 'Changed in the vault' }])
-  await act(async () => api.onChanged.mock.calls[0][0]())
-  expect(await screen.findByText('Changed in the vault')).toBeTruthy()
-  expect(screen.queryByText('Sample 9')).toBeNull()
-  page.unmount()
+  }
+}
+function setup(tasks: PlanTask[] = [], ideas: PlanIdea[] = []) {
+  const page: PlansPage = { tasks, ideas, completed: [] }
+  const api = {
+    getPage: vi.fn().mockResolvedValue(page),
+    changePage: vi.fn().mockResolvedValue({ undo: 'receipt' }),
+    onChanged: vi.fn((_callback: () => void) => vi.fn())
+  }
+  vi.stubGlobal('api', { raTasks: api })
+  return { ...api, changed: () => act(() => api.onChanged.mock.calls[0][0]()) }
+}
+const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
+
+it('recovers from a failed page read without showing empty lanes', async () => {
+  const api = setup([task('T101')])
+  api.getPage.mockRejectedValueOnce(new Error('Python failed'))
+  render(<RaTaskPage />)
+  expect(await screen.findByRole('alert')).toBeTruthy()
+  expect(screen.queryByRole('textbox')).toBeNull()
+  click('Try again')
+  expect(await screen.findByText('Check T101')).toBeTruthy()
+})
+
+it('renders only the selected fold, expands in eights and opens the Ctrl+K target', async () => {
+  const tasks = Array.from({ length: 350 }, (_, n) => task(`T${n + 100}`, 'EV'))
+  setup([...tasks, task('T900', 'soon'), task('T901', 'old'), task('T902', 'old')])
+  render(<RaTaskPage initialId="T115" />)
+  expect(await screen.findByText('Check T115')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Run' })).toBeTruthy()
+  expect(screen.queryByText('Check T116')).toBeNull()
+  click('Show 8 more')
+  expect(screen.getByText('Check T123')).toBeTruthy()
+  click(/Coming up/)
+  expect(screen.queryByText('Check T100')).toBeNull()
+  expect(screen.getByText('Check T900')).toBeTruthy()
+  act(() => {
+    window.dispatchEvent(new CustomEvent('ra:open-tasks', { detail: 'T902' }))
+  })
+  expect(await screen.findByText('Check T902')).toBeTruthy()
+  expect(screen.queryByText('Check T901')).toBeNull()
+  expect(screen.queryByText('Check T900')).toBeNull()
+  expect(screen.getByRole('button', { name: 'Run' })).toBeTruthy()
+})
+
+it.each(['Tasks', 'Ideas'])('adds through %s and undoes by token', async (view) => {
+  const api = setup()
+  render(<RaTaskPage />)
+  await screen.findByRole('textbox')
+  click(view)
+  const input = screen.getByRole('textbox')
+  fireEvent.change(input, { target: { value: ' Sample lamp ' } })
+  fireEvent.keyDown(input, { key: 'Enter' })
+  await waitFor(() =>
+    expect(api.changePage).toHaveBeenCalledWith({
+      route: view === 'Ideas' ? 'seed/add' : 'task/quick',
+      text: 'Sample lamp'
+    })
+  )
+  await act(async () => mocks.toast.mock.calls[0][1].action!.onClick())
+  expect(api.changePage).toHaveBeenLastCalledWith({ route: 'undo', token: 'receipt' })
+})
+
+it('retains a failed draft on retry and defers watched changes while typing, reading and undoing', async () => {
+  const api = setup([task('T201')])
+  const mounted = render(<RaTaskPage />)
+  const input = await screen.findByRole('textbox')
+  api.getPage.mockResolvedValue({ tasks: [task('T202')], ideas: [], completed: [] })
+  fireEvent.change(input, { target: { value: 'Check stock' } })
+  await api.changed()
+  expect(screen.getByText('Check T201')).toBeTruthy()
+  api.changePage.mockRejectedValueOnce(new Error('No file'))
+  fireEvent.keyDown(input, { key: 'Enter' })
+  await screen.findByText('Check T202')
+  expect(mocks.error.mock.calls[0][0]).toBe('No file')
+  const retry = screen.getByRole('textbox')
+  expect(retry).toBe(input)
+  expect((retry as HTMLInputElement).value).toBe('Check stock')
+  fireEvent.keyDown(retry, { key: 'Enter' })
+  await waitFor(() => expect(mocks.toast).toHaveBeenCalled())
+  api.getPage.mockResolvedValue({ tasks: [task('T203')], ideas: [], completed: [] })
+  await api.changed()
+  expect(screen.getByText('Check T202')).toBeTruthy()
+  click('Check T202')
+  act(() => mocks.toast.mock.calls[0][1].onAutoClose())
+  await api.changed()
+  expect(screen.getByText('Check T202')).toBeTruthy()
+  fireEvent.blur(retry)
+  click('Check T202')
+  expect(await screen.findByText('Check T203')).toBeTruthy()
+  mounted.unmount()
   expect(api.onChanged.mock.results[0].value).toHaveBeenCalled()
+})
+
+it('keeps a tagged task out of Run and sends the displayed row when given away', async () => {
+  const api = setup([{ ...task('T301'), owner: 'RA', tags: ['Gate'] }])
+  render(<RaTaskPage />)
+  await screen.findByText('Check T301')
+  click('Check T301')
+  expect(screen.queryByRole('button', { name: 'Run' })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Approve' })).toBeTruthy()
+  click('Give to an agent')
+  expect(api.changePage).toHaveBeenCalledWith({
+    route: 'page/agent',
+    id: 'T301',
+    review: ['Check T301', 'EcoValley', 'RA', 'todo', '', ['Gate'], '', '']
+  })
+  await waitFor(() => expect(mocks.toast).toHaveBeenCalled())
+  expect(mocks.run).not.toHaveBeenCalled()
+})
+
+it('jumps to a working agent without starting another', async () => {
+  setup([{ ...task('T403', 'run'), state: 'doing' }])
+  render(<RaTaskPage initialId="T403" />)
+  await screen.findByText('Open agent')
+  click('Open agent')
+  expect(mocks.jump).toHaveBeenCalledWith('work', 'live', 'pane')
+  expect(mocks.run).not.toHaveBeenCalled()
+})
+
+it.each([
+  ['Tasks', 'ArrowRight', { route: 'page/keep', id: 'T401' }],
+  ['Tasks', 'ArrowLeft', { route: 'page/drop', id: 'T401' }],
+  ['Ideas', 'ArrowRight', { route: 'idea/label', id: 'i1', bucket: 'valuable' }],
+  ['Ideas', 'ArrowLeft', { route: 'seed/kill', id: 'i1' }]
+] as const)('reviews one item in %s with %s', async (view, key, expected) => {
+  const api = setup(
+    [task('T401', 'old'), task('T402', 'old')],
+    [idea('i1', 'i-old'), idea('i2', 'i-old')]
+  )
+  render(<RaTaskPage />)
+  await screen.findByRole('textbox')
+  click(view)
+  click(view === 'Tasks' ? /Old or messy/ : /Probably covered/)
+  expect(screen.queryByText(view === 'Tasks' ? 'Check T402' : 'Idea i2')).toBeNull()
+  fireEvent.keyDown(screen.getByRole('textbox'), { key })
+  expect(api.changePage).not.toHaveBeenCalled()
+  fireEvent.keyDown(window, { key })
+  await waitFor(() =>
+    expect(api.changePage).toHaveBeenCalledWith(
+      view === 'Tasks'
+        ? { ...expected, review: ['Check T401', 'EcoValley', 'codex', 'todo', '', [], '', ''] }
+        : expected
+    )
+  )
+})
+
+it.each([
+  ['Mark done', 'page/done', 'today'],
+  ['Do today', 'page/today', 'mine'],
+  ['Not today', 'page/later', 'today'],
+  ['Drop', 'page/drop', 'today'],
+  ['Approve', 'page/approve', 'mine'],
+  ['Block', 'page/block', 'today'],
+  ['Give to an agent', 'page/agent', 'mine'],
+  ['Park', 'seed/park', 'i-top'],
+  ['Make it a task', 'seed/make-task', 'i-top'],
+  ['Kill', 'seed/kill', 'i-top'],
+  ['Reopen', 'seed/reopen', 'i-park']
+])('routes %s through the page and supports Undo', async (name, route, lane) => {
+  const isIdea = lane.startsWith('i-')
+  const id = isIdea ? 'a'.repeat(24) : 'T512'
+  const row = { ...task(id, lane), due: '2026-12-21', notes: 'First\nSecond' }
+  if (name === 'Approve') {
+    row.tags = ['gate']
+  }
+  const api = setup(isIdea ? [] : [row], isIdea ? [idea(id, lane)] : [])
+  render(<RaTaskPage />)
+  await screen.findByRole('textbox')
+  if (isIdea) {
+    click('Ideas')
+  }
+  if (lane === 'mine') {
+    click(/More for you/)
+  }
+  if (lane === 'i-park') {
+    click(/Parked/)
+  }
+  click(isIdea ? /Idea a+/ : /Check T512/)
+  click(name)
+  if (name === 'Block') {
+    const reason = screen.getByRole('textbox', { name: 'Reason to block' })
+    fireEvent.change(reason, { target: { value: 'Waiting for the sample' } })
+    fireEvent.keyDown(reason, { key: 'Enter' })
+  }
+  await waitFor(() => expect(mocks.toast).toHaveBeenCalled())
+  expect(api.changePage).toHaveBeenCalledWith(
+    expect.objectContaining(
+      isIdea
+        ? { route, id }
+        : {
+            route,
+            id,
+            review: [
+              'Check T512',
+              'EcoValley',
+              'codex',
+              'todo',
+              '',
+              name === 'Approve' ? ['gate'] : [],
+              '2026-12-21',
+              'First\nSecond'
+            ]
+          }
+    )
+  )
+  await act(async () => mocks.toast.mock.calls[0][1].action!.onClick())
+  expect(api.changePage).toHaveBeenLastCalledWith({ route: 'undo', token: 'receipt' })
+  expect(mocks.run).not.toHaveBeenCalled()
+})
+
+it('keeps the page and reason when a save conflicts with an agent edit', async () => {
+  const api = setup([task('T204')])
+  const { container } = render(<RaTaskPage initialId="T204" />)
+  await screen.findByText('Block')
+  click('Block')
+  const reason = screen.getByRole('textbox', { name: 'Reason to block' })
+  fireEvent.change(reason, { target: { value: 'Need the sample' } })
+  const pane = container.firstElementChild!
+  pane.scrollTop = 135
+  api.changePage.mockRejectedValueOnce(
+    new Error("Error invoking remote method 'raTasks:changePage': Error: Task changed. Look again.")
+  )
+  api.getPage.mockResolvedValue({
+    tasks: [{ ...task('T204', 'mine'), task: 'Check a new order' }],
+    ideas: [],
+    completed: []
+  })
+  fireEvent.keyDown(reason, { key: 'Enter' })
+  await screen.findByText('Check a new order')
+  expect(mocks.error.mock.calls[0][0]).toBe('Task changed. Look again.')
+  expect(pane.scrollTop).toBe(135)
+  expect((screen.getByRole('textbox', { name: 'Reason to block' }) as HTMLInputElement).value).toBe(
+    'Need the sample'
+  )
+})
+
+it.each(['click', 'Enter'])('ignores a second %s while saving', async (method) => {
+  const api = setup([task('T222')])
+  render(<RaTaskPage />)
+  const input = await screen.findByRole('textbox')
+  fireEvent.change(input, { target: { value: 'Check orders' } })
+  for (let i = 0; i < 2; i++) {
+    if (method === 'click') {
+      click('Mark done')
+    } else {
+      fireEvent.keyDown(input, { key: 'Enter' })
+    }
+  }
+  await waitFor(() => expect(mocks.toast).toHaveBeenCalled())
+  expect(api.changePage).toHaveBeenCalledTimes(1)
+})
+
+it('does not apply the second click of a double click to the next review', async () => {
+  const api = setup([task('T801', 'old'), task('T802', 'old')])
+  render(<RaTaskPage />)
+  await screen.findByRole('textbox')
+  click(/Old or messy/)
+  api.getPage.mockResolvedValue({ tasks: [task('T802', 'old')], ideas: [], completed: [] })
+  fireEvent.click(screen.getByRole('button', { name: /Keep/ }), { detail: 1 })
+  await screen.findByText('Check T802')
+  fireEvent.click(screen.getByRole('button', { name: /Keep/ }), { detail: 2 })
+  expect(api.changePage).toHaveBeenCalledTimes(1)
+})
+
+it('keeps the page and a failed draft if the refresh also fails', async () => {
+  const api = setup([task('T700')])
+  render(<RaTaskPage />)
+  const input = await screen.findByRole('textbox')
+  api.changePage.mockRejectedValueOnce(new Error('This task changed. Look again.'))
+  api.getPage.mockRejectedValueOnce(new Error('Refresh failed'))
+  fireEvent.change(input, { target: { value: 'Fix the order' } })
+  fireEvent.keyDown(input, { key: 'Enter' })
+  await waitFor(() =>
+    expect(mocks.error.mock.calls.map((c) => c[0])).toEqual([
+      'This task changed. Look again.',
+      'Refresh failed'
+    ])
+  )
+  expect(screen.getByRole('textbox')).toBe(input)
+  expect(screen.getByText('Check T700')).toBeTruthy()
+  expect((input as HTMLInputElement).value).toBe('Fix the order')
 })

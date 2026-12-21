@@ -36,7 +36,10 @@ export async function stopSingleWorker(
         'Remote worker-stop requires a durable retry request.'
       )
     }
-    await refuseFederatedStopWhileKeptOpen(runtime, federated)
+    const worker = db.getWorkerDispatch(dispatchId)
+    if (worker?.state !== 'succeeded' && worker?.state !== 'failed') {
+      await refuseFederatedStopWhileKeptOpen(runtime, federated)
+    }
     const server = resolvePinnedFederatedServer(runtime, federated)
     const call = (method: string, params?: unknown, requestId?: string) =>
       runtime.callOrchestrationWorkerServer(
@@ -66,6 +69,7 @@ export async function stopSingleWorker(
           ...settled,
           processAction: receipt.processAction,
           lastError: receipt.lastError,
+          keptOpen: receipt.keptOpen,
           warning: receipt.warning,
           ...remoteHelpers(receipt, status, server.name)
         }
@@ -114,6 +118,7 @@ export async function stopSingleWorker(
           alreadySettled: true,
           processAction: remote.processAction,
           lastError: remote.lastError,
+          keptOpen: remote.keptOpen,
           warning: remote.warning,
           ...remoteHelpers(remote, status, server.name)
         }

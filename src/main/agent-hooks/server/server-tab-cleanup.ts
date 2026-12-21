@@ -157,6 +157,11 @@ export abstract class AgentHookServerTabCleanup extends AgentHookServerCleanup {
     }
   ): void {
     const resolvedPaneKey = this.resolvePaneKeyAlias(paneKey)
+    // PTY teardown may race or repeat the runtime's exit reconciliation during shutdown.
+    if ((!options || options.forgetAgentExit) && this.isEnding()) {
+      this.reconcileEndedProcessForPaneKeys([resolvedPaneKey], { preserveResumeIdentity: true })
+      return
+    }
     if (options?.forgetAgentExit) {
       this.forgetAgentExit(paneKey)
     }

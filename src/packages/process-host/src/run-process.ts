@@ -309,6 +309,8 @@ function runResolvedProcessSync(spec: ProcessSpec, resolved: ResolvedSpawn): Pro
   const result = nodeSpawnSync(resolved.file, [...resolved.args], {
     ...resolved.options,
     input: spec.input,
+    // A synchronous wait cannot escalate if the child ignores SIGTERM.
+    killSignal: 'SIGKILL',
     timeout: spec.timeoutMs === null ? undefined : (spec.timeoutMs ?? DEFAULT_PROCESS_TIMEOUT_MS),
     maxBuffer: spec.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES,
     // Keep raw output without applying the nonexistent 'buffer' encoding to string stdin.

@@ -152,12 +152,14 @@ export class DeviceRegistryWriter {
       const write = options.durable ? writeDurableSecureJsonFile : writeSecureJsonFile
       write(this.registryPath, merged, {
         // Last check before the rename; a lost race discards the stage and merges again.
-        shouldPublish: () =>
-          (unchanged = lastAttempt || readRawRegistry(this.registryPath) === snapshot)
+        shouldPublish: () => (unchanged = readRawRegistry(this.registryPath) === snapshot)
       })
       if (unchanged) {
         this.quarantinedUntilWritten = false
         return merged
+      }
+      if (lastAttempt) {
+        throw new Error('Device registry changed concurrently on every save attempt.')
       }
     }
   }

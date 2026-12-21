@@ -18,14 +18,14 @@ import { AGENT_STATUS_STALE_AFTER_MS } from '../../../shared/agent-status/contra
 import type { AgentType } from '../../../shared/agent-status/contracts/agent-status-types'
 import type { EnrichedAgentHookEventPayload } from './server-types'
 import { equivalentInterruptAgentType, isValidPaneKey } from './server-status-identity'
-import { AgentHookServerRowOwnership } from './server-row-ownership'
+import { AgentHookServerPaneExit } from './server-pane-exit'
 import { foldMainAgentWithRowChildWork } from '../../../shared/agent-hook-listener/state/agent-hook-row-child-work-fold'
 import {
   ClaudeTerminalInterruptTracker,
   type ClaudeTerminalEvidence
 } from '../../../shared/claude-terminal-interrupt'
 
-export abstract class AgentHookServerStatusInference extends AgentHookServerRowOwnership {
+export abstract class AgentHookServerStatusInference extends AgentHookServerPaneExit {
   private remoteInterruptListeners = new Set<(command: RemoteAgentInterruptDispatch) => void>()
 
   subscribeRemoteInterruptRequests(
@@ -66,7 +66,7 @@ export abstract class AgentHookServerStatusInference extends AgentHookServerRowO
 
   observeClaudeTerminalEvidence(paneKey: string, evidence: ClaudeTerminalEvidence): void {
     if (evidence.kind === 'input') {
-      this.programStatusFacets.noteInput(paneKey)
+      this.noteTerminalInput(paneKey, !!evidence.fromUser && evidence.data.length > 0)
     }
     this.claudeTerminalInterrupts.observe(paneKey, evidence)
   }

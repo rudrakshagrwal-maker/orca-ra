@@ -43,6 +43,7 @@ export function activateWorktreeAgentPane(
   if (tabs.some((t) => t.id === tabId)) {
     activateTabAndFocusPane(tabId, parsed.leafId, {
       ackPaneKeyOnSuccess: paneKey,
+      collapseExpandedPane: true,
       flashFocusedPane: true,
       scrollToBottomIfOutputSinceLastView: true
     })

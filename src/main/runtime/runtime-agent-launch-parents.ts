@@ -6,6 +6,7 @@ import type { AgentStatusOrchestrationContext } from '../../shared/agent-status/
 
 export type AgentLaunchParent = {
   parentTerminalHandle: string
+  workerDisplay?: Pick<AgentStatusOrchestrationContext, 'taskTitle' | 'displayName'>
   sessionId?: string
   childPaneKey?: string
   parentPaneKey?: string
@@ -25,7 +26,10 @@ type ParentPersistence = {
 const persistenceByRuntime = new WeakMap<object, ParentPersistence>()
 
 // RA: closures defer store access until the runtime has finished construction.
-export function configureAgentLaunchParentPersistence(runtime: object, persistence: ParentPersistence) {
+export function configureAgentLaunchParentPersistence(
+  runtime: object,
+  persistence: ParentPersistence
+) {
   persistenceByRuntime.set(runtime, persistence)
 }
 
@@ -54,6 +58,7 @@ export function getAgentLaunchParents(runtime: object) {
         if (child) {
           parents ??= new Map()
           parents.set(child, {
+            workerDisplay: parents.get(child)?.workerDisplay,
             parentTerminalHandle: parent ?? '',
             childPaneKey,
             parentPaneKey,
@@ -79,7 +84,8 @@ export function recordAgentLaunchParent(
   child: AgentLaunchOutcome,
   parentTerminalHandle: string | undefined,
   // RA: explicit attachment may replace a launch parent; ordinary launch replays may not.
-  replace = false
+  replace = false,
+  workerDisplay?: AgentLaunchParent['workerDisplay']
 ): void {
   if (!parentTerminalHandle || child.handle === parentTerminalHandle) {
     return
@@ -95,6 +101,10 @@ export function recordAgentLaunchParent(
       parentTerminalHandle,
       ...(child.kind === 'structured' ? { sessionId: child.sessionId } : {})
     })
+  }
+  const launch = parents.get(child.handle)!
+  if (workerDisplay && launch.parentTerminalHandle === parentTerminalHandle) {
+    launch.workerDisplay = workerDisplay
   }
   const persistence = persistenceByRuntime.get(runtime)
   const store = persistence?.getStore()
@@ -120,7 +130,7 @@ export function recordAgentLaunchParent(
         store.setWorkspaceSession?.(candidate, hostId)
       }
       parents.set(child.handle, {
-        ...parents.get(child.handle)!,
+        ...launch,
         childPaneKey,
         parentPaneKey: candidate.terminalLaunchParentsByPaneKey[childPaneKey],
         parentTitle: candidate.terminalOrchestratorTitlesByPaneKey?.[parentPaneKey]
@@ -131,7 +141,9 @@ export function recordAgentLaunchParent(
 }
 
 // RA: publish lifetime crowns even after the last helper has closed.
-export function getAgentOrchestratorContexts(runtime: object): Record<string, AgentStatusOrchestrationContext> {
+export function getAgentOrchestratorContexts(
+  runtime: object
+): Record<string, AgentStatusOrchestrationContext> {
   const store = persistenceByRuntime.get(runtime)?.getStore()
   const contexts: Record<string, AgentStatusOrchestrationContext> = {}
   for (const host of store?.getWorkspaceSessionHostIds?.() ?? [LOCAL_EXECUTION_HOST_ID]) {
@@ -141,8 +153,11 @@ export function getAgentOrchestratorContexts(runtime: object): Record<string, Ag
       contexts[paneKey] = { ...contexts[paneKey], hasLaunchedHelpers: true }
     }
     for (const [child, parent] of Object.entries(session?.terminalLaunchParentsByPaneKey ?? {})) {
-      contexts[child] = { ...contexts[child], parentPaneKey: parent,
-        parentTitle: session?.terminalOrchestratorTitlesByPaneKey?.[parent] }
+      contexts[child] = {
+        ...contexts[child],
+        parentPaneKey: parent,
+        parentTitle: session?.terminalOrchestratorTitlesByPaneKey?.[parent]
+      }
     }
   }
   return contexts
@@ -154,7 +169,9 @@ export function setAgentLaunchParent(runtime: object, child: string, parent: str
   const childPaneKey = persistence?.getPaneKey(child)
   const parentPaneKey = persistence?.getPaneKey(parent)
   if (!childPaneKey || !parentPaneKey || childPaneKey === parentPaneKey) {
-    throw Object.assign(new Error('Choose two different live terminal panes.'), { code: 'invalid_argument' })
+    throw Object.assign(new Error('Choose two different live terminal panes.'), {
+      code: 'invalid_argument'
+    })
   }
   const links = new Map<string, string>()
   const store = persistence?.getStore()
@@ -169,7 +186,9 @@ export function setAgentLaunchParent(runtime: object, child: string, parent: str
   const visited = new Set([childPaneKey])
   for (let pane: string | undefined = parentPaneKey; pane; pane = links.get(pane)) {
     if (visited.has(pane)) {
-      throw Object.assign(new Error('Parent assignment would create an ancestry cycle.'), { code: 'invalid_argument' })
+      throw Object.assign(new Error('Parent assignment would create an ancestry cycle.'), {
+        code: 'invalid_argument'
+      })
     }
     visited.add(pane)
   }

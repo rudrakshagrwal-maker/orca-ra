@@ -1,3 +1,5 @@
+import { parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
+import { layoutContainsLeafId } from '../../../../shared/workspace-layout/terminal-pane-tree'
 import { useAppStore } from '@/store'
 import {
   guardPinnedTabClose,
@@ -8,17 +10,12 @@ import {
 import { createWorkspaceTabCloseCommands } from '../tab-group/workspace-tab-close-commands'
 import { closeTerminalTab } from '../terminal/terminal-tab-actions'
 import { useRunningTerminalCloseConfirmStore } from '@/store/slices/tabs/closing/running-terminal-close-confirm'
-import { toast } from 'sonner'
 import {
   canonicalOrchestrationForRow,
-  orchestrationProducer
+  hasLaterPaneActivity
 } from '@/runtime/agent-orchestration/visible-agent-orchestration'
-import {
-  workersForTab,
-  isSettledWorker,
-  stopWorker,
-  stopWorkersBeforeClose
-} from '../terminal/worker-tab-stop'
+import { requestWorkerPaneClose } from '../terminal/worker-pane-close'
+import { workersForTab, isSettledWorker, stopWorkersBeforeClose } from '../terminal/worker-tab-stop'
 import { dismissAgentRow } from './sidebar-agent-dismissals'
 import type { SidebarRow } from './sidebar-agent-list'
 
@@ -27,9 +24,11 @@ export function closeAgentRow({
   agent,
   closed = false,
   dismissOnly,
+  clearFinished = false,
   onlySettledPane = false
 }: Pick<SidebarRow, 'tab' | 'agent' | 'dismissOnly'> & {
   closed?: boolean
+  clearFinished?: boolean
   onlySettledPane?: boolean
 }): void {
   // Neither a placeholder nor an in-pane child owns the tab carried by its row.
@@ -46,8 +45,26 @@ export function closeAgentRow({
     !tabs.some(
       (item) => item.id === id || (item.contentType === 'terminal' && item.entityId === id)
     )
-  const split = state.terminalLayoutsByTabId?.[id]?.root?.type === 'split'
+  const root = state.terminalLayoutsByTabId?.[id]?.root
+  const pane = agent && parsePaneKey(agent.activationPaneKey ?? agent.paneKey)
+  if (agent && root && pane && !layoutContainsLeafId(root, pane.leafId)) {
+    dismissAgentRow(agent)
+    return
+  }
+  const split = root?.type === 'split'
   const settled = !!context?.dispatchId && isSettledWorker(context.dispatchStatus)
+  if (
+    clearFinished &&
+    agent &&
+    ((context?.dispatchId && !settled) ||
+      hasLaterPaneActivity(
+        state,
+        agent.paneKey,
+        context?.dispatchId ? context.dispatchCompletedAt : agent.entry.updatedAt
+      ))
+  ) {
+    return
+  }
   if (onlySettledPane && (!settled || !split)) {
     return
   }
@@ -58,40 +75,14 @@ export function closeAgentRow({
       copyKind: 'agent',
       onConfirm
     })
-  // Only the host can close a worker without a local tab or isolate it from sibling panes.
-  if (agent && context?.dispatchId && (split || missing)) {
-    const dispatch = context.dispatchId
-    const owner = orchestrationProducer(context)
-    const close = () => {
-      const current = canonicalOrchestrationForRow(useAppStore.getState(), agent.paneKey)
-      if (current?.dispatchId !== dispatch || orchestrationProducer(current) !== owner) {
-        return
-      }
-      void stopWorker(dispatch, owner)
-        .then((result) => {
-          if (result.warning && result.processAction === 'none') {
-            toast.error(result.warning)
-            return
-          }
-          const latest = useAppStore.getState()
-          if (
-            split &&
-            canonicalOrchestrationForRow(latest, agent.paneKey) === current &&
-            result.processAction !== 'none'
-          ) {
-            latest.dropAgentStatus(agent.paneKey, { paneRemoved: true })
-          }
-          dismissAgentRow(agent)
-        })
-        .catch((error: unknown) =>
-          toast.error(error instanceof Error ? error.message : 'Could not stop the worker.')
-        )
-    }
-    if (settled) {
-      close()
-    } else {
-      confirmStop(close)
-    }
+  if (agent && (split || (missing && context?.dispatchId))) {
+    requestWorkerPaneClose(
+      worktreeId,
+      id,
+      agent.activationPaneKey ?? agent.paneKey,
+      tab.customTitle || tab.title,
+      () => dismissAgentRow(agent)
+    )
     return
   }
   const workers = workersForTab(state, worktreeId, id)
@@ -131,6 +122,14 @@ export function closeAgentRow({
     closeTerminalTab(id, {
       reason: 'user',
       captureRecentlyClosed: true,
+      beforeClose: () => {
+        const current = useAppStore.getState().terminalLayoutsByTabId?.[id]?.root
+        return (
+          !agent ||
+          !current ||
+          (current.type === 'leaf' && (!pane || current.leafId === pane.leafId))
+        )
+      },
       skipRunningProcessConfirm: !!workers.size,
       onClosed: () => {
         if (agent) {

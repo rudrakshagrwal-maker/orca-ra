@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs'
+import { resolveHooksJsonWritePath } from './hook-config-write-path'
+import { lstatSync, readFileSync } from 'node:fs'
 import { isDefinitiveAbsence } from '../../../../shared/definitive-filesystem-absence'
 import type { HooksConfig } from './hook-config-schema'
 
@@ -23,12 +24,33 @@ export function parseHooksJsonText(raw: string): HooksConfig | null {
   }
 }
 
+export function isBlankFileContent(text: string): boolean {
+  return /^[\s\0]*$/.test(text)
+}
+
+export function isCrashBlankedFileContent(text: string | null): boolean {
+  return text !== null && text.includes('\0') && isBlankFileContent(text)
+}
+
+function readBackup(configPath: string): HooksConfig | null {
+  try {
+    const backup = `${resolveHooksJsonWritePath(configPath)}.bak`
+    return lstatSync(backup).isFile() ? parseHooksJsonText(readFileSync(backup, 'utf8')) : null
+  } catch {
+    return null
+  }
+}
+
 // Generation guards need raw bytes and parsed config from the same read to detect concurrent saves.
 export function readHooksJsonWithRaw(configPath: string): HooksJsonSnapshot {
   // Only confirmed absence permits an empty config; unreadable files must not be overwritten.
   try {
     const raw = readFileSync(configPath, 'utf-8')
-    return { raw, config: parseHooksJsonText(raw) }
+    // Keep the damaged bytes for the concurrent-edit check. Never restore over a user's blank edit.
+    return {
+      raw,
+      config: isCrashBlankedFileContent(raw) ? readBackup(configPath) : parseHooksJsonText(raw)
+    }
   } catch (error) {
     return isDefinitiveAbsence(error) ? { raw: null, config: {} } : { raw: null, config: null }
   }

@@ -19,6 +19,7 @@ export type WorkerStopReceipt = {
   processAction: string
   close?: unknown
   lastError?: string | null
+  keptOpen?: boolean
   warning?: string
   helpers?: HelperStopOutcome[]
   /** Why helpers on the worker's host could not be stopped or listed. */

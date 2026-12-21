@@ -8,8 +8,9 @@ import {
   hasEditorFrameFlush,
   runAfterEditorFramesFlush
 } from './editor/save/flush/editor-pending-flush'
+import { isWorkerTabHidden } from './terminal/worker-tab-visibility'
 import { closeTerminalTab } from './terminal/terminal-tab-actions'
-import { isWebRuntimeSessionActive } from '@/runtime/web-session-tabs-sync/identity/web-runtime-session-environment'
+import { createWorkspaceTabCloseCommands } from './tab-group/workspace-tab-close-commands'
 import { closeBrowserWorkspaceTabOnHosts } from '@/runtime/browser/closing/browser-workspace-tab-close'
 import { destroyWorkspaceWebviews } from '../store/slices/browser/cleanup/browser-webview-cleanup'
 import { getActiveWorktreeRuntimeEnvironmentId } from './terminal-workspace-model'
@@ -22,8 +23,8 @@ export function useTerminalBulkCloseActions(
     'activeWorktreeId' | 'closeBrowserTab' | 'closeFile' | 'closeTab' | 'queueEditorCloseRequests'
   >
 ) {
-  const { activeWorktreeId, closeBrowserTab, closeTab, queueEditorCloseRequests } = controller
-  const confirmBulkClose = useBulkTabCloseConfirmation()
+  const { activeWorktreeId, closeBrowserTab, queueEditorCloseRequests } = controller
+  const confirmBulkClose = useBulkTabCloseConfirmation(activeWorktreeId)
   const closeTabBarTabsNow = useCallback(
     (tabIds: string[]) => {
       if (!activeWorktreeId) {
@@ -77,19 +78,22 @@ export function useTerminalBulkCloseActions(
             ? { reason: plan.localCloseReason }
             : undefined
         }
-        if (
-          unifiedTab?.contentType === 'terminal' &&
-          isWebRuntimeSessionActive(getActiveWorktreeRuntimeEnvironmentId(activeWorktreeId))
-        ) {
-          closeTerminalTab(unifiedTab.entityId, { reason: 'user', skipRunningProcessConfirm: true })
-          continue
-        }
         if (unifiedTab?.contentType === 'agent-session') {
-          state.closeUnifiedTab(unifiedTab.id)
+          createWorkspaceTabCloseCommands({
+            worktreeId: activeWorktreeId,
+            groupTabs: [unifiedTab]
+          }).closeItem(unifiedTab.id, { skipRunningProcessConfirm: true })
           continue
         }
-        if ((state.tabsByWorktree[activeWorktreeId] ?? []).some((tab) => tab.id === id)) {
-          closeTab(id)
+        if (
+          unifiedTab?.contentType === 'terminal' ||
+          (state.tabsByWorktree[activeWorktreeId] ?? []).some((tab) => tab.id === id)
+        ) {
+          closeTerminalTab(unifiedTab?.entityId ?? id, {
+            reason: 'user',
+            skipRunningProcessConfirm: true,
+            rejectPinned: true
+          })
         } else if (
           (state.browserTabsByWorktree[activeWorktreeId] ?? []).some((tab) => tab.id === id)
         ) {
@@ -105,7 +109,7 @@ export function useTerminalBulkCloseActions(
         afterPendingTabs(closingEditorIds, () => queueEditorCloseRequests([...promptIds]))
       }
     },
-    [activeWorktreeId, closeBrowserTab, closeTab, queueEditorCloseRequests]
+    [activeWorktreeId, closeBrowserTab, queueEditorCloseRequests]
   )
   const closeTabBarTabs = useCallback(
     (tabIds: string[]) => {
@@ -143,7 +147,9 @@ export function useTerminalBulkCloseActions(
       }
       const tabs = state.unifiedTabsByWorktree[activeWorktreeId] ?? []
       const pinnedIds = new Set(tabs.flatMap((tab) => (tab.isPinned ? [tab.id, tab.entityId] : [])))
-      return ids.filter((id) => !pinnedIds.has(id))
+      return ids.filter(
+        (id) => !pinnedIds.has(id) && !isWorkerTabHidden(state, activeWorktreeId, id)
+      )
     },
     [activeWorktreeId]
   )
@@ -180,7 +186,6 @@ export function useTerminalBulkCloseActions(
   }, [activeWorktreeId, closeTabBarTabs, confirmBulkClose])
 
   return {
-    closeTabBarTabs,
     handleCloseOthers,
     handleCloseTabsToRight,
     handleCloseTabsToLeft,

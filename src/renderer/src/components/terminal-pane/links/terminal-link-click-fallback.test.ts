@@ -99,12 +99,9 @@ describe('createFilePathLinkProvider range bounds', () => {
     await flushAsyncWork()
 
     expect(opened).toBe(true)
-    expect(openFileMock).toHaveBeenCalledWith(
-      expect.objectContaining({ filePath: '/repo/My Folder' }),
-      expect.anything()
-    )
+    expect(openFilePathMock).toHaveBeenCalledWith('/repo/My Folder', 'local')
     expect(openExternalEditorMock).not.toHaveBeenCalled()
-    expect(openFilePathMock).not.toHaveBeenCalled()
+    expect(openFileMock).not.toHaveBeenCalled()
   })
 
   it('retries a direct file click when a cached missing path expires', async () => {
@@ -134,10 +131,7 @@ describe('createFilePathLinkProvider range bounds', () => {
     expect(openAtCurrentTime()).toBe(true)
     await flushAsyncWork()
 
-    expect(openFileMock).toHaveBeenCalledWith(
-      expect.objectContaining({ filePath: '/tmp/eventually-created.ts' }),
-      expect.anything()
-    )
+    expect(openFilePathMock).toHaveBeenCalledWith('/tmp/eventually-created.ts', 'local')
     expect(openExternalEditorMock).not.toHaveBeenCalled()
     now.mockRestore()
   })
@@ -250,10 +244,7 @@ describe('createFilePathLinkProvider range bounds', () => {
       await flushDoubleRaf()
 
       expect(opened).toBe(true)
-      expect(openFileMock).toHaveBeenLastCalledWith(
-        expect.objectContaining({ filePath: `/repo/${middlePath}` }),
-        expect.anything()
-      )
+      expect(openFilePathMock).toHaveBeenLastCalledWith(`/repo/${middlePath}`, 'local')
     }
     expect(openExternalEditorMock).not.toHaveBeenCalled()
   })

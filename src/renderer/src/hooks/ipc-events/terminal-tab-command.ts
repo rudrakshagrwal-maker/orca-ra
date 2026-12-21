@@ -1,3 +1,5 @@
+import { isWorkerTabHidden } from '@/components/terminal/worker-tab-visibility'
+import { guardBulkWorkerClose } from '@/components/terminal/terminal-tab-bulk-actions'
 import { TOGGLE_TERMINAL_PANE_EXPAND_EVENT } from '@/constants/terminal'
 import { handleSwitchTabAcrossAllTypes } from '@/hooks/ipc-tab-switch'
 import { activateTabNumberShortcut } from '@/lib/keyboard/tab-number-shortcuts'
@@ -96,28 +98,51 @@ export async function runTerminalTabCommand(
             refused: () => reject(new Error('The tab could not be moved.'))
           }
         )
-        if (moved === 'moved') resolve()
-        if (!moved) reject(new Error('The tab could not be moved.'))
+        if (moved === 'moved') {
+          resolve()
+        }
+        if (!moved) {
+          reject(new Error('The tab could not be moved.'))
+        }
       })
     }
   } else if (command.action === 'close-other-tabs' || command.action === 'close-tabs-to-right') {
     const order =
       store.groupsByWorktree[worktreeId]?.find(({ id }) => id === tab.groupId)?.tabOrder ?? []
     const index = order.indexOf(tab.id)
-    const right = new Set(index < 0 ? [] : order.slice(index + 1))
-    result.requestedCloseTabIds = otherUnpinnedTabs(tabs, tab)
+    const right = new Set(index === -1 ? [] : order.slice(index + 1))
+    const ids = otherUnpinnedTabs(tabs, tab)
+      .filter((sibling) => !isWorkerTabHidden(store, worktreeId, sibling.id))
       .filter((sibling) => command.action === 'close-other-tabs' || right.has(sibling.id))
       .filter(
         (sibling) =>
           sibling.contentType !== 'browser' || !hasUnsentBrowserNotes(store, sibling.entityId)
       )
       .map((sibling) => sibling.id)
-    for (const tabId of result.requestedCloseTabIds) {
-      dispatchWorkspaceTabCommand({
-        type: 'close',
-        target: { kind: 'tab', worktreeId, tabId },
-        bulk: true
-      })
+    result.requestedCloseTabIds = ids
+    const close = () => {
+      const current = useAppStore.getState().unifiedTabsByWorktree[worktreeId] ?? []
+      if (!current.some((item) => item.id === tab.id && item.groupId === tab.groupId)) {
+        return
+      }
+      for (const tabId of ids) {
+        if (
+          !isWorkerTabHidden(useAppStore.getState(), worktreeId, tabId) &&
+          current.some(
+            (item) => item.id === tabId && item.groupId === tab.groupId && !item.isPinned
+          )
+        ) {
+          dispatchWorkspaceTabCommand({
+            type: 'close',
+            target: { kind: 'tab', worktreeId, tabId },
+            bulk: true
+          })
+        }
+      }
+    }
+    const label = command.action === 'close-other-tabs' ? 'Other tabs' : 'Tabs to the right'
+    if (!guardBulkWorkerClose(worktreeId, ids, label, close)) {
+      close()
     }
   } else if ('leafId' in command) {
     reveal()

@@ -15,7 +15,11 @@ import {
   structuredAgentSessionTabId
 } from '../../../../shared/agent-session/view/structured-agent-session-projection'
 import type { AgentStatusOrchestrationContext } from '../../../../shared/agent-status/contracts/agent-status-types'
-import { orchestrationContextsEqual } from '@/store/slices/agent-status/agent-status-orchestration-context'
+import {
+  hasLaterPaneActivity,
+  isSettledWorker,
+  orchestrationContextsEqual
+} from '@/store/slices/agent-status/agent-status-orchestration-context'
 import {
   resolveStructuredAgentSessionOwner,
   structuredAgentSessionOwnerForTab,
@@ -32,6 +36,7 @@ export type VisibleOrchestrationState = WorktreeRuntimeOwnerState &
       | 'retainedAgentsByPaneKey'
       | 'runtimeAgentOrchestrationByPaneKey'
       | 'ptyIdsByTabId'
+      | 'lastTerminalInputAtByPaneKey'
     >
   > & {
     tabsByWorktree?: Record<string, readonly { id: string; ptyId?: string | null }[]>
@@ -163,11 +168,14 @@ function terminalProvenance(state: VisibleOrchestrationState) {
   return terminalCache
 }
 
+export { hasLaterPaneActivity } from '@/store/slices/agent-status/agent-status-orchestration-context'
+
 function projection(state: VisibleOrchestrationState): NonNullable<typeof cache> {
   const rows = rowIdentities(state)
   const terminals = terminalProvenance(state)
   const inputs = [
     state.runtimeAgentOrchestrationByPaneKey,
+    state.lastTerminalInputAtByPaneKey,
     state.agentStatusByPaneKey,
     state.retainedAgentsByPaneKey,
     terminals,
@@ -193,7 +201,15 @@ function projection(state: VisibleOrchestrationState): NonNullable<typeof cache>
     visits++
     const actual = visibleKey(key, host)
     const parent = context.parentPaneKey ? visibleKey(context.parentPaneKey, host) : undefined
-    const next = parent === context.parentPaneKey ? context : { ...context, parentPaneKey: parent }
+    const resumed =
+      context.dispatchId &&
+      isSettledWorker(context.dispatchStatus) &&
+      hasLaterPaneActivity(state, actual, context.dispatchCompletedAt)
+    const next = resumed
+      ? { ...context, parentPaneKey: parent, workerResumed: true as const }
+      : parent === context.parentPaneKey
+        ? context
+        : { ...context, parentPaneKey: parent }
     const previous = cache?.contexts[actual]
     contexts[actual] =
       next !== context && previous && orchestrationContextsEqual(previous, next) ? previous : next

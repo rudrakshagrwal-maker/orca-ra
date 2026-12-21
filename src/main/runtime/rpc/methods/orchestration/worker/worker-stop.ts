@@ -45,6 +45,9 @@ export async function withStoppedHelpers(
   mutation: StopMutation,
   receipt: WorkerStopReceipt
 ): Promise<WorkerStopReceipt> {
+  if (receipt.keptOpen) {
+    return receipt
+  }
   const helpers = [
     ...(receipt.helpers ?? []),
     ...(await stopHelpers(runtime, creatorDispatchId, mutation))

@@ -3,6 +3,7 @@ import type { AgentProviderSessionMetadata } from '../../../shared/agent-session
 export type LaunchResumeIdentityEvent = {
   paneKey: string
   worktreeId?: string
+  wslDistro?: string | null
   agentType: string
   providerSession: AgentProviderSessionMetadata
   /** When the pane's process launched; a row reported since then is the agent's own. */

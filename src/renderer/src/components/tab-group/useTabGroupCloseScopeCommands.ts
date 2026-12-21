@@ -2,6 +2,8 @@ import { useCallback } from 'react'
 import { useAppStore } from '../../store'
 import { captureWorkspaceEmptiedReaction } from './workspace-emptied-reaction'
 import { isEditorTabContentType } from '@/store/slices/editor/tabs/editor-tab-content-type'
+import { isWorkerTabHidden } from '../terminal/worker-tab-visibility'
+import { guardBulkWorkerClose, runningAgentsInTabs } from '../terminal/terminal-tab-bulk-actions'
 import { useBulkTabCloseConfirmation } from '../use-bulk-tab-close-confirmation'
 import type { BulkTabCloseScope } from '../../../../shared/bulk-tab-close-confirmation'
 import { otherUnpinnedTabs } from '@/lib/workspace/tabs/workspace-tab-commands'
@@ -18,7 +20,7 @@ export function useTabGroupCloseScopeCommands({
   closeMany: (itemIds: string[]) => void
 }) {
   const closeEmptyGroup = useAppStore((state) => state.closeEmptyGroup)
-  const confirmBulkClose = useBulkTabCloseConfirmation()
+  const confirmBulkClose = useBulkTabCloseConfirmation(worktreeId)
   const selectTabIds = useCallback(
     (scope: BulkTabCloseScope, itemId?: string): string[] => {
       const state = useAppStore.getState()
@@ -29,7 +31,7 @@ export function useTabGroupCloseScopeCommands({
         return []
       }
       const tabs = (state.unifiedTabsByWorktree[worktreeId] ?? []).filter(
-        (tab) => tab.groupId === groupId
+        (tab) => tab.groupId === groupId && !isWorkerTabHidden(state, worktreeId, tab.id)
       )
       if (scope === 'editors') {
         return tabs
@@ -57,16 +59,52 @@ export function useTabGroupCloseScopeCommands({
 
   const closeGroup = useCallback(() => {
     const whenEmptied = captureWorkspaceEmptiedReaction(worktreeId)
-    const items = [...(useAppStore.getState().unifiedTabsByWorktree[worktreeId] ?? [])].filter(
-      (item) => item.groupId === groupId
+    const survivor = () =>
+      useAppStore.getState().groupsByWorktree[worktreeId]?.find((group) => group.id !== groupId)
+    const state = useAppStore.getState()
+    const items = (state.unifiedTabsByWorktree[worktreeId] ?? []).filter(
+      (item) => item.groupId === groupId && !item.isPinned
     )
-    for (const item of items) {
-      closeItem(item.id, { skipEmptyCheck: true })
+    const ids = items.map((tab) => tab.id)
+    const hidden = new Set(ids.filter((id) => isWorkerTabHidden(state, worktreeId, id)))
+    const lastGroup = !survivor()
+    const targets = lastGroup ? ids : ids.filter((id) => !hidden.has(id))
+    const count = lastGroup && hidden.size ? runningAgentsInTabs(worktreeId, [...hidden]) : 0
+    const close = (confirmed: boolean) => {
+      const latest = useAppStore.getState()
+      const destination = survivor()
+      const remaining: string[] = []
+      for (const tab of latest.unifiedTabsByWorktree[worktreeId] ?? []) {
+        if (tab.groupId !== groupId) {
+          continue
+        }
+        if (isWorkerTabHidden(latest, worktreeId, tab.id)) {
+          if (destination) {
+            latest.moveUnifiedTabToGroup(tab.id, destination.id, { activate: false })
+            continue
+          }
+          if (!hidden.has(tab.id)) {
+            continue
+          }
+        }
+        if (!tab.isPinned && targets.includes(tab.id)) {
+          remaining.push(tab.id)
+        }
+      }
+      if (confirmed) {
+        closeMany(remaining)
+      } else {
+        for (const id of remaining) {
+          closeItem(id, { skipEmptyCheck: true })
+        }
+      }
+      closeEmptyGroup(worktreeId, groupId)
+      whenEmptied()
     }
-    // Why: closing tabs doesn't remove the group shell; empty split groups are layout state, collapse the placeholder pane here.
-    closeEmptyGroup(worktreeId, groupId)
-    whenEmptied()
-  }, [closeEmptyGroup, closeItem, groupId, worktreeId])
+    if (!guardBulkWorkerClose(worktreeId, targets, 'Tab group', () => close(true), count)) {
+      close(false)
+    }
+  }, [closeEmptyGroup, closeItem, closeMany, groupId, worktreeId])
 
   const closeAllEditorTabsInGroup = useCallback(() => {
     confirmBulkClose(

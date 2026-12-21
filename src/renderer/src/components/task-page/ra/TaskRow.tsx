@@ -1,5 +1,7 @@
-import { useRef } from 'react'
-import { Check, Lightbulb } from 'lucide-react'
+import { useState } from 'react'
+import { Circle, Diamond } from 'lucide-react'
+import { toast } from 'sonner'
+import { readIpcErrorMessage } from '@/runtime/errors/ipc-error'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -10,38 +12,72 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { RaAgentTile } from '@/components/ra-board/RaAgentMark'
 import { startRaTask } from '@/components/ra-new-agent/ra-task-start'
-import { reviewedTask, type TaskAgent, type OpenTask } from '../../../../../shared/ra-tasks'
-import type { PageRow } from './ra-task-list'
+import {
+  canRunTask,
+  hasTaskGate,
+  reviewedTask,
+  type PlanTask,
+  type TaskCompany,
+  type TaskAgent
+} from '../../../../../shared/ra-tasks'
+import { companies, type PageRow, type Save } from './ra-task-list'
 
-const agents = [
-  ['codex', 'Codex', 'code and files'],
-  ['agy', 'agy', 'research and web'],
-  ['claude', 'Claude', 'judgment and Chrome']
-] as const
+const agents = { codex: 'Codex', agy: 'Agy', claude: 'Claude', box: 'Hermes', RA: 'RA' }
+const dotColors = {
+  SAFURE: 'bg-chart-2',
+  EV: 'bg-status-success',
+  A2Z: 'bg-chart-4',
+  SIDE: 'bg-status-warning',
+  SETUP: 'bg-muted-foreground'
+}
 const dateFormat = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
   month: 'short',
   timeZone: 'UTC'
 })
-const shortDate = (date: string) => dateFormat.format(new Date(date))
-export type Submit = (action: () => Promise<void>, message?: string) => void
+export function shortDate(day: string) {
+  return /^\d{4}-\d\d-\d\d$/.test(day) && Number.isFinite(Date.parse(day))
+    ? dateFormat.format(new Date(day))
+    : ''
+}
 
-function RunMenu({ task, submit }: { task: OpenTask; submit: Submit }) {
+export function Dot({ company }: { company: TaskCompany }) {
+  return (
+    <span
+      aria-label={companies[company]}
+      className={`size-2 shrink-0 rounded-full ${dotColors[company]}`}
+    />
+  )
+}
+
+function RunMenu({ task, reload }: { task: PlanTask; reload: () => void }) {
+  const [busy, setBusy] = useState(false)
+  async function run(agent: TaskAgent) {
+    setBusy(true)
+    try {
+      await startRaTask(task, agent)
+    } catch (error) {
+      toast.error(readIpcErrorMessage(error) ?? 'Could not start the agent.')
+      reload()
+    } finally {
+      setBusy(false)
+    }
+  }
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <Button variant="secondary" className="ra-run">
+        <Button variant="secondary" disabled={busy}>
           Run
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-[214px]">
-        {agents.map(([id, label, hint]) => (
-          <DropdownMenuItem key={id} onSelect={() => submit(() => startRaTask(task, id))}>
+      <DropdownMenuContent align="start">
+        {(['codex', 'agy', 'claude'] as const).map((id) => (
+          <DropdownMenuItem key={id} onSelect={() => void run(id)}>
             <RaAgentTile agent={id} />
-            {label}
-            <span className="ml-auto text-xs text-workbench-muted">
-              {task.owner === id ? 'suggested' : hint}
-            </span>
+            {agents[id]}
+            {task.owner === id && (
+              <span className="ml-auto text-xs text-muted-foreground">suggested</span>
+            )}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
@@ -49,282 +85,211 @@ function RunMenu({ task, submit }: { task: OpenTask; submit: Submit }) {
   )
 }
 
-function Mark({ heading }: { heading: PageRow['heading'] }) {
-  switch (heading) {
-    case 'Needs you':
-      return <span className="ra-needs-dot" />
-    case 'Working':
-      return (
-        <span className="ra-task-dots">
-          <i />
-          <i />
-          <i />
-        </span>
-      )
-    case 'Ideas':
-      return <Lightbulb className="size-4 text-blue-400" />
-    case 'Done today':
-      return <Check className="size-4 text-green-500" />
-    default:
-      return (
-        <span
-          className={`size-3.5 rounded-full border border-workbench-muted ${heading === 'Waiting' ? 'border-dashed' : ''}`}
-        />
-      )
+type BlockDraft = { id: string; reason: string }
+type DetailsProps = {
+  row: PageRow
+  save: Save
+  openAgent?: () => void
+  reload: () => void
+  block?: BlockDraft
+  setBlock: (draft?: BlockDraft) => void
+}
+
+export function Details({ row, save, openAgent, reload, block, setBlock }: DetailsProps) {
+  const blocking = block?.id === row.id
+  const { id, company } = row
+  if (!('task' in row)) {
+    return (
+      <>
+        {row.first_move ? (
+          <p>
+            <strong className="font-medium text-foreground">First step</strong> {row.first_move}
+          </p>
+        ) : (
+          row.quote && <p className="text-foreground">{row.quote}</p>
+        )}
+        {companies[company]} · {shortDate(row.date)}
+        {row.revisit && <p>Revisit when {row.revisit}</p>}
+        <div className="ra-task-actions">
+          <Button
+            onClick={() =>
+              save(
+                { route: 'seed/make-task', id, company, project: row.project, mine: true },
+                'Task added'
+              )
+            }
+          >
+            Make it a task
+          </Button>
+          {row.status === 'parked' ? (
+            <Button
+              variant="secondary"
+              onClick={() => save({ route: 'seed/reopen', id }, 'Reopened')}
+            >
+              Reopen
+            </Button>
+          ) : (
+            <Button variant="secondary" onClick={() => save({ route: 'seed/park', id }, 'Parked')}>
+              Park
+            </Button>
+          )}
+          <Button variant="secondary" onClick={() => save({ route: 'seed/kill', id }, 'Killed')}>
+            Kill
+          </Button>
+        </div>
+      </>
+    )
   }
+  const review = reviewedTask(row)
+  const gated = hasTaskGate(row)
+  return (
+    <>
+      {companies[company]} · added {shortDate(row.added)} · {id}
+      <p>{row.blocked_on || row.last_note}</p>
+      {gated && <p>Needs your approval before an agent can start.</p>}
+      <div className="ra-task-actions">
+        {openAgent && (
+          <Button variant="secondary" onClick={openAgent}>
+            Open agent
+          </Button>
+        )}
+        {row.lane === 'run' ? (
+          !openAgent && 'No linked agent tab'
+        ) : (
+          <>
+            {row.lane !== 'today' && row.state !== 'blocked' && (
+              <Button onClick={() => save({ route: 'page/today', id, review }, 'Moved to today')}>
+                Do today
+              </Button>
+            )}
+            <Button
+              variant="secondary"
+              onClick={() => save({ route: 'page/agent', id, review }, 'Given to Codex')}
+            >
+              Give to an agent
+            </Button>
+            {row.lane === 'today' && (
+              <Button
+                variant="secondary"
+                onClick={() => save({ route: 'page/later', id, review }, 'Moved out of today')}
+              >
+                Not today
+              </Button>
+            )}
+            <Button
+              variant="secondary"
+              onClick={() => save({ route: 'page/drop', id, review }, 'Dropped')}
+            >
+              Drop
+            </Button>
+            {!openAgent && canRunTask(row) && <RunMenu task={row} reload={reload} />}
+            {row.state !== 'doing' && (
+              <>
+                {(gated || row.state === 'blocked') && (
+                  <Button
+                    variant="ghost"
+                    onClick={() => save({ route: 'page/approve', id, review }, 'Approved')}
+                  >
+                    Approve
+                  </Button>
+                )}
+                <Button
+                  variant="ghost"
+                  aria-expanded={blocking}
+                  onClick={() => setBlock(blocking ? undefined : { id, reason: '' })}
+                >
+                  Block
+                </Button>
+              </>
+            )}
+          </>
+        )}
+      </div>
+      {blocking && (
+        <Input
+          className="mt-2"
+          aria-label="Reason to block"
+          placeholder="What is blocking this task?"
+          autoFocus={!block.reason}
+          value={block.reason}
+          onChange={(event) => setBlock({ id, reason: event.target.value })}
+          onKeyDown={(e) => {
+            const reason = e.currentTarget.value.trim()
+            if (
+              e.key === 'Enter' &&
+              !e.repeat &&
+              !e.nativeEvent.isComposing &&
+              reason &&
+              row.state !== 'doing'
+            ) {
+              save({ route: 'page/block', id, review, reason }, 'Blocked')
+            }
+          }}
+        />
+      )}
+    </>
+  )
 }
 
 export function TaskRow({
   row,
-  board,
   expanded,
   toggle,
-  submit,
+  save,
   openAgent,
-  filtered
-}: {
-  row: PageRow
-  board: boolean
+  hideDot,
+  ...actions
+}: DetailsProps & {
   expanded: boolean
   toggle: () => void
-  submit: Submit
-  openAgent?: () => void
-  filtered: boolean
+  hideDot: boolean
 }) {
-  const api = window.api.raTasks!
-  const reply = useRef<HTMLInputElement>(null)
-  const task = 'task' in row ? row.task : null
-  const agent = agents.find(([id]) => id === task?.owner)
-  const working = row.heading === 'Working'
-  const subtitle = working
-    ? openAgent
-      ? `${agent?.[1] ?? 'Agent'} is on it`
-      : 'No linked agent tab'
-    : row.reason
-  const mark = (
-    <span className="grid w-4 shrink-0 place-items-center">
-      <Mark heading={row.heading} />
-    </span>
-  )
-  const icon = agent ? <RaAgentTile agent={agent[0]} /> : null
-  let actions, details
-  if ('idea' in row) {
-    const { idea, move, why } = row
-    const id = idea.id
-    const change = (command: 'park' | 'kill' | 'reopen', message: string) =>
-      submit(() => api.changeIdea({ command, id }), message)
-    const make = () => {
-      const text = reply.current?.value.trim() ?? idea.task_title
-      if (!text) {
-        if (!expanded) {
-          toggle()
-        }
-        requestAnimationFrame(() => reply.current?.focus())
-        return
-      }
-      submit(
-        () =>
-          api.changeIdea({
-            command: 'make-task',
-            id,
-            company: idea.company,
-            project: row.project,
-            text
-          }),
-        'Task made. It is in Ready'
-      )
-    }
-    const available = idea.status === 'open'
-    if (available && !expanded) {
-      actions = (
-        <Button className="ra-run" variant="secondary" onClick={make}>
-          Make task
-        </Button>
-      )
-    }
-    details = (
-      <>
-        {move && <p className="text-foreground">First move: {move}</p>}
-        {why && <p>{why}</p>}
-        {available && !idea.task_title && (
-          <label className="mb-2 block">
-            Start the task with a verb and keep it under 90 characters.
-            <Input
-              ref={reply}
-              className="mt-2"
-              defaultValue={(move || row.title).split(/[.;]/)[0].trim().slice(0, 88)}
-              maxLength={89}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.nativeEvent.isComposing && !e.repeat) {
-                  make()
-                }
-              }}
-            />
-          </label>
-        )}
-        <div className="flex flex-wrap gap-1.5">
-          {available && (
-            <>
-              <Button onClick={make}>Make task</Button>
-              <Button variant="secondary" onClick={() => change('park', 'Kept for later')}>
-                Keep for later
-              </Button>
-              <Button variant="ghost" onClick={() => change('kill', 'Dropped')}>
-                Drop it
-              </Button>
-            </>
-          )}
-          {idea.status === 'parked' && (
-            <Button variant="secondary" onClick={() => change('reopen', 'Reopened')}>
-              Reopen
-            </Button>
-          )}
-        </div>
-      </>
-    )
-  } else if (task && 'state' in task) {
-    const { id } = task
-    const expect = reviewedTask(task)
-    const answer = row.action === 'ask'
-    const start = (owner: TaskAgent) => submit(() => startRaTask(task, owner, true))
-    if (row.action === 'go') {
-      actions = (
-        <>
-          <Button onClick={() => start(agent?.[0] ?? 'codex')}>Go</Button>
+  const task = 'task' in row ? row : undefined
+  const running = row.lane === 'run'
+  const right = task && (running ? agents[task.owner] : shortDate(task.due))
+  return (
+    <article data-id={row.id} className="ra-task-item">
+      <div className="ra-task-line">
+        {!task ? (
+          <span className="ra-task-mark">
+            <Diamond className="size-3" />
+          </span>
+        ) : running ? (
+          <span className="ra-task-mark">
+            <span className="size-2 rounded-full bg-chart-2 motion-safe:animate-pulse" />
+          </span>
+        ) : (
           <Button
             variant="ghost"
+            size="icon"
+            aria-label="Mark done"
+            className="ra-task-mark"
             onClick={() =>
-              submit(
-                () => api.run({ command: 'block', id, expect, reason: 'You said not now' }),
-                'Moved to Waiting'
-              )
+              save({ route: 'page/done', id: row.id, review: reviewedTask(task) }, 'Done')
             }
           >
-            Not now
+            <Circle className="size-[18px]" strokeWidth={1.5} />
           </Button>
-        </>
-      )
-    } else if (row.action === 'do') {
-      actions = (
-        <Button
-          variant="secondary"
-          onClick={() => submit(() => api.run({ command: 'done', id, expect }), 'Done')}
-        >
-          I did it
-        </Button>
-      )
-    } else if (answer) {
-      actions = (
-        <Button
-          variant="secondary"
-          onClick={() => {
-            if (!expanded) {
-              toggle()
-            }
-            requestAnimationFrame(() => reply.current?.focus())
-          }}
-        >
-          Answer
-        </Button>
-      )
-    } else if (row.runnable) {
-      actions = <RunMenu task={row.runnable} submit={submit} />
-    } else if (working && openAgent) {
-      actions = (
-        <Button className="ra-run" variant="secondary" onClick={openAgent}>
-          Open
-        </Button>
-      )
-    }
-    details = (
-      <>
-        {task.notes && <p className="whitespace-pre-wrap">{task.notes.replace(/^- \S+ /gm, '')}</p>}
-        <p>
-          Added {shortDate(task.added)}
-          {agent ? ` · suggested for ${agent[1]}` : ''} · {id}
-        </p>
-        <Input
-          ref={reply}
-          placeholder={answer ? 'Your answer' : 'Tell the agent something about this task'}
-          onKeyDown={(e) => {
-            if (e.key !== 'Enter' || e.nativeEvent.isComposing || e.repeat) {
-              return
-            }
-            const text = e.currentTarget.value.trim()
-            if (text) {
-              submit(
-                () =>
-                  api.run(
-                    answer
-                      ? { command: 'unblock', id, expect, answer: text }
-                      : { command: 'note', id, text }
-                  ),
-                answer ? 'Answer saved. Task unblocked' : 'Note saved'
-              )
-            }
-          }}
-        />
-      </>
-    )
-  } else if (task) {
-    details = (
-      <p>
-        {task.completedAt} · {task.id}
-      </p>
-    )
-  }
-  const title = (
-    <button
-      type="button"
-      className="ra-task-title"
-      aria-expanded={working && openAgent ? undefined : expanded}
-      onClick={working && openAgent ? openAgent : toggle}
-    >
-      <span>{row.title}</span>
-      {subtitle &&
-        (!board || expanded || row.heading === 'Needs you' || (working && !openAgent)) && (
-          <small
-            className={
-              row.heading === 'Needs you' ? 'text-agent-attention' : 'text-workbench-muted'
-            }
-          >
-            {subtitle}
-          </small>
         )}
-    </button>
-  )
-  const buttons = <div className="flex shrink-0 gap-1.5">{actions}</div>
-  return (
-    <article
-      data-expanded={expanded}
-      data-id={row.id}
-      className={board ? 'ra-task-card' : 'ra-task-row'}
-    >
-      {board ? (
-        <>
-          {title}
-          <footer>
-            {task ? icon : mark}
-            {row.project}
-            {buttons}
-          </footer>
-        </>
-      ) : (
-        <div className="ra-task-line">
-          {mark}
-          {title}
-          {buttons}
-          <span className="ra-task-project">{filtered ? '' : row.project}</span>
-          {'idea' in row ? (
-            <span className="w-[58px] text-right text-xs text-ra-meta">
-              {shortDate(row.idea.date)}
-            </span>
-          ) : (
-            <span className="grid w-4 place-items-center">{icon}</span>
-          )}
+        <Button variant="ghost" className="ra-task-title" aria-expanded={expanded} onClick={toggle}>
+          <span>{'task' in row ? row.task : row.title}</span>
+        </Button>
+        {right && (
+          <span
+            className={`shrink-0 text-[13px] ${
+              task?.due_soon && !running ? 'text-status-warning-text' : 'text-muted-foreground'
+            }`}
+          >
+            {right}
+          </span>
+        )}
+        {!hideDot && <Dot company={row.company} />}
+      </div>
+      {expanded && (
+        <div className="ra-task-detail">
+          <Details row={row} save={save} openAgent={openAgent} {...actions} />
         </div>
       )}
-      {expanded && <div className="ra-task-details">{details}</div>}
     </article>
   )
 }

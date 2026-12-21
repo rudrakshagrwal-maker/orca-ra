@@ -4,9 +4,9 @@
 # Prune after removing calls: pnpm check:main-sync-fs-ratchet --prune
 1 src/main/agent-hooks/first-work/first-work-rename-runtime.ts
 2 src/main/agent-hooks/installation/configuration/hook-config-write-path.ts
-1 src/main/agent-hooks/installation/configuration/hooks-json-read.ts
+3 src/main/agent-hooks/installation/configuration/hooks-json-read.ts
 11 src/main/agent-hooks/installation/configuration/hooks-json-write.ts
-6 src/main/agent-hooks/installation/scripts/locked-executable-rename.ts
+2 src/main/agent-hooks/installation/scripts/locked-executable-rename.ts
 9 src/main/agent-hooks/installation/scripts/managed-hook-script-write.ts
 1 src/main/agent-hooks/wsl-relay/wsl-hook-relay-deps.ts
 3 src/main/agent-hooks/wsl-relay/wsl-hook-relay-launch.ts
@@ -373,7 +373,7 @@
 1 src/main/orcad/orcad-wsl-holder-release.ts
 2 src/main/orcad/orcad-wsl-host-claude-profile-refresh.ts
 1 src/main/orcad/serve-profile-ssh-targets.ts
-6 src/main/persistence/atomic-snapshot-writer.ts
+5 src/main/persistence/atomic-snapshot-writer.ts
 5 src/main/persistence/loading-store/user-data-path.ts
 9 src/main/persistence/migrating-orcad-catalog/cutover-journals/migration-journal-directory.ts
 4 src/main/persistence/migrating-orcad-catalog/blob-transfer/orcad-migration-blob-installers.ts
@@ -477,6 +477,7 @@
 4 src/main/runtime/hosts/platform-probe/host-descriptor.ts
 5 src/main/runtime/mobile-cloud-relay/relay-region-preference.ts
 2 src/main/runtime/mobile-cloud-relay/relay-revoke-outbox.ts
+3 src/main/runtime/orchestration/db/orchestration-db-file.ts # Preserve a corrupt database and WAL before closing the failed connection.
 1 src/main/runtime/orchestration/db/runtime-orchestration-database-access.ts
 2 src/main/runtime/push/push-unregister-outbox.ts
 1 src/main/runtime/rpc/methods/mobile-delivery/bundled-mobile-web-bundle.ts
@@ -603,7 +604,7 @@
 2 src/shared/remote-runtime/host-store/runtime-environment-store-read-cache.ts
 2 src/shared/remote-runtime/host-store/runtime-environment-store-records.ts
 1 src/shared/remote-runtime/host-store/wsl-host-deployment-store.ts
-13 src/shared/secure-storage/secure-file.ts
+12 src/shared/secure-storage/secure-file.ts
 1 src/shared/secure-storage/secure-path-metadata-snapshot.ts
 1 src/shared/secure-storage/secure-path-windows-acl.ts
 3 src/shared/serve-abort-park.ts

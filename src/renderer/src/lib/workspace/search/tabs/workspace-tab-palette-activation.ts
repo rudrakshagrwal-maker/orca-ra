@@ -1,3 +1,6 @@
+import { activateTabAndFocusPane } from '@/lib/workspace/tabs/activate-tab-and-focus-pane'
+import { revealWorkerTab } from '@/components/terminal/worker-tab-visibility'
+import { layoutContainsLeafId } from '../../../../../../shared/workspace-layout/terminal-pane-tree'
 import { focusTerminalTabSurface } from '@/components/terminal-pane/input/focus/focus-terminal-tab-surface'
 import { runtimeEnvironmentIdOrLocalUnlessTwin } from '@/lib/workspace/ownership/worktree-runtime-owner'
 import { activateWebRuntimeSessionTab } from '@/runtime/web-session-tabs-sync/actions/web-runtime-session-tab-lifecycle'
@@ -33,7 +36,7 @@ export type WorkspaceTabPaletteActivationResult =
 export type WorkspaceTabPaletteActivationTarget = Pick<
   WorkspaceTabPaletteSearchResult,
   'contentType' | 'entityId' | 'groupId' | 'tabId' | 'worktreeId'
-> & { executionHostId?: ExecutionHostId }
+> & { executionHostId?: ExecutionHostId; leafId?: string }
 
 type WorkspaceTabPaletteActivationState = Pick<
   AppState,
@@ -50,6 +53,15 @@ type WorkspaceTabPaletteActivationState = Pick<
   | 'unifiedTabsByWorktree'
   | 'worktreesByRepo'
 >
+
+export function paletteLeafExists(
+  state: Pick<AppState, 'terminalLayoutsByTabId'>,
+  tabId: string,
+  leafId: string
+): boolean {
+  const root = state.terminalLayoutsByTabId[tabId]?.root
+  return !root || layoutContainsLeafId(root, leafId)
+}
 
 function validateTarget(
   state: WorkspaceTabPaletteActivationState,
@@ -133,12 +145,20 @@ export function activateWorkspaceTabPaletteResult(
   }
 
   const runtimeEnvironmentId = runtimeEnvironmentIdOrLocalUnlessTwin(state, result.worktreeId)
+  if (result.contentType === 'terminal') {
+    revealWorkerTab(result.entityId)
+  }
   state.focusGroup(result.worktreeId, result.groupId)
   state.activateTab(result.tabId, { worktreeId: result.worktreeId })
 
   if (result.contentType === 'terminal') {
     // Why: the palette already took focus, so a tab-wide focus or host activation picks the first split pane.
-    const activeLeafId = state.terminalLayoutsByTabId[result.entityId]?.activeLeafId ?? null
+    const leafId =
+      result.leafId && paletteLeafExists(state, result.entityId, result.leafId)
+        ? result.leafId
+        : undefined
+    const activeLeafId =
+      leafId ?? state.terminalLayoutsByTabId[result.entityId]?.activeLeafId ?? null
     if (isWebRuntimeSessionActive(runtimeEnvironmentId)) {
       void activateWebRuntimeSessionTab({
         worktreeId: result.worktreeId,
@@ -147,9 +167,13 @@ export function activateWorkspaceTabPaletteResult(
         leafId: activeLeafId
       })
     }
-    state.setActiveTab(result.entityId)
-    state.setActiveTabType('terminal', result.worktreeId)
-    focusTerminalTabSurface(result.entityId, activeLeafId)
+    if (leafId) {
+      activateTabAndFocusPane(result.entityId, leafId, { collapseExpandedPane: true })
+    } else {
+      state.setActiveTab(result.entityId)
+      state.setActiveTabType('terminal', result.worktreeId)
+      focusTerminalTabSurface(result.entityId, activeLeafId)
+    }
     return { status: 'activated' }
   }
 

@@ -3,7 +3,6 @@ import type { WorkerStopReceipt } from '../../../../shared/orchestration/workers
 import { archiveWorkerOutputBeforeStop } from '../../rpc/methods/orchestration/worker/worker-stop-archive'
 import { describeUnconfirmedAgentStop } from '../../../../shared/terminal/pty/lifecycle/pty-liveness-verdict'
 import { inspectRemoteAttachment } from './federation-attachment-observation'
-import { refuseStopWhileKeptOpen } from '../db/worker-terminal/worker-terminal-user-keep'
 import { releaseRemoteAttachment } from './federated-worker-release-host'
 import { settledReceipt } from '../../rpc/methods/orchestration/worker/settled-worker-stop'
 
@@ -15,7 +14,6 @@ export async function stopRemoteAttachment(
   const db = runtime.getOrchestrationDb()
   const begun = db.beginRemoteAttachmentStop(params.dispatchId)
   if (begun.state === 'succeeded' || begun.state === 'failed') {
-    refuseStopWhileKeptOpen(db, params.dispatchId)
     const release = await releaseRemoteAttachment({
       runtime,
       attachment: begun,

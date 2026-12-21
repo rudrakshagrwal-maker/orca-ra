@@ -114,10 +114,21 @@ export function closeTerminalTab(tabId: string, options: CloseTerminalTabOptions
     }
     // Disabling pin prompts must not bypass running-process confirmation for busy pinned tabs (#10142).
     if (shouldConfirmPinnedTabClose(state)) {
+      const workers = workersForTab(state, owningWorktreeId, terminalTabId)
       guardPinnedTabClose({
         isPinned: true,
         tabLabel: resolvePinnedTabLabel(state, owningWorktreeId, terminalTabId),
-        onClose: () => closeTerminalTab(tabId, { ...options, force: true }),
+        onClose: () => {
+          const live = workersForTab(useAppStore.getState(), owningWorktreeId, terminalTabId)
+          if (
+            live.size !== workers.size ||
+            [...live].some(([id, owner]) => workers.get(id) !== owner)
+          ) {
+            options.onCancel?.()
+            return
+          }
+          closeTerminalTab(tabId, { ...options, force: true })
+        },
         ...(options?.onCancel ? { onCancel: options.onCancel } : {})
       })
       return

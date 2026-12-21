@@ -1,4 +1,5 @@
 import { expect, it, vi } from 'vitest'
+import { buildFileLinkActions } from './files/terminal-file-link-actions'
 import { openDetectedFilePath } from './files/terminal-file-open-routing'
 import { createTerminalLinkTestDoubles } from './terminal-link-handlers-test-fixtures'
 import {
@@ -18,8 +19,23 @@ vi.mock('@/lib/workspace/ownership/connection-context', () => ({
 }))
 installTerminalLinkTestEnvironment(doubles)
 
+it('offers only the default app for a chat file and never falls back to a hidden editor', async () => {
+  setPlatform('Windows')
+  const onOpenFailure = vi.fn()
+  const deps = { worktreeId: 'wt-1', worktreePath: 'C:\\repo', onOpenFailure }
+  const path = 'C:\\repo\\result.ts'
+  const menu = buildFileLinkActions(path, 9, 3, deps, undefined)
+  expect(menu.alternate).toBeUndefined()
+  doubles.openFilePathMock.mockResolvedValueOnce(false)
+  menu.primary.run()
+  await flushAsyncWork()
+  expect(doubles.openFilePathMock).toHaveBeenCalledWith(path, 'local')
+  expect(onOpenFailure).toHaveBeenCalledWith({ verdict: 'unavailable' })
+  expect(doubles.openFileMock).not.toHaveBeenCalled()
+})
+
 it.each(['note.txt', 'photo.png', 'guide.pdf', 'clip.mp4', 'track.mp3'])(
-  'opens %s inside Orca, including files outside the workspace',
+  'opens %s with the default app when the editor is disabled',
   async (name) => {
     setPlatform('Windows')
     const externalEditor = vi.fn()
@@ -29,14 +45,11 @@ it.each(['note.txt', 'photo.png', 'guide.pdf', 'clip.mp4', 'track.mp3'])(
       worktreePath: 'C:\\repo'
     })
     await flushAsyncWork()
-    expect(doubles.openFileMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        filePath: `C:\\Users\\Owner\\Downloads\\${name}`,
-        mode: 'edit'
-      }),
-      expect.anything()
+    expect(doubles.openFilePathMock).toHaveBeenCalledWith(
+      `C:\\Users\\Owner\\Downloads\\${name}`,
+      'local'
     )
-    expect(doubles.openFilePathMock).not.toHaveBeenCalled()
+    expect(doubles.openFileMock).not.toHaveBeenCalled()
     expect(externalEditor).not.toHaveBeenCalled()
   }
 )

@@ -1,11 +1,18 @@
 // @vitest-environment happy-dom
 
+import { parsePaneKey } from '../../../../../../shared/workspace-layout/stable-pane-id'
+import { activateWorktreeAgentPane } from '@/components/sidebar/workspace-card/activity/use-worktree-agent-activation'
+import { FOCUS_TERMINAL_PANE_EVENT, type FocusTerminalPaneDetail } from '@/constants/terminal'
+import { handleFocusTerminalPaneDetail } from '@/components/terminal-pane/input/focus/focus-terminal-pane-event'
+import { isWorkerTabHidden } from '@/components/terminal/worker-tab-visibility'
+import { makeTab } from '@/store/terminals/terminal-tab.test-fixture'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAppStore } from '@/store/index'
 import type { Tab } from '../../../../../../shared/tab-types'
 import type { Worktree } from '../../../../../../shared/worktree/types'
 
 vi.mock('../../activation/worktree-activation', () => ({
+  activateAndRevealWorktree: () => true,
   activateAndRevealWorkspace: () => true
 }))
 vi.mock('@/runtime/rpc/calls/runtime-rpc-call', () => ({
@@ -163,10 +170,10 @@ describe('split terminal focus', () => {
     vi.restoreAllMocks()
   })
 
-  function seedSplitTerminal(): void {
+  function seedSplitTerminal(tabId = 'terminal'): void {
     const terminal: Tab = {
       id: 'unified-terminal',
-      entityId: 'terminal',
+      entityId: tabId,
       groupId: 'group',
       worktreeId: 'wt',
       contentType: 'terminal',
@@ -194,7 +201,7 @@ describe('split terminal focus', () => {
         activeGroupIdByWorktree: { wt: 'group' },
         unifiedTabsByWorktree: { wt: [terminal] },
         terminalLayoutsByTabId: {
-          terminal: {
+          [tabId]: {
             root: {
               type: 'split',
               direction: 'horizontal',
@@ -223,6 +230,84 @@ describe('split terminal focus', () => {
     }
     return document.activeElement?.closest('[data-leaf-id]')?.getAttribute('data-leaf-id')
   }
+
+  it.each(['tab', 'agent'])('reveals the pane named by a palette %s result', (source) => {
+    const tabId = `target-${source}`
+    seedSplitTerminal(tabId)
+    const left = parsePaneKey(`${tabId}:11111111-1111-4111-8111-111111111111`)!.leafId
+    const right = '22222222-2222-4222-8222-222222222222'
+    useAppStore.setState({
+      tabsByWorktree: {
+        wt: [makeTab({ id: tabId, worktreeId: 'wt', title: 'worker-task_1' })]
+      },
+      terminalLayoutsByTabId: {
+        [tabId]: {
+          root: {
+            type: 'split',
+            direction: 'horizontal',
+            first: { type: 'leaf', leafId: left },
+            second: { type: 'leaf', leafId: right }
+          },
+          activeLeafId: right,
+          expandedLeafId: right
+        }
+      }
+    })
+    expect(isWorkerTabHidden(useAppStore.getState(), 'wt', tabId)).toBe(true)
+    const setActivePane = vi.fn()
+    const toggleExpandPane = vi.fn()
+    const onFocus = (event: Event) =>
+      handleFocusTerminalPaneDetail((event as CustomEvent<FocusTerminalPaneDetail>).detail, {
+        tabId,
+        expandedLeafId: right,
+        toggleExpandPane,
+        manager: {
+          getNumericIdForLeaf: (leaf) => (leaf === left ? 1 : 2),
+          getPanes: () => [{ id: 1, leafId: left, container: document.body }],
+          setActivePane
+        },
+        acknowledgeAgents: vi.fn(),
+        surfaceStaleAgentRow: vi.fn()
+      })
+    window.addEventListener(FOCUS_TERMINAL_PANE_EVENT, onFocus)
+    try {
+      if (source === 'agent') {
+        activateWorktreeAgentPane('wt', tabId, `${tabId}:${left}`)
+      } else {
+        expect(
+          activateWorkspaceTabPaletteResult({
+            worktreeId: 'wt',
+            groupId: 'group',
+            tabId: 'unified-terminal',
+            entityId: tabId,
+            contentType: 'terminal',
+            leafId: left
+          })
+        ).toEqual({ status: 'activated' })
+      }
+      focusedLeafIdAfterFrames()
+      expect.soft(isWorkerTabHidden(useAppStore.getState(), 'wt', tabId)).toBe(false)
+      expect.soft(toggleExpandPane).toHaveBeenCalledWith(2)
+      expect(setActivePane).toHaveBeenCalledWith(1, { focus: true })
+    } finally {
+      window.removeEventListener(FOCUS_TERMINAL_PANE_EVENT, onFocus)
+    }
+  })
+
+  it('opens the remaining split when the palette target pane disappeared', () => {
+    seedSplitTerminal()
+    expect(
+      activateWorkspaceTabPaletteResult({
+        worktreeId: 'wt',
+        groupId: 'group',
+        tabId: 'unified-terminal',
+        entityId: 'terminal',
+        contentType: 'terminal',
+        leafId: 'closed'
+      })
+    ).toEqual({ status: 'activated' })
+    expect(focusedLeafIdAfterFrames()).toBe('right')
+  })
 
   it('returns focus to the active pane when Cmd+J picks the tab', () => {
     seedSplitTerminal()

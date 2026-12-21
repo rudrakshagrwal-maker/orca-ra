@@ -3,7 +3,10 @@ import { createManagedCommandMatcher } from '../../../agent-hooks/installation/c
 import type { HookDefinition } from '../../../agent-hooks/installation/configuration/hook-config-schema'
 import { writeHooksJson } from '../../../agent-hooks/installation/configuration/hooks-json-write'
 import { writeManagedScript } from '../../../agent-hooks/installation/scripts/managed-hook-script-write'
-import { readHooksJsonWithRaw } from '../../../agent-hooks/installation/configuration/hooks-json-read'
+import {
+  isCrashBlankedFileContent,
+  readHooksJsonWithRaw
+} from '../../../agent-hooks/installation/configuration/hooks-json-read'
 import { resolveHooksJsonWritePath } from '../../../agent-hooks/installation/configuration/hook-config-write-path'
 import {
   assertHooksJsonGeneration,
@@ -177,7 +180,7 @@ function reconcilePass(
   )
   const findStale = (states: ReadonlyMap<string, CodexHookTrustState>): string[] =>
     findStaleOrcaApprovals(states, events, sourcePaths, knownOrcaHashes, plan)
-  const changed = plan.changedLabels.size > 0
+  const changed = plan.changedLabels.size > 0 || isCrashBlankedFileContent(previousRaw)
   if (
     !changed &&
     findMissingCodexHookApprovals(approvals, tomlPath).length === 0 &&

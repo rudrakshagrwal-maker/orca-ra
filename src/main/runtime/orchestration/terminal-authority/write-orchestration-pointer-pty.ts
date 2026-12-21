@@ -1,8 +1,17 @@
+import {
+  describeLaunchedAgentHost,
+  readLaunchedAgentForeground
+} from '../../terminal/wait/launched-agent-foreground'
+import { isMailboxTerminalTakingInput } from '../mailbox/routing/mailbox-owner'
+import { resolveTerminalTitlePolicyAgentType } from '../../../../shared/agent-status/title/terminal-title-agent-type'
 import type { TerminalIdentityReadContext } from '../../terminal/query/terminal-identity-read-context'
 import { isRemoteRuntimePtyId } from '../../../../shared/remote-runtime/remote-runtime-pty-id'
 import { OrcaRuntimeWithRefreshFloatingWorkspacePtyLiveness } from '../../terminal/lifecycle/floating-session-liveness'
 import { writeOrchestrationPointerWithSettlement } from '../mailbox/terminal-pointer/mailbox-pointer-pty-write'
-import type { WriteSettlement } from '../../../../shared/terminal/pty/lifecycle/pty-write-settlement'
+import {
+  writeRefused,
+  type WriteSettlement
+} from '../../../../shared/terminal/pty/lifecycle/pty-write-settlement'
 import type { RuntimeLeafRecord } from '../../terminal/records/runtime-terminal-state-records'
 import type { ExecutionHostId } from '../../../../shared/execution-host'
 import { getPtyExecutionHost } from '../../../../shared/terminal/pty/lifecycle/terminal-execution-host'
@@ -31,11 +40,65 @@ export abstract class OrcaRuntimeWithWriteOrchestrationPointerPty extends OrcaRu
     ptyId: string,
     data: string
   ): WriteSettlement | Promise<WriteSettlement> {
-    return writeOrchestrationPointerWithSettlement({
-      ptyId,
-      data,
-      controller: this.ptyController
-    })
+    const pty = this.ptysById.get(ptyId)
+    const controller = this.ptyController
+    if (!pty?.connected || !controller) {
+      return writeRefused('endpoint_disconnected')
+    }
+    if (!isMailboxTerminalTakingInput(pty)) {
+      return writeRefused('provider_refused_write')
+    }
+    // Check both the text and its delayed Enter. A live PTY can outlast its agent.
+    const host = describeLaunchedAgentHost(pty, () => this.pathFlavorForPty(pty))
+    const canProbe = host.windows
+      ? host.shellAloneProvable && !!controller.confirmShellForeground
+      : host.remote || controller.supportsForegroundObservation?.(ptyId)
+    const write = () => writeOrchestrationPointerWithSettlement({ ptyId, data, controller })
+    if (!canProbe && !this.checkHookAgentPresenceFn) {
+      return write()
+    }
+    const incarnation = pty.incarnationId
+    const generation = this.getPtyLifecycleGeneration(ptyId)
+    const agent =
+      this.getPaneTerminalAgent(ptyId) ??
+      (pty.lastOscTitle ? resolveTerminalTitlePolicyAgentType(pty.lastOscTitle) : null)
+    const since = pty.lastAgentStatusStartedAtEpochMs ?? pty.providerGenerationResetAtEpochMs ?? 0
+    const foreground = canProbe
+      ? readLaunchedAgentForeground(
+          controller,
+          host,
+          ptyId,
+          isTuiAgent(agent) ? agent : null,
+          incarnation ?? undefined
+        )
+      : null
+    return Promise.all([foreground, this.recheckHookAgentPresenceForPty(ptyId, since)]).then(
+      ([front, presence]) => {
+        if (
+          this.ptyController !== controller ||
+          this.ptysById.get(ptyId) !== pty ||
+          pty.incarnationId !== incarnation ||
+          this.getPtyLifecycleGeneration(ptyId) !== generation
+        ) {
+          return writeRefused('endpoint_disconnected')
+        }
+        if (front === 'shell' || presence === 'exited') {
+          this.retireStatusAfterProvenAgentExit(ptyId)
+          return writeRefused('provider_refused_write')
+        }
+        if (
+          !pty.connected ||
+          !isMailboxTerminalTakingInput(pty) ||
+          (data === '\r'
+            ? this.isPtyAwaitingUserInput(ptyId)
+            : !this.checkDeliverySettledAndArmRecheck(ptyId))
+        ) {
+          return writeRefused('provider_refused_write')
+        }
+        return write()
+      },
+      () => writeRefused('provider_refused_write')
+    )
   }
 
   /** The terminal a staged pointer's Enter goes to, re-read so a replaced process gets none. */

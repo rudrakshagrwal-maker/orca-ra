@@ -13,6 +13,7 @@ export const RemoteStopReceipt = z.object({
   processAction: z.string(),
   close: z.unknown().optional(),
   lastError: z.string().nullable().optional(),
+  keptOpen: z.boolean().optional(),
   warning: z.string().optional(),
   helpers: z.unknown().optional()
 })

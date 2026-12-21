@@ -180,7 +180,9 @@ export class AgentAwakeService {
       return true
     }
     try {
-      const id = this.blocker.start('prevent-display-sleep')
+      const id = this.blocker.start(
+        this.platform === 'win32' ? 'prevent-app-suspension' : 'prevent-display-sleep'
+      )
       this.blockerId = id
       return this.reconcileBlocker('post-start')
     } catch (err) {

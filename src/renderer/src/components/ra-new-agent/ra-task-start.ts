@@ -94,14 +94,8 @@ export async function startRaTask(
   try {
     const latest = await api.getSnapshot()
     const current = latest.open.find((item) => item.id === task.id)
-    if (
-      !current ||
-      current.state !== task.state ||
-      current.blocked_on !== task.blocked_on ||
-      current.owner !== task.owner ||
-      current.task !== task.task ||
-      taskProject(current) !== taskProject(task)
-    ) {
+    const expect = reviewedTask(task)
+    if (!current || JSON.stringify(reviewedTask(current)) !== JSON.stringify(expect)) {
       throw new Error('Task changed. Check the task list before starting.')
     }
     const workspaceId = await taskWorkspace(current, latest.workspacePath)
@@ -118,7 +112,7 @@ export async function startRaTask(
       '',
       `Claim files before editing with py C:/Users/Rudraksh/Documents/Workspace/Projects/Agents/tasks/tasks.py claim ${task.id} <paths>.`
     ].join('\n')
-    await api.run({ command: 'start', id: task.id, expect: reviewedTask(current), agent, approve })
+    await api.run({ command: 'start', id: task.id, expect, agent, approve })
     window.dispatchEvent(new Event('ra:close-all-agents'))
     await launchInWorkspace(workspaceId, agent === 'agy' ? 'antigravity' : agent, 'local', {
       prompt: brief,

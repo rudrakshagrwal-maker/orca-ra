@@ -1,3 +1,5 @@
+import { terminalHostConnectionMatches } from '../../runtime/orchestration/workers/transcripts/worker-provider-session'
+import { wslHookRelayConnectionId } from '../../../shared/wsl-hook-relay-contract'
 import type { LaunchResumeIdentityEvent } from './launch-resume-identity-event'
 import { trackEmptyPaneKeyHook } from './server-transport-rules'
 import { MAX_PANE_KEY_LEN } from '../../../shared/agent-hook-listener/listener-limits'
@@ -7,7 +9,6 @@ import {
 } from '../../../shared/workspace-layout/stable-pane-id'
 import { terminalStatusPayloadMatchesHook } from '../../../shared/agent-status/lifecycle/agent-terminal-status-equivalence'
 import type { ParsedAgentStatusPayload } from '../../../shared/agent-status/contracts/agent-status-types'
-import { agentProviderSessionsEqual } from '../../../shared/agent-session/lifecycle/agent-session-resume'
 import type { EnrichedAgentHookEventPayload } from './server-types'
 import type { AgentHookEventPayload } from '../../../shared/agent-hook-listener/listener-event'
 import { agentSubagentsEqual } from '../../../shared/agent-status/contracts/agent-status-subagent-snapshot'
@@ -29,15 +30,10 @@ export abstract class AgentHookServerIngestTerminal extends AgentHookServerInges
     const previous = this.state.lastStatusByPaneKey.get(paneKey)
     if (
       previous &&
-      (previous.providerSessionOnly === true
-        ? agentProviderSessionsEqual(
-            event.agentType,
-            previous.providerSession,
-            event.providerSession
-          )
-        : 'receivedAt' in previous &&
-          typeof previous.receivedAt === 'number' &&
-          previous.receivedAt >= event.launchedAt)
+      // A resumed process needs its own observation even when it resumes the same ID.
+      'receivedAt' in previous &&
+      typeof previous.receivedAt === 'number' &&
+      previous.receivedAt >= event.launchedAt
     ) {
       return
     }
@@ -46,7 +42,7 @@ export abstract class AgentHookServerIngestTerminal extends AgentHookServerInges
       paneKey,
       tabId: parsedPaneKey.tabId,
       ...(event.worktreeId?.trim() ? { worktreeId: event.worktreeId.trim() } : {}),
-      connectionId: null,
+      connectionId: event.wslDistro ? wslHookRelayConnectionId(event.wslDistro) : null,
       providerSession: event.providerSession,
       providerSessionOnly: true,
       // Hydration must retain this identity even if no first turn occurs before restart.
@@ -86,6 +82,7 @@ export abstract class AgentHookServerIngestTerminal extends AgentHookServerInges
     tabId?: string
     worktreeId?: string
     connectionId?: string | null
+    wslDistro?: string
     terminalHandle?: string
     payload: ParsedAgentStatusPayload
     /** `process`: derived from the pane's foreground process rather than parsed from its bytes. */
@@ -261,6 +258,7 @@ export abstract class AgentHookServerIngestTerminal extends AgentHookServerInges
       previous?.payload.turnCompletedAt !== undefined &&
       previous.payload.turnCompletedAt === this.activeHookTurnCompletedAtByPaneKey.get(paneKey)
     if (
+      !previous?.providerSessionOnly &&
       !previous?.restoredUnconfirmed &&
       previous?.connectionId === connectionId &&
       previous.tabId === tabId &&
@@ -288,10 +286,10 @@ export abstract class AgentHookServerIngestTerminal extends AgentHookServerInges
     const preservedProviderSession =
       previous?.providerSession &&
       (claimedAgentType === undefined || claimedAgentType === previous.payload.agentType) &&
-      (previous.payload.state !== 'done' ||
-        payload.state === 'done' ||
-        previous.observation?.origin === 'launch' ||
-        (!newRun && previous.providerSessionOnly !== true))
+      terminalHostConnectionMatches(previous.connectionId, connectionId, event.wslDistro) &&
+      (previous.providerSessionOnly
+        ? previous.observation?.origin === 'launch'
+        : previous.payload.state !== 'done' || payload.state === 'done' || !newRun)
         ? previous.providerSession
         : undefined
     // Without a new main-agent fact, preserve it only while the row's state and agent still match.
@@ -308,7 +306,7 @@ export abstract class AgentHookServerIngestTerminal extends AgentHookServerInges
         paneKey,
         tabId,
         worktreeId,
-        connectionId,
+        connectionId: preservedProviderSession && previous ? previous.connectionId : connectionId,
         ...(preservedProviderSession ? { providerSession: preservedProviderSession } : {}),
         ...(terminalHandle ? { terminalHandle } : {}),
         payload: preservedMainAgent ? { ...payload, mainAgent: preservedMainAgent } : payload

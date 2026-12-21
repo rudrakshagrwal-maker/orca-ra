@@ -1,3 +1,4 @@
+import { dispatchCompletionEpoch } from '../db/dispatch-context/dispatch-completion-epoch'
 import type { AgentStatusOrchestrationContext } from '../../../../shared/agent-status/contracts/agent-status-types'
 import { creatorFirstParent, crewTaskDisplay } from './crew-rules'
 import { parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
@@ -129,6 +130,9 @@ export function composeOrchestrationDispatch(
     taskId: dispatch.task_id,
     dispatchId: dispatch.id,
     dispatchStatus: dispatch.status,
+    ...(dispatch.completed_at
+      ? { dispatchCompletedAt: dispatchCompletionEpoch(dispatch.completed_at) ?? undefined }
+      : {}),
     ...(display.taskTitle ? { taskTitle: display.taskTitle } : {}),
     ...(display.displayName ? { displayName: display.displayName } : {}),
     ...(parent.handle ? { parentTerminalHandle: parent.handle } : {}),

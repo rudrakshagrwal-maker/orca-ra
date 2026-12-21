@@ -31,7 +31,10 @@ import { compareWorktreeAgentRows } from './worktree-agent-row-order'
 import { tabFromWorktreeAttributedStatusEntry } from './worktree-agent-row-fallback-tab'
 import { agentEntrySessionStartedAt as effectiveWorktreeAgentRowStartedAt } from '../../../../../../shared/agent-session/lifecycle/agent-session-start-time'
 import { resolveRowAgentType } from './worktree-agent-row-type'
-import { entryWithRuntimeOrchestration } from './worktree-agent-row-orchestration'
+import {
+  entryWithRuntimeOrchestration,
+  unreportedWorkerRow
+} from './worktree-agent-row-orchestration'
 
 function countTerminalLayoutLeaves(node: TerminalPaneLayoutNode | null | undefined): number {
   if (!node) {
@@ -259,6 +262,16 @@ export function buildWorktreeAgentRows(args: {
     })
     rows.push(...buildSubagentChildRows({ parentEntry: rowEntry, tab, parentIsFresh: isFresh }))
     seenPaneKeys.add(rowEntry.paneKey)
+  }
+
+  for (const [key, context] of Object.entries(args.runtimeAgentOrchestrationByPaneKey ?? {})) {
+    if (!seenPaneKeys.has(key)) {
+      const row = unreportedWorkerRow(key, context, currentTabsById, args.terminalLayoutsByTabId)
+      if (row) {
+        rows.push(row)
+        seenPaneKeys.add(key)
+      }
+    }
   }
 
   for (const ra of retained) {

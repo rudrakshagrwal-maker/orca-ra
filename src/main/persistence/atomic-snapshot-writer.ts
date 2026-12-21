@@ -1,5 +1,9 @@
-import { chmodSync, mkdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
-import { chmod, mkdir, rename, rm, writeFile } from 'node:fs/promises'
+import {
+  renameFileWithWindowsRetry,
+  renameFileWithWindowsRetryAsync
+} from '../../shared/windows-retry-file-operations'
+import { chmodSync, mkdirSync, unlinkSync, writeFileSync } from 'node:fs'
+import { chmod, mkdir, rm, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import {
   durableWriteTempPath,
@@ -74,7 +78,7 @@ export class AtomicSnapshotWriter {
       mode: this.options.fileMode
     })
     try {
-      renameSync(tmpFile, file)
+      renameFileWithWindowsRetry(tmpFile, file)
     } catch (error) {
       try {
         unlinkSync(tmpFile)
@@ -185,8 +189,14 @@ export class AtomicSnapshotWriter {
       }
       this.inFlightAsyncTmpFile = tmpFile
       try {
-        await rename(tmpFile, file)
-        renamed = true
+        renamed = await renameFileWithWindowsRetryAsync(
+          tmpFile,
+          file,
+          () => !this.closed && this.lastCommittedGeneration < generation
+        )
+        if (!renamed) {
+          return
+        }
         this.lastCommittedGeneration = Math.max(this.lastCommittedGeneration, generation)
         this.lastCommittedContent = json
       } catch (err) {

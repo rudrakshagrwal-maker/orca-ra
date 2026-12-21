@@ -1,4 +1,8 @@
-import { clearPaneCacheState } from '../../../shared/agent-hook-listener/listener-state'
+import { AGENT_STATUS_2A_CURRENT_PRODUCER_MODE } from '../../../shared/agent-status/transport/agent-status-legacy-adapter'
+import {
+  admitLegacyAgentStatus,
+  clearPaneCacheState
+} from '../../../shared/agent-hook-listener/listener-state'
 import { parsePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
 import { AgentHookServerAuthorityAliases } from './server-authority-aliases'
 import type {
@@ -8,6 +12,21 @@ import type {
 } from './server-types'
 
 export abstract class AgentHookServerAuthorityFences extends AgentHookServerAuthorityAliases {
+  /** Resume identity survives teardown without claiming live work. */
+  protected toRetainedProviderSessionRow(
+    entry: EnrichedAgentHookEventPayload | null | undefined
+  ): EnrichedAgentHookEventPayload | null {
+    if (
+      !entry?.providerSession ||
+      !entry.payload.agentType ||
+      entry.payload.agentType === 'unknown'
+    ) {
+      return null
+    }
+    const { launchToken: _launchToken, observation: _observation, ...resumeIdentity } = entry
+    return { ...resumeIdentity, providerSessionOnly: true, retainedForLiveness: true }
+  }
+
   retirePaneAuthority(paneKey: string, retirementId?: string): void {
     const ownerPaneKey = this.resolvePaneKeyAlias(paneKey)
     const previousFence = this.retiredPaneFencesByKey.get(ownerPaneKey)
@@ -64,7 +83,20 @@ export abstract class AgentHookServerAuthorityFences extends AgentHookServerAuth
       this.notifyPaneKeyAliasPersistenceListener()
     }
     for (const row of retiredRows) {
-      this.commitStatusRowMutation(row, undefined)
+      // PTY and command exit retire authority before shutdown reconciliation can save the chat.
+      const retained =
+        this.isEnding() && !row.agentPresence?.endedByUser
+          ? this.toRetainedProviderSessionRow(row)
+          : null
+      if (retained) {
+        admitLegacyAgentStatus(
+          this.state,
+          'main-status-cleanup',
+          retained,
+          AGENT_STATUS_2A_CURRENT_PRODUCER_MODE
+        )
+      }
+      this.commitStatusRowMutation(row, retained)
     }
     if (hadStatus || authorityChanged) {
       this.scheduleStatusPersist()

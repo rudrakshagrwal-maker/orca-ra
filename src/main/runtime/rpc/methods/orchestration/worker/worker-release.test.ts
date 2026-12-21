@@ -26,15 +26,31 @@ describe('orchestration worker release', () => {
     }
   )
 
-  it('worker-stop respects Keep open after a report', async () => {
-    h.setup()
-    const { dispatchId } = await h.startSettledWorker()
-    h.db.keepWorkerTerminalOpen(h.runtime.getTerminalPaneKey('term_worker')!)
-    await expect(
-      h.call('orchestration.workerStop', { dispatch: dispatchId })
-    ).rejects.toMatchObject({ code: 'terminal_kept_open' })
-    expect(h.runtime.closeTerminal).not.toHaveBeenCalled()
-  })
+  it.each(['succeeded', 'failed'] as const)(
+    'keeps a %s terminal on CLI stop until the user closes it',
+    async (outcome) => {
+      h.setup()
+      const { dispatchId } = await h.startSettledWorker(outcome)
+      h.db.keepWorkerTerminalOpen(h.workerPaneKey)
+      await expect(
+        h.call('orchestration.workerStop', { dispatch: dispatchId })
+      ).resolves.toMatchObject({
+        alreadySettled: true,
+        keptOpen: true,
+        processAction: 'none',
+        state: outcome,
+        warning: 'Worker terminal retained: user_kept'
+      })
+      expect(h.runtime.closeTerminal).not.toHaveBeenCalled()
+      await h.call('orchestration.workerKeepOpen', { paneKey: h.workerPaneKey, keep: false })
+      await expect(
+        h.call('orchestration.workerStop', { dispatch: dispatchId })
+      ).resolves.toMatchObject({
+        processAction: 'closed_agent_terminal'
+      })
+      expect(h.runtime.closeTerminal).toHaveBeenCalledWith('term_worker')
+    }
+  )
 
   it('releases a succeeded worker: archives then closes exactly the agent terminal', async () => {
     h.setup()

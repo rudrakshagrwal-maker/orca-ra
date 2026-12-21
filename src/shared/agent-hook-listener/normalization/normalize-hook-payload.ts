@@ -214,7 +214,14 @@ export function normalizeHookPayload(
       connectionId: null,
       providerSession: providerSession ?? undefined,
       hookEventName: 'SessionEnd',
-      agentPresence: { ...agentPresence, ended: true as const },
+      agentPresence: {
+        ...agentPresence,
+        ended: true as const,
+        ...(hookPayloadRecord.reason === 'prompt_input_exit' ||
+        hookPayloadRecord.reason === 'logout'
+          ? { endedByUser: true as const }
+          : {})
+      },
       payload
     }
   }

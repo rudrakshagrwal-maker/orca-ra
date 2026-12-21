@@ -1,222 +1,349 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Plus } from 'lucide-react'
-import { toast } from 'sonner'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ShortcutKeyCombo } from '@/components/ShortcutKeyCombo'
-import { taskFilters, type TaskFilter } from '../../../../../shared/ra-tasks'
-import { TaskRow, type Submit } from './TaskRow'
-import { useLiveTaskAgents, useRaTaskData } from './use-ra-task-data'
-import { projectLabel, taskGroups } from './ra-task-list'
+import { hasVisibleOverlay } from '@/lib/overlay-interaction/visible-overlay'
+import type { TaskCompany } from '../../../../../shared/ra-tasks'
+import { Details, Dot, shortDate, TaskRow } from './TaskRow'
+import { useLiveTaskAgents, usePlansPage } from './use-ra-task-data'
+import { companies, groupPage, reviewAction, type PageRow } from './ra-task-list'
 import './ra-task-page.css'
 
-// RA: a single page, with the same sections and actions in both layouts.
-export function RaTaskPage({ initialId = '' }: { initialId?: string }) {
-  const { snapshot, ideas, error, reload } = useRaTaskData(true)
-  const links = useLiveTaskAgents()
-  const [project, setProject] = useState<TaskFilter>()
-  const [board, setBoard] = useState(false)
-  const [expanded, setExpanded] = useState(initialId)
-  const [caps, setCaps] = useState<Record<string, number>>({})
-  const [busy, setBusy] = useState(false)
-  const [failure, setFailure] = useState('')
-  const entry = useRef<HTMLInputElement>(null)
-  const pane = useRef<HTMLDivElement>(null)
-  const groups = useMemo(
-    () => (snapshot && ideas ? taskGroups(snapshot, ideas, project) : null),
-    [snapshot, ideas, project]
-  )
-  const target = useRef(initialId)
-  useEffect(() => {
-    if (!groups || !target.current) {
-      return
-    }
-    pane.current
-      ?.querySelector<HTMLElement>(`[data-id="${CSS.escape(target.current)}"]`)
-      ?.scrollIntoView({ block: 'center' })
-    target.current = ''
-  }, [groups])
+const batch = 8
+const isReview = (lane: string) => lane === 'old' || lane === 'i-old'
 
-  const submit: Submit = async (action, message) => {
-    if (busy) {
-      return
-    }
-    setBusy(true)
-    setFailure('')
-    try {
-      await action()
-      if (message) {
-        toast.success(message)
-      }
+export function RaTaskPage({ initialId = '' }: { initialId?: string }) {
+  const [view, setView] = useState<'Tasks' | 'Ideas'>('Tasks')
+  const [drafts, setDrafts] = useState({ Tasks: '', Ideas: '' })
+  const [block, setBlock] = useState<{ id: string; reason: string }>()
+  const [typing, setTyping] = useState(false)
+  const [fold, setFold] = useState('')
+  const [expanded, setExpanded] = useState('')
+  const [shown, setShown] = useState<Record<string, number>>({})
+  const [target, setTarget] = useState(initialId)
+  const input = useRef<HTMLInputElement>(null)
+  const pane = useRef<HTMLDivElement>(null)
+  const links = useLiveTaskAgents()
+  const ideas = view === 'Ideas'
+  const { page, error, busy, save, reload } = usePlansPage(
+    Boolean(typing || drafts[view] || expanded || isReview(fold)),
+    (action) => {
       setExpanded('')
-      reload()
-    } catch (reason) {
-      const detail = reason instanceof Error ? reason.message : String(reason)
-      setFailure(detail)
-      toast.error(detail)
-    } finally {
-      setBusy(false)
+      if (action.route === 'page/block') {
+        setBlock(undefined)
+      }
+      if (action.route === 'task/quick' || action.route === 'seed/add') {
+        setDrafts((prev) => ({ ...prev, [view]: '' }))
+        requestAnimationFrame(() => input.current?.focus())
+      }
+    },
+    setExpanded
+  )
+  const lanes = useMemo(() => (page ? groupPage(page) : new Map<string, PageRow[]>()), [page])
+  const top = lanes.get(ideas ? 'i-top' : 'today') ?? []
+  const group = lanes.get(fold) ?? []
+  const review = isReview(fold) ? (group.find((row) => row.id === expanded) ?? group[0]) : undefined
+  const [total, setTotal] = useState(0)
+  const completed = page?.completed.find((row) => row.id === expanded)
+  const focus = useRef('')
+
+  useEffect(() => {
+    const open = (event: Event) => {
+      const id = (event as CustomEvent<string>).detail
+      if (id) {
+        setTarget(id)
+      }
     }
-  }
-  const add = (idea: boolean) => {
-    const input = entry.current
-    if (!input?.value.trim()) {
-      input?.focus()
+    window.addEventListener('ra:open-tasks', open)
+    return () => window.removeEventListener('ra:open-tasks', open)
+  }, [])
+  useLayoutEffect(() => {
+    const id = target || expanded
+    if (!page || !id || (!target && ideas)) {
       return
     }
-    const text = input.value
-    submit(
-      async () => {
-        const api = window.api.raTasks!
-        await (idea
-          ? api.changeIdea({ command: 'add', text, project: project ?? 'Tools' })
-          : api.run({ command: 'add', task: text.trim(), project }))
-        input.value = ''
-        requestAnimationFrame(() => input.focus())
-      },
-      idea ? 'Idea saved' : 'Task added'
+    const lane = page.tasks.find((t) => t.id === id)?.lane
+    if (!target && !lane && !completed) {
+      setExpanded('')
+      return
+    }
+    const rows = lanes.get(lane ?? '') ?? []
+    const index = rows.findIndex((r) => r.id === id)
+    if (
+      !target &&
+      (!lane || lane === 'today' || (lane === fold && index < (shown[lane] ?? batch)))
+    ) {
+      return
+    }
+    setFold(lane && lane !== 'today' ? lane : '')
+    if (lane && index >= (shown[lane] ?? batch)) {
+      setShown((prev) => ({ ...prev, [lane]: Math.ceil((index + 1) / batch) * batch }))
+    }
+    setTotal(rows.length)
+    if (!target) {
+      return
+    }
+    setView('Tasks')
+    setExpanded(lane || page.completed.some((t) => t.id === target) ? target : '')
+    focus.current = target
+    setTarget('')
+  }, [lanes, page, target, expanded, ideas, fold, shown, completed])
+  useEffect(() => {
+    if (!target && focus.current) {
+      const el = pane.current?.querySelector<HTMLElement>(
+        `[data-id="${CSS.escape(focus.current)}"]`
+      )
+      el?.scrollIntoView({ block: 'center' })
+      el?.querySelector<HTMLElement>('[aria-expanded]')?.focus({ preventScroll: true })
+      focus.current = ''
+    }
+  }, [target, expanded])
+
+  function decide(row: PageRow, keep: boolean) {
+    save(
+      reviewAction(row, keep),
+      keep ? `Kept in ${companies[row.company]}` : ideas ? 'Killed' : 'Dropped'
     )
   }
-  if (error) {
+  useEffect(() => {
+    if (!review || busy || error || (expanded && expanded !== review.id)) {
+      return
+    }
+    const key = (e: KeyboardEvent) => {
+      if (
+        e.defaultPrevented ||
+        e.repeat ||
+        e.isComposing ||
+        e.altKey ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.shiftKey ||
+        (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') ||
+        (e.target instanceof Element &&
+          e.target.closest('input,textarea,[contenteditable=true]')) ||
+        hasVisibleOverlay()
+      ) {
+        return
+      }
+      e.preventDefault()
+      decide(review, e.key === 'ArrowRight')
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  })
+
+  const actions = { save, reload, block, setBlock }
+  const draw = (row: PageRow, hideDot = false) => (
+    <TaskRow
+      key={row.id}
+      row={row}
+      hideDot={hideDot}
+      expanded={expanded === row.id}
+      toggle={() => setExpanded(expanded === row.id ? '' : row.id)}
+      {...actions}
+      openAgent={links.get(row.id)}
+    />
+  )
+  function section(lane: string, name: string, company?: TaskCompany) {
+    const open = lane === fold
+    const rows = lanes.get(lane) ?? []
+    const count = shown[lane] ?? batch
     return (
-      <div className="p-8" role="alert">
-        {error}{' '}
-        <Button variant="secondary" onClick={reload}>
-          Retry
+      <section key={lane} className="ra-task-fold">
+        <Button
+          variant="ghost"
+          aria-expanded={open}
+          className="ra-fold-title"
+          onClick={() => {
+            setFold(open ? '' : lane)
+            setExpanded('')
+            setTotal(rows.length)
+          }}
+        >
+          {company && <Dot company={company} />}
+          <span className="flex-1 text-left">{name}</span>
+          <span className="font-normal text-[13px] tabular-nums text-muted-foreground">
+            {rows.length}
+          </span>
+          <ChevronRight
+            className={`size-3 text-muted-foreground motion-safe:transition-transform ${
+              open ? 'rotate-90' : ''
+            }`}
+          />
         </Button>
-      </div>
+        {open &&
+          (!rows.length ? (
+            <p className="ra-task-empty">{isReview(lane) ? 'All clear.' : 'Nothing here.'}</p>
+          ) : review ? (
+            <div className="ra-task-review" data-id={review.id}>
+              <small>
+                {companies[review.company]} · added{' '}
+                {shortDate('task' in review ? review.added : review.date)}
+              </small>
+              <Button
+                variant="ghost"
+                className="ra-review-title"
+                aria-expanded={expanded === review.id}
+                onClick={() => setExpanded(expanded === review.id ? '' : review.id)}
+              >
+                {'task' in review ? review.task : review.title}
+              </Button>
+              {review.label?.why && <small>{review.label.why}</small>}
+              {expanded === review.id && (
+                <div className="text-sm text-muted-foreground">
+                  <Details row={review} {...actions} openAgent={links.get(review.id)} />
+                </div>
+              )}
+              <div className="ra-task-actions">
+                <Button variant="secondary" onClick={() => decide(review, false)}>
+                  ← {ideas ? 'Kill' : 'Drop'}
+                </Button>
+                <Button onClick={() => decide(review, true)}>Keep →</Button>
+              </div>
+              <div className="mt-4 h-0.5 bg-border">
+                <div
+                  className="h-full bg-chart-2 motion-safe:transition-[width]"
+                  style={{ width: `${100 * (1 - rows.length / Math.max(total, rows.length))}%` }}
+                />
+              </div>
+            </div>
+          ) : (
+            <>
+              {rows.slice(0, count).map((row) => draw(row, Boolean(company)))}
+              {rows.length > count && (
+                <Button
+                  variant="ghost"
+                  className="w-full h-11 text-[13px] text-muted-foreground"
+                  onClick={() => setShown({ ...shown, [lane]: count + batch })}
+                >
+                  Show {Math.min(batch, rows.length - count)} more
+                </Button>
+              )}
+            </>
+          ))}
+      </section>
     )
   }
-  if (!groups || !snapshot) {
-    return (
-      <p role="status" className="p-8 text-workbench-muted">
-        Loading tasks and ideas…
-      </p>
-    )
-  }
+  const placeholder = ideas ? 'Add an idea' : 'Add a task'
   return (
     <div ref={pane} className="ra-task-page scrollbar-sleek">
-      <fieldset
-        disabled={busy}
-        aria-busy={busy}
-        className={board ? 'ra-task-wrap wide' : 'ra-task-wrap'}
-      >
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-semibold">{project ?? 'Tasks'}</h1>
-            <p className="mt-1 text-workbench-muted">
-              {groups[0].rows.length} need you, {groups[1].rows.length} working,{' '}
-              {groups[2].rows.length} ready to run, {groups[3].rows.length} ideas
-            </p>
-          </div>
-          <div className="ra-segments">
-            {['List', 'Board'].map((label, i) => (
-              <button
-                key={label}
-                type="button"
-                aria-pressed={board === Boolean(i)}
-                onClick={() => setBoard(Boolean(i))}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="ra-task-add">
-          <Plus className="size-4 shrink-0 text-workbench-muted" />
-          <Input
-            ref={entry}
-            surface="embedded"
-            placeholder={`Add a task or an idea${project ? ` to ${project}` : ''}`}
-            autoComplete="off"
-            maxLength={8000}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.repeat && !e.nativeEvent.isComposing) {
-                e.preventDefault()
-                add(e.shiftKey)
-              }
-            }}
-          />
-          <Button variant="secondary" onClick={() => add(false)}>
-            Task <ShortcutKeyCombo keys={['Enter']} />
+      {!page && error ? (
+        <p role="alert" className="p-8 text-sm">
+          Could not load tasks and ideas.{' '}
+          <Button variant="secondary" disabled={error === 'retrying'} onClick={reload}>
+            Try again
           </Button>
-          <Button variant="ghost" onClick={() => add(true)}>
-            Idea <ShortcutKeyCombo keys={['Shift', 'Enter']} />
-          </Button>
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          {[undefined, ...taskFilters].map((p) => (
-            <Button
-              key={p ?? 'all'}
-              variant="ghost"
-              size="pill"
-              aria-pressed={p === project}
-              className="border border-workbench-line text-workbench-muted aria-pressed:bg-ra-selection aria-pressed:text-foreground"
-              onClick={() => {
-                setProject(p)
-                setExpanded('')
-                if (pane.current) {
-                  pane.current.scrollTop = 0
+        </p>
+      ) : !page ? (
+        <p role="status" className="p-8 text-muted-foreground">
+          Loading tasks and ideas…
+        </p>
+      ) : (
+        <fieldset
+          className="ra-task-wrap"
+          disabled={busy}
+          aria-busy={busy}
+          onClickCapture={(event) => {
+            if (event.detail > 1 && (event.target as Element).closest('button')) {
+              event.stopPropagation()
+            }
+          }}
+        >
+          <header className="flex flex-wrap items-baseline justify-between gap-x-3 px-3.5 pb-[18px]">
+            <nav className="flex gap-5">
+              {(['Tasks', 'Ideas'] as const).map((tab) => (
+                <Button
+                  key={tab}
+                  variant="ghost"
+                  className="ra-task-tab"
+                  aria-current={tab === view ? 'page' : undefined}
+                  onClick={() => {
+                    setView(tab)
+                    setExpanded('')
+                    setFold('')
+                    if (pane.current) {
+                      pane.current.scrollTop = 0
+                    }
+                  }}
+                >
+                  {tab}
+                </Button>
+              ))}
+            </nav>
+            <span className="text-[13px] text-muted-foreground">
+              {ideas
+                ? `${page.ideas.filter((r) => r.status === 'open').length} ideas`
+                : top.length
+                  ? `${top.length} for you today`
+                  : 'All done for today'}
+            </span>
+          </header>
+          <div className="ra-task-panel ra-task-add">
+            <Input
+              ref={input}
+              surface="embedded"
+              value={drafts[view]}
+              onChange={(e) => setDrafts({ ...drafts, [view]: e.target.value })}
+              placeholder={placeholder}
+              aria-label={placeholder}
+              autoComplete="off"
+              maxLength={8000}
+              onFocus={() => setTyping(true)}
+              onBlur={() => setTyping(false)}
+              onKeyDown={(e) => {
+                const text = drafts[view].trim()
+                if (e.key === 'Enter' && !e.nativeEvent.isComposing && !e.repeat && text) {
+                  e.preventDefault()
+                  save(
+                    { route: ideas ? 'seed/add' : 'task/quick', text },
+                    ideas ? 'Idea added' : 'Task added'
+                  )
                 }
               }}
-            >
-              {p ?? 'All'}
-              {p && (
-                <span className="text-ra-meta tabular-nums">
-                  {snapshot.open.filter((t) => projectLabel(t) === p).length}
-                </span>
-              )}
-            </Button>
-          ))}
-        </div>
-        {failure && (
-          <p role="alert" className="mt-3 break-words text-ra-failed">
-            {failure}
-          </p>
-        )}
-        <div className={board ? 'ra-task-board scrollbar-sleek' : ''}>
-          {groups.map(({ heading, hint, rows, cap }) => {
-            const limit = Math.max(
-              board ? 8 : 0,
-              caps[heading] ?? cap,
-              expanded ? rows.findIndex((r) => r.id === expanded) + 1 : 0
-            )
-            return (
-              <section key={heading} className="min-w-0 mt-[26px]">
-                <h2 className="flex items-center gap-2 px-2.5 pb-2 font-semibold">
-                  {heading}
-                  <span className="font-normal text-ra-meta tabular-nums">{rows.length}</span>
-                  {!board && (
-                    <span className="ml-auto text-xs font-normal text-ra-meta">{hint}</span>
-                  )}
-                </h2>
-                {rows.slice(0, limit).map((row) => (
-                  <TaskRow
-                    key={row.id}
-                    row={row}
-                    board={board}
-                    expanded={expanded === row.id}
-                    filtered={!!project}
-                    toggle={() => setExpanded(expanded === row.id ? '' : row.id)}
-                    submit={submit}
-                    openAgent={links.get(row.id)}
-                  />
-                ))}
-                {!rows.length && <p className="px-9 py-2 text-ra-meta">Nothing here</p>}
-                {rows.length > limit && (
-                  <Button
-                    variant="ghost"
-                    className="ml-6 text-workbench-muted"
-                    onClick={() => setCaps({ ...caps, [heading]: limit + 20 })}
-                  >
-                    {board ? 'Show more' : `Show ${Math.min(20, rows.length - limit)} more`}
-                  </Button>
-                )}
-              </section>
-            )
-          })}
-        </div>
-      </fieldset>
+            />
+            <ShortcutKeyCombo keys={['Enter']} />
+          </div>
+          {completed && (
+            <article data-id={completed.id} className="ra-task-panel p-4 mb-5">
+              {completed.task}
+              <p className="text-muted-foreground text-sm">
+                Done at {completed.completedAt} · {completed.id}
+              </p>
+              <Button variant="ghost" onClick={() => setExpanded('')}>
+                Close
+              </Button>
+            </article>
+          )}
+          <h2>{ideas ? 'Look at these first' : 'Today'}</h2>
+          <section className="ra-task-panel mb-7">
+            {top.length ? (
+              top.map((row) => draw(row))
+            ) : (
+              <p className="ra-task-empty">
+                {ideas ? 'You went through them all.' : 'Nothing left today.'}
+              </p>
+            )}
+          </section>
+          {!ideas && (
+            <div className="ra-task-panel mb-7">
+              {section('mine', 'More for you')}
+              {section('run', 'Agents are working on')}
+              {section('soon', 'Coming up')}
+            </div>
+          )}
+          <h2>{ideas ? 'All ideas' : 'Everything else'}</h2>
+          <div className="ra-task-panel">
+            {(Object.keys(companies) as TaskCompany[]).map((company) =>
+              section((ideas ? 'i-' : '') + company, companies[company], company)
+            )}
+            {ideas && section('i-park', 'Parked')}
+            {ideas
+              ? section('i-old', 'Probably covered already: keep or kill')
+              : section('old', 'Old or messy: keep or drop')}
+          </div>
+        </fieldset>
+      )}
     </div>
   )
 }

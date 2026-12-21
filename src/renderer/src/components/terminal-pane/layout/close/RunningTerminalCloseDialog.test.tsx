@@ -100,6 +100,23 @@ describe('RunningTerminalCloseDialog', () => {
     expect(document.body.textContent).toContain('Stop running command?')
   })
 
+  it('does not let a terminal opt-out approve a queued worker group close', async () => {
+    const closeGroup = vi.fn()
+    await renderDialog({ onConfirm: vi.fn() }, vi.fn().mockResolvedValue(undefined))
+    useRunningTerminalCloseConfirmStore.getState().requestRunningTerminalCloseConfirm({
+      terminalTabId: 'bulk',
+      tabLabel: 'Other tabs',
+      copyKind: 'bulk',
+      onConfirm: closeGroup
+    })
+    await act(async () => getCheckbox().click())
+    await act(async () => getButton('Stop and Close').click())
+    expect(closeGroup).not.toHaveBeenCalled()
+    advancePastGuard()
+    await act(async () => getButton('Stop agents and close tabs').click())
+    expect(closeGroup).toHaveBeenCalledOnce()
+  })
+
   it('drops a queued prompt once the user opts out of asking again', async () => {
     const updateSettings = vi.fn().mockResolvedValue(undefined)
     const onConfirm = vi.fn()
