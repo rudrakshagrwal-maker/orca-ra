@@ -13,7 +13,8 @@
   scrollbar-gutter: stable;
   container-type: inline-size;
   color: var(--foreground);
-  background: var(--background);
+  /* RA 21 Dec: see-through like every other pane, not solid black. */
+  background: transparent;
 }
 
 .ra-task-wrap {
@@ -21,8 +22,8 @@
   min-width: 0;
   margin: 0 auto;
   padding: 36px 16px 80px;
-  font-size: var(--text-settings-heading);
-  line-height: 1.45;
+  font-size: 13px;
+  line-height: 1.4;
 }
 
 .ra-task-wrap [data-slot='button']:focus-visible {
@@ -34,7 +35,7 @@
 .ra-task-wrap .ra-task-tab {
   height: auto;
   padding: 4px 0;
-  font-size: var(--text-2xl);
+  font-size: 24px;
   font-weight: 600;
   color: var(--ra-meta);
   background: transparent;
@@ -199,7 +200,7 @@
   min-height: 76px;
   padding: 0;
   margin: 10px 0 6px;
-  font-size: var(--text-lg);
+  font-size: 15px;
 }
 .ra-task-empty {
   padding: 22px 16px;
@@ -223,4 +224,10 @@
     animation: none;
     transition: none;
   }
+}
+
+/* RA 21 Dec: over the painted background the cards stay glass, like the terminal panes. */
+.app-layout:has(> .ra-painted-background img) :is(.ra-task-panel, .ra-task-add) {
+  background: rgb(14 14 14 / 55%);
+  border-color: rgb(255 255 255 / 7%);
 }

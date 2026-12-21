@@ -7,6 +7,7 @@ import type { HoveredTabInsertion } from './useTabDragSplit'
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/layout-owner-switch'
 import { setGroupRatioThroughLayoutOwner } from './tab-group-layout-owner-commands'
 import { getTabGroupTitlebarPlacement } from './tab-group-titlebar-placement'
+import { visibleTabGroupLayout, type VisibleGroupNode } from './visible-tab-group-layout'
 
 const MIN_RATIO = 0.15
 const MAX_RATIO = 0.85
@@ -152,7 +153,6 @@ export function ResizeHandle({
 
 function SplitNode({
   node,
-  nodePath,
   worktreeId,
   focusedGroupId,
   isWorktreeActive,
@@ -172,8 +172,7 @@ function SplitNode({
   isTabDragActive,
   hoveredTabInsertion
 }: {
-  node: TabGroupLayoutNode
-  nodePath: string
+  node: VisibleGroupNode
   worktreeId: string
   focusedGroupId?: string
   isWorktreeActive: boolean
@@ -239,7 +238,6 @@ function SplitNode({
       <div className="flex min-w-0 min-h-0 overflow-hidden" style={{ flex: `${ratio} 1 0%` }}>
         <SplitNode
           node={node.first}
-          nodePath={nodePath.length > 0 ? `${nodePath}.first` : 'first'}
           worktreeId={worktreeId}
           focusedGroupId={focusedGroupId}
           isWorktreeActive={isWorktreeActive}
@@ -267,14 +265,13 @@ function SplitNode({
         onResizeStart={() => recordFeatureInteraction('terminal-panes')}
         onRatioChange={(nextRatio) =>
           ORCA_LAYOUT_OWNER_IS_MAIN
-            ? setGroupRatioThroughLayoutOwner(worktreeId, nodePath, nextRatio)
-            : setTabGroupSplitRatio(worktreeId, nodePath, nextRatio)
+            ? setGroupRatioThroughLayoutOwner(worktreeId, node.path, nextRatio)
+            : setTabGroupSplitRatio(worktreeId, node.path, nextRatio)
         }
       />
       <div className="flex min-w-0 min-h-0 overflow-hidden" style={{ flex: `${1 - ratio} 1 0%` }}>
         <SplitNode
           node={node.second}
-          nodePath={nodePath.length > 0 ? `${nodePath}.second` : 'second'}
           worktreeId={worktreeId}
           focusedGroupId={focusedGroupId}
           isWorktreeActive={isWorktreeActive}
@@ -323,7 +320,10 @@ export function TabGroupSplitNodeTree({
   /** True when the host's own chrome bounds the tree's bottom edge (no border-b to paint). */
   rootTouchesBottomEdge?: boolean
 }): React.JSX.Element {
-  const titlebarPlacement = useMemo(() => getTabGroupTitlebarPlacement(layout), [layout])
+  const groups = useAppStore((state) => state.groupsByWorktree[worktreeId])
+  const tabs = useAppStore((state) => state.unifiedTabsByWorktree[worktreeId])
+  const visible = useMemo(() => visibleTabGroupLayout(layout, groups, tabs), [layout, groups, tabs])
+  const titlebarPlacement = useMemo(() => getTabGroupTitlebarPlacement(visible), [visible])
   const [titlebarTargets, setTitlebarTargets] = useState(() => new Map<string, HTMLDivElement>())
   const setTitlebarTarget = useCallback((groupId: string, node: HTMLDivElement | null) => {
     setTitlebarTargets((current) => {
@@ -339,12 +339,11 @@ export function TabGroupSplitNodeTree({
 
   return (
     <SplitNode
-      node={layout}
-      nodePath=""
+      node={visible}
       worktreeId={worktreeId}
       focusedGroupId={focusedGroupId}
       isWorktreeActive={isWorktreeActive}
-      hasSplitGroups={layout.type === 'split'}
+      hasSplitGroups={visible.type === 'split'}
       tabStrip={tabStrip}
       titlebarPlacement={titlebarPlacement}
       titlebarTargets={titlebarTargets}

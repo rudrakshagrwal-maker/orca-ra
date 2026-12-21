@@ -3,6 +3,7 @@ import { CircleSlash } from 'lucide-react'
 import type { ManagedPane } from '@/lib/pane-manager/pane-manager-types'
 import { useAppStore } from '@/store'
 import { makePaneKey } from '../../../../../shared/workspace-layout/stable-pane-id'
+import { resolveAgentSessionTitle } from '../../../../../shared/tab-title-resolution'
 import { RaAgentTile, raProgramName } from '../../ra-board/RaAgentMark'
 import type { PaneCwdMap } from '../layout/split/resolve-split-cwd'
 
@@ -41,7 +42,16 @@ export function TerminalPaneIdentity({
       (tab?.agentLaunchPane?.leafId === pane.leafId && !tab.agentLaunchPane.outcome
         ? tab.launchAgent
         : null))
-  const name = raProgramName(agent)
+  const name =
+    title ||
+    (tab
+      ? resolveAgentSessionTitle(
+          tab,
+          entry?.terminalTitle,
+          agent ? raProgramName(agent) : tab.title,
+          entry?.providerSession?.id
+        )
+      : raProgramName(agent))
   const [exitCode, setExitCode] = useState(pane.container.dataset.ptyExited)
   const pathTooltip = [
     path,
@@ -78,8 +88,8 @@ export function TerminalPaneIdentity({
       <button
         className="ra-pane-program"
         type="button"
-        title={[title ?? name, pathTooltip].filter(Boolean).join('\n')}
-        aria-label={`Edit pane title: ${title ?? name}`}
+        title={[name, pathTooltip].filter(Boolean).join('\n')}
+        aria-label={`Edit pane title: ${name}`}
         onClick={(event) => {
           if (event.detail === 0) {
             onRename()
@@ -87,7 +97,7 @@ export function TerminalPaneIdentity({
         }}
         onDoubleClick={onRename}
       >
-        {title || name}
+        {name}
       </button>
       {exitCode !== undefined ? (
         <span className="ra-pane-exited" title={`Exit code ${exitCode}`}>

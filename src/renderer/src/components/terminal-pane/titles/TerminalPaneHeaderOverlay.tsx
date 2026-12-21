@@ -1,6 +1,6 @@
 import type { PaneTitleOverlayRect } from './pane-title-overlay-rects'
 import { ImeInput } from '@/lib/text-input/ime/ime-text-field'
-import type { CSSProperties, RefObject } from 'react'
+import { useMemo, type CSSProperties, type RefObject } from 'react'
 import { Maximize2, MessageSquarePlus, RotateCcw, Minimize2, SquareTerminal, X } from 'lucide-react'
 import type { ManagedPane } from '@/lib/pane-manager/pane-manager-types'
 import type { PaneManager } from '@/lib/pane-manager/pane-manager'
@@ -15,6 +15,8 @@ import { isImeCompositionKeyDown } from '@/lib/text-input/ime/ime-composition-ke
 import type { PtyTransport } from '../pty-transport/pty-transport-types'
 import { TerminalPaneHeaderDropSurface } from '../input/file-drop/TerminalPaneHeaderDropSurface'
 import { makePaneKey } from '../../../../../shared/workspace-layout/stable-pane-id'
+import { findSiblingGroupId } from '../../../../../shared/workspace-layout/tab-group-layout-tree'
+import { visibleTabGroupLayout } from '../../tab-group/visible-tab-group-layout'
 import { useAppStore } from '@/store'
 import { useWorktreeMap } from '@/store/slices/worktrees/listing/use-worktree-catalog'
 import { NativeChatSettingsButton } from '../../native-chat/appearance/NativeChatSettingsButton'
@@ -104,6 +106,29 @@ export default function TerminalPaneHeaderOverlay({
   const diff = useAppStore((s) => s.gitBranchLineTotalByWorktree[worktreeId])
   const activePane = panes.find((pane) => pane.id === activePaneId)
   const usagePause = useTerminalUsagePause(activePane && makePaneKey(tabId, activePane.leafId))
+  const layout = useAppStore((s) => s.layoutByWorktree[worktreeId])
+  const split = terminalContentVisible && layout?.type === 'split'
+  const groups = useAppStore((s) => (split ? s.groupsByWorktree[worktreeId] : undefined))
+  const tabs = useAppStore((s) => (split ? s.unifiedTabsByWorktree[worktreeId] : undefined))
+  const removeFromSplit = useMemo(() => {
+    const tab = tabs?.find((item) => item.contentType === 'terminal' && item.entityId === tabId)
+    const source = groups?.find((group) => group.id === tab?.groupId)
+    if (!source || !layout) {
+      return null
+    }
+    const sibling = findSiblingGroupId(visibleTabGroupLayout(layout, groups, tabs), source.id)
+    if (!sibling) {
+      return null
+    }
+    return () => {
+      const state = useAppStore.getState()
+      // Move background workers too so the source group collapses.
+      for (const id of source.tabOrder) {
+        state.moveUnifiedTabToGroup(id, sibling, { activate: false })
+      }
+      state.focusGroup(worktreeId, sibling)
+    }
+  }, [groups, tabs, layout, tabId, worktreeId])
 
   return (
     <div
@@ -121,8 +146,14 @@ export default function TerminalPaneHeaderOverlay({
         const isActivePane = activePaneId === pane.id
         const ptyId =
           paneTransportsRef.current.get(pane.id)?.getPtyId() ?? savedPtyIds?.[pane.leafId]
-        const closeLabel = terminalPaneCloseLabel(paneCount, t)
-        const showCloseButton = canCloseTerminalPane({ paneCount, showSplitButton, isTabPinned })
+        const closeLabel = removeFromSplit
+          ? 'Remove from split'
+          : paneCount > 1
+            ? 'Show other pane'
+            : terminalPaneCloseLabel(paneCount, t)
+        const showCloseButton =
+          (removeFromSplit && showSplitButton) ||
+          canCloseTerminalPane({ paneCount, showSplitButton, isTabPinned })
         if (!terminalContentVisible || !overlayRect) {
           return null
         }
@@ -296,7 +327,19 @@ export default function TerminalPaneHeaderOverlay({
                       title={closeLabel}
                       aria-label={closeLabel}
                       className={paneCount === 1 ? 'ra-pane-action-on-hover' : undefined}
-                      onClick={() => onClosePane(pane.id)}
+                      onClick={() => {
+                        if (removeFromSplit) {
+                          removeFromSplit()
+                        } else if (paneCount > 1) {
+                          // Inner panes share one tab. Zoom its sibling without stopping either PTY.
+                          const other = panes.find((item) => item.id !== pane.id)
+                          if (other) {
+                            onZoomPane(other.id)
+                          }
+                        } else {
+                          onClosePane(pane.id)
+                        }
+                      }}
                     >
                       <X />
                     </button>
