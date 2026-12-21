@@ -103,7 +103,7 @@ export abstract class OrcaRuntimeWithTerminalChatProviderSession extends OrcaRun
       // A launch name can outlive its command. Legacy rows need the daemon's current launch note.
       const evidence = pty.launchEvidence
       const owner = launchStatement(pty, row.agentType)
-      if (owner === null || (exited && (!owner || pty.launchAgent !== row.agentType))) {
+      if (owner === null || (exited && (!owner || pty.launchAgent !== row.agentType)) || !isTuiAgent(row.agentType)) {
         return null
       }
       const front = await withTimeout(
