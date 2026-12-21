@@ -133,6 +133,9 @@ export function TerminalWorkbenchContainer({
           className="relative flex min-h-0 min-w-0 flex-1"
           inert={boardOpen}
           aria-hidden={boardOpen}
+          // RA 21 Dec: a see-through board must not show terminal text through it. Hidden, not
+          // unmounted, so terminals keep their size and keep running.
+          style={boardOpen ? { visibility: 'hidden' } : undefined}
         >
           {children}
         </div>

@@ -13,6 +13,11 @@ export function SidebarTasksLink({ active }: { active: boolean }) {
       className="w-full justify-start gap-2.5 px-2.5 text-[13px] font-normal aria-pressed:bg-ra-selection"
       aria-pressed={active}
       onClick={() => {
+        // RA 21 Dec: a second click closes Tasks.
+        if (active) {
+          window.dispatchEvent(new Event('ra:close-all-agents'))
+          return
+        }
         useAppStore.getState().setActiveView('terminal')
         requestAnimationFrame(() => window.dispatchEvent(new Event('ra:open-tasks')))
       }}
