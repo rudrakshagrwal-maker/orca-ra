@@ -9,6 +9,7 @@ import {
   DEFAULT_STARTUP_TASK_AGENT_LIMIT,
   TASK_COMPANIES,
   TASK_OWNERS,
+  REVIEWED_TASK_ROUTES,
   taskFilters,
   canApproveTask,
   canRunTask,
@@ -78,16 +79,7 @@ const taskAction = z.discriminatedUnion('command', [
 const pageChange = z.discriminatedUnion('route', [
   z.object({ route: z.enum(['task/quick', 'seed/add']), text: line }),
   z.object({
-    route: z.enum([
-      'page/today',
-      'page/later',
-      'page/agent',
-      'page/keep',
-      'page/done',
-      'page/drop',
-      'page/block',
-      'page/approve'
-    ]),
+    route: z.enum(REVIEWED_TASK_ROUTES),
     id: taskId,
     review: reviewed.expect,
     reason: line.optional()
@@ -274,6 +266,15 @@ export function registerRaTaskHandlers(
     }
     saving = true
     try {
+      // Plans denies edits to running tasks. Explicit Delete drops the reviewed row only.
+      if (action.route === 'task/drop') {
+        await runTaskCli(
+          ['drop', action.id, '--expect', JSON.stringify(action.review)],
+          z.object({ state: z.literal('dropped') })
+        )
+        undo = null
+        return { task_id: action.id }
+      }
       await Promise.all([access(taskStore), access(ideaStore)])
       const input = action.route === 'undo' ? { ...action, entry: undo } : action
       const result = await runTaskCli([], changeOutput, ideaScript, JSON.stringify(input))

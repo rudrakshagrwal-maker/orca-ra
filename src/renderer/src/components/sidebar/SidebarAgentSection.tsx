@@ -270,10 +270,9 @@ const SidebarAgentList = memo(function SidebarAgentList({
       window.removeEventListener(SCROLL_TO_CURRENT_WORKSPACE_REVEAL_REQUEST_EVENT, reveal)
   }, [reveal])
 
-  const renderRows = (items: SidebarRow[], allFinished?: SidebarRow[]) => (
+  const renderRows = (items: SidebarRow[]) => (
     <SidebarAgentRows
       items={items}
-      allFinished={allFinished}
       byId={byId}
       parents={parents}
       byPriority={statusOpen && activityGrouping === 'priority'}

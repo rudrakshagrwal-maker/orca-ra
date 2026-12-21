@@ -1,9 +1,15 @@
-import { useState } from 'react'
+import { useState, type ReactElement } from 'react'
 import { Circle, Diamond } from 'lucide-react'
 import { toast } from 'sonner'
 import { readIpcErrorMessage } from '@/runtime/errors/ipc-error'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuTrigger
+} from '@/components/ui/context-menu'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -231,6 +237,33 @@ export function Details({ row, save, openAgent, reload, block, setBlock }: Detai
   )
 }
 
+export function TaskMenu({
+  row,
+  save,
+  children
+}: {
+  row: PageRow
+  save: Save
+  children: ReactElement
+}) {
+  if (!('task' in row)) {
+    return children
+  }
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
+      <ContextMenuContent>
+        <ContextMenuItem
+          variant="destructive"
+          onSelect={() => save({ route: 'task/drop', id: row.id, review: reviewedTask(row) })}
+        >
+          Delete
+        </ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
+  )
+}
+
 export function TaskRow({
   row,
   expanded,
@@ -248,48 +281,55 @@ export function TaskRow({
   const running = row.lane === 'run'
   const right = task && (running ? agents[task.owner] : shortDate(task.due))
   return (
-    <article data-id={row.id} className="ra-task-item">
-      <div className="ra-task-line">
-        {!task ? (
-          <span className="ra-task-mark">
-            <Diamond className="size-3" />
-          </span>
-        ) : running ? (
-          <span className="ra-task-mark">
-            <span className="size-2 rounded-full bg-chart-2 motion-safe:animate-pulse" />
-          </span>
-        ) : (
+    <TaskMenu row={row} save={save}>
+      <article data-id={row.id} className="ra-task-item">
+        <div className="ra-task-line">
+          {!task ? (
+            <span className="ra-task-mark">
+              <Diamond className="size-3" />
+            </span>
+          ) : running ? (
+            <span className="ra-task-mark">
+              <span className="size-2 rounded-full bg-chart-2 motion-safe:animate-pulse" />
+            </span>
+          ) : (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Mark done"
+              className="ra-task-mark"
+              onClick={() =>
+                save({ route: 'page/done', id: row.id, review: reviewedTask(task) }, 'Done')
+              }
+            >
+              <Circle className="size-[18px]" strokeWidth={1.5} />
+            </Button>
+          )}
           <Button
             variant="ghost"
-            size="icon"
-            aria-label="Mark done"
-            className="ra-task-mark"
-            onClick={() =>
-              save({ route: 'page/done', id: row.id, review: reviewedTask(task) }, 'Done')
-            }
+            className="ra-task-title"
+            aria-expanded={expanded}
+            onClick={toggle}
           >
-            <Circle className="size-[18px]" strokeWidth={1.5} />
+            <span>{'task' in row ? row.task : row.title}</span>
           </Button>
-        )}
-        <Button variant="ghost" className="ra-task-title" aria-expanded={expanded} onClick={toggle}>
-          <span>{'task' in row ? row.task : row.title}</span>
-        </Button>
-        {right && (
-          <span
-            className={`shrink-0 text-[13px] ${
-              task?.due_soon && !running ? 'text-status-warning-text' : 'text-muted-foreground'
-            }`}
-          >
-            {right}
-          </span>
-        )}
-        {!hideDot && <Dot company={row.company} />}
-      </div>
-      {expanded && (
-        <div className="ra-task-detail">
-          <Details row={row} save={save} openAgent={openAgent} {...actions} />
+          {right && (
+            <span
+              className={`shrink-0 text-[13px] ${
+                task?.due_soon && !running ? 'text-status-warning-text' : 'text-muted-foreground'
+              }`}
+            >
+              {right}
+            </span>
+          )}
+          {!hideDot && <Dot company={row.company} />}
         </div>
-      )}
-    </article>
+        {expanded && (
+          <div className="ra-task-detail">
+            <Details row={row} save={save} openAgent={openAgent} {...actions} />
+          </div>
+        )}
+      </article>
+    </TaskMenu>
   )
 }

@@ -51,7 +51,7 @@ export function SidebarAgentGroups({
   matches: SidebarRow[]
   projects: ReturnType<typeof buildSidebarProjects>
   hosts: SidebarHostOption[]
-  renderRows: (items: SidebarRow[], allFinished?: SidebarRow[]) => ReactNode
+  renderRows: (items: SidebarRow[]) => ReactNode
   onHostDialogChange: (mode: AddRemoteHostMode | null) => void
 }): React.JSX.Element {
   const collapsed = useAppStore((s) => s.collapsedGroups)
@@ -373,7 +373,7 @@ export function SidebarAgentGroups({
             `company:${id}`,
             label,
             <>
-              {items.length ? renderRows([...live, ...shown], done) : null}
+              {items.length ? renderRows([...live, ...shown]) : null}
               {done.length > shown.length ? (
                 <button
                   type="button"

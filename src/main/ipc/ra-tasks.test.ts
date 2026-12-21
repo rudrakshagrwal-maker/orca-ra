@@ -142,6 +142,23 @@ describe('RA tasks', () => {
     }
   )
   it.skipIf(process.platform !== 'win32')(
+    'drops a running task only against the displayed row',
+    async () => {
+      const invoke = await pageHandlers()
+      const review = ['Review label', 'EcoValley', 'codex', 'doing', '', [], '', '']
+      returned({ ...row, state: 'dropped' })
+      await expect(
+        invoke('changePage', { route: 'task/drop', id: row.id, review })
+      ).resolves.toEqual({ task_id: 'T234' })
+      expect(state.run.mock.calls[0][0].args.slice(-4)).toEqual([
+        'drop',
+        'T234',
+        '--expect',
+        JSON.stringify(review)
+      ])
+    }
+  )
+  it.skipIf(process.platform !== 'win32')(
     'reads the Python lane and restores only the last main-process record',
     async () => {
       const invoke = await pageHandlers()

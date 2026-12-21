@@ -119,18 +119,21 @@ export type PlanTask = OpenTask & {
 }
 export type PlanIdea = Idea & { lane: string; revisit: string }
 export type PlansPage = { tasks: PlanTask[]; ideas: PlanIdea[]; completed: CompletedTask[] }
+export const REVIEWED_TASK_ROUTES = [
+  'page/today',
+  'page/later',
+  'page/agent',
+  'page/keep',
+  'page/done',
+  'page/drop',
+  'task/drop',
+  'page/block',
+  'page/approve'
+] as const
 export type PlanChange =
   | { route: 'task/quick' | 'seed/add'; text: string }
   | {
-      route:
-        | 'page/today'
-        | 'page/later'
-        | 'page/keep'
-        | 'page/agent'
-        | 'page/done'
-        | 'page/drop'
-        | 'page/approve'
-        | 'page/block'
+      route: (typeof REVIEWED_TASK_ROUTES)[number]
       id: string
       review: ReturnType<typeof reviewedTask>
       reason?: string

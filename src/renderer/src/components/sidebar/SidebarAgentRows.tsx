@@ -25,7 +25,6 @@ export function sidebarAgentRowMatchesSearch(row: SidebarRow, search: string): b
 
 export function SidebarAgentRows({
   items,
-  allFinished,
   byId,
   parents,
   byPriority,
@@ -39,7 +38,6 @@ export function SidebarAgentRows({
   onActivate
 }: {
   items: SidebarRow[]
-  allFinished?: SidebarRow[]
   byId: ReadonlyMap<string, SidebarRow>
   parents: ReadonlyMap<string, string>
   byPriority: boolean
@@ -53,10 +51,10 @@ export function SidebarAgentRows({
   onActivate: (row: SidebarRow) => void
 }): React.JSX.Element {
   const [showOlder, setShowOlder] = useState(false)
-  const finished = items.filter((row) => row.state === 'Done')
   const older = new Set(
-    finished.filter(
+    items.filter(
       (row) =>
+        row.state === 'Done' &&
         (parents.has(row.id) || row.agent?.entry.orchestration?.dispatchId) &&
         !isHighlighted(row) &&
         now - (row.agent?.entry.stateStartedAt || row.timestamp) >= 3_600_000
@@ -143,42 +141,15 @@ export function SidebarAgentRows({
   return (
     <>
       <ul>{roots.map((row) => renderRow(row, 0))}</ul>
-      {finished.length ? (
-        <div className="flex flex-wrap gap-1">
-          {!search && older.size ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-expanded={showOlder}
-              onClick={() => setShowOlder(!showOlder)}
-            >
-              {showOlder ? 'Hide' : 'Show'} older workers ({older.size})
-            </Button>
-          ) : null}
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              const busy = new Set(
-                [...byId.values()]
-                  .filter((row) => row.state !== 'Done' && !row.dismissOnly)
-                  .map((row) => row.tab.id)
-              )
-              for (const row of allFinished ?? finished) {
-                closeAgentRow({
-                  ...row,
-                  clearFinished: true,
-                  onlySettledPane: busy.has(row.tab.id)
-                })
-                if (!row.dismissOnly) {
-                  busy.add(row.tab.id)
-                }
-              }
-            }}
-          >
-            Clear finished
-          </Button>
-        </div>
+      {!search && older.size > 0 ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-expanded={showOlder}
+          onClick={() => setShowOlder(!showOlder)}
+        >
+          {showOlder ? 'Hide' : 'Show'} older workers ({older.size})
+        </Button>
       ) : null}
     </>
   )

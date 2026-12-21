@@ -180,6 +180,27 @@ it('keeps a tagged task out of Run and sends the displayed row when given away',
   expect(mocks.run).not.toHaveBeenCalled()
 })
 
+it.each(['today', 'run', 'old'])(
+  'deletes only the selected %s task without offering Undo',
+  async (lane) => {
+    const selected: PlanTask = { ...task('T402', lane), state: lane === 'run' ? 'doing' : 'todo' }
+    const other = task('T401')
+    const api = setup([other, selected])
+    render(<RaTaskPage initialId="T402" />)
+    fireEvent.contextMenu(await screen.findByText('Check T402'))
+    api.getPage.mockResolvedValue({ tasks: [other], ideas: [], completed: [] })
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }))
+    expect(api.changePage).toHaveBeenCalledWith({
+      route: 'task/drop',
+      id: 'T402',
+      review: ['Check T402', 'EcoValley', 'codex', selected.state, '', [], '', '']
+    })
+    await waitFor(() => expect(screen.queryByText('Check T402')).toBeNull())
+    expect(screen.getByText('Check T401')).toBeTruthy()
+    expect(mocks.toast).not.toHaveBeenCalled()
+  }
+)
+
 it('jumps to a working agent without starting another', async () => {
   setup([{ ...task('T403', 'run'), state: 'doing' }])
   render(<RaTaskPage initialId="T403" />)

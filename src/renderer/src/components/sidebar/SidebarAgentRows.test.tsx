@@ -38,7 +38,7 @@ afterEach(() => {
   useDismissedAgentRows.setState(new Map(), true)
 })
 const worktreeId = 'repo1::/repo1'
-function mount(limited = false, split = false) {
+function mount(split = false) {
   const items = ['old', 'recent', 'live'].map((id): SidebarRow => {
     const sibling = split && id === 'live'
     const tab = makeTab({ id: sibling ? 'recent' : id, worktreeId, title: id })
@@ -89,8 +89,7 @@ function mount(limited = false, split = false) {
   })
   render(
     <SidebarAgentRows
-      items={limited ? items.slice(1) : items}
-      allFinished={limited ? items.slice(0, 2) : undefined}
+      items={items}
       byId={new Map(items.map((row) => [row.id, row]))}
       parents={new Map()}
       byPriority={false}
@@ -140,8 +139,8 @@ it.each(['completed', 'failed'] as const)(
     expect(useDismissedAgentRows.getState().has(rows[1]!.id)).toBe(true)
   }
 )
-it.each(['X', 'Clear finished'])('%s closes only the finished worker on a shared tab', (action) => {
-  const rows = mount(false, true)
+it('X closes only the finished worker on a shared tab', () => {
+  const rows = mount(true)
   const sibling = rows[2]!.id
   useAppStore.setState({
     runtimeAgentOrchestrationByPaneKey: {
@@ -167,18 +166,16 @@ it.each(['X', 'Clear finished'])('%s closes only the finished worker on a shared
     state: 'succeeded',
     processAction: 'closed_agent_terminal'
   })
-  fireEvent.click(
-    action === 'X' ? screen.getByLabelText('Close recent') : screen.getByText('Clear finished')
-  )
+  fireEvent.click(screen.getByLabelText('Close recent'))
   expect(callRuntimeRpc).toHaveBeenCalledExactlyOnceWith(
     { kind: 'local' },
     'orchestration.workerStop',
     { dispatch: 'recent' }
   )
-  expect(tabs()).toEqual(action === 'X' ? ['old', 'recent'] : ['recent'])
+  expect(tabs()).toEqual(['old', 'recent'])
 })
 it('does not turn a stale split row into a close of the surviving worker', () => {
-  const items = mount(false, true)
+  const items = mount(true)
   const leafId = '22222222-2222-4222-8222-222222222222'
   useAppStore.setState({
     terminalLayoutsByTabId: {
@@ -207,7 +204,7 @@ it('does not turn a stale split row into a close of the surviving worker', () =>
 })
 
 it('removes only the unstarted split pane after a restart', async () => {
-  const items = mount(false, true)
+  const items = mount(true)
   const first = '11111111-1111-4111-8111-111111111111'
   const second = '22222222-2222-4222-8222-222222222222'
   useAppStore.setState({
@@ -239,10 +236,10 @@ it('removes only the unstarted split pane after a restart', async () => {
   expect(tabs()).toEqual(['old', 'recent'])
 })
 
-it.each(['X', 'Retire agent', 'Clear finished'])(
+it.each(['X', 'Retire agent'])(
   'uses only the selected leaf for a split agent without a dispatch on %s',
   async (action) => {
-    const rows = mount(false, action !== 'Clear finished')
+    const rows = mount(true)
     const first = '11111111-1111-4111-8111-111111111111'
     const second = '22222222-2222-4222-8222-222222222222'
     useAppStore.setState({
@@ -266,8 +263,6 @@ it.each(['X', 'Retire agent', 'Clear finished'])(
     if (action === 'Retire agent') {
       fireEvent.contextMenu(screen.getByText('recent'))
       fireEvent.click(await screen.findByText('Retire agent'))
-    } else if (action === 'Clear finished') {
-      fireEvent.click(screen.getByText('Clear finished'))
     } else {
       fireEvent.click(screen.getByLabelText('Close recent'))
     }
@@ -277,14 +272,14 @@ it.each(['X', 'Retire agent', 'Clear finished'])(
       [{ kind: 'local' }, 'terminal.resolvePane', { paneKey: rows[1]!.id, worktreeId }],
       [{ kind: 'local' }, 'terminal.close', { terminal: 'term_one' }]
     ])
-    expect(tabs()).toEqual(action === 'Clear finished' ? ['recent', 'live'] : ['old', 'recent'])
+    expect(tabs()).toEqual(['old', 'recent'])
   }
 )
 
 it.each(['missing', 'split'])(
   'explicitly closes a kept finished worker with a %s tab',
   async (shape) => {
-    const rows = mount(false, true)
+    const rows = mount(true)
     const paneKey = rows[1]!.id
     useAppStore.setState({
       ...(shape === 'missing'
@@ -411,17 +406,6 @@ it('requires one confirmation before sending workerStop even without a bound PTY
   })
   expect(useRunningTerminalCloseConfirmStore.getState().runningTerminalCloseConfirm).toBeNull()
 })
-it('clears both folded and visible finished sessions without stopping live work', () => {
-  mount()
-  fireEvent.click(screen.getByText('Clear finished'))
-  expect(tabs()).toEqual(['live'])
-  expect(callRuntimeRpc).not.toHaveBeenCalled()
-})
-it('clears the whole company group even when Show more hides some rows', () => {
-  mount(true)
-  fireEvent.click(screen.getByText('Clear finished'))
-  expect(tabs()).toEqual(['live'])
-})
 it('folds only older workers and lets the user reopen them', () => {
   mount()
   expect(screen.queryByText('old')).toBeNull()
@@ -430,56 +414,47 @@ it('folds only older workers and lets the user reopen them', () => {
   expect(screen.getByText('old')).toBeTruthy()
 })
 
-it.each(['Clear finished', 'X'])(
-  'protects a new agy turn on %s even with a stale Done row',
-  async (action) => {
-    const kill = vi.fn()
-    vi.stubGlobal('api', { pty: { kill } })
-    const rows = mount()
-    const key = rows[1]!.id
-    useAppStore.setState({
-      tabsByWorktree: {
-        [worktreeId]: [
-          makeTab({
-            id: 'recent',
-            worktreeId,
-            title: '\u280b agy',
-            launchAgent: 'antigravity',
-            ptyId: 'busy'
-          })
-        ]
-      },
-      ptyIdsByTabId: { recent: ['busy'] },
-      terminalLayoutsByTabId: {
-        recent: {
-          root: { type: 'leaf', leafId: key.split(':')[1]! },
-          activeLeafId: null,
-          expandedLeafId: null
-        }
-      },
-      runtimeAgentOrchestrationByPaneKey: {
-        [key]: { dispatchId: 'recent', dispatchStatus: 'completed', dispatchCompletedAt: 1000 }
+it('protects a new agy turn on X even with a stale Done row', async () => {
+  const kill = vi.fn()
+  vi.stubGlobal('api', { pty: { kill } })
+  const rows = mount()
+  const key = rows[1]!.id
+  useAppStore.setState({
+    tabsByWorktree: {
+      [worktreeId]: [
+        makeTab({
+          id: 'recent',
+          worktreeId,
+          title: '\u280b agy',
+          launchAgent: 'antigravity',
+          ptyId: 'busy'
+        })
+      ]
+    },
+    ptyIdsByTabId: { recent: ['busy'] },
+    terminalLayoutsByTabId: {
+      recent: {
+        root: { type: 'leaf', leafId: key.split(':')[1]! },
+        activeLeafId: null,
+        expandedLeafId: null
       }
-    })
-    useAppStore.getState().recordTerminalInput(key, 1001)
-    expect
-      .soft(
-        readSidebarAgentRows(useAppStore.getState()).rows.find((row) => row.paneKey === key)?.state
-      )
-      .toBe('working')
-    fireEvent.click(
-      action === 'X' ? screen.getByLabelText('Close recent') : screen.getByText('Clear finished')
-    )
-    if (action === 'X') {
-      await vi.waitFor(() =>
-        expect(
-          useRunningTerminalCloseConfirmStore.getState().runningTerminalCloseConfirm?.terminalTabId
-        ).toBe('recent')
-      )
-    } else {
-      expect(useRunningTerminalCloseConfirmStore.getState().runningTerminalCloseConfirm).toBeNull()
+    },
+    runtimeAgentOrchestrationByPaneKey: {
+      [key]: { dispatchId: 'recent', dispatchStatus: 'completed', dispatchCompletedAt: 1000 }
     }
-    expect(tabs()).toEqual(['recent'])
-    expect(kill).not.toHaveBeenCalled()
-  }
-)
+  })
+  useAppStore.getState().recordTerminalInput(key, 1001)
+  expect
+    .soft(
+      readSidebarAgentRows(useAppStore.getState()).rows.find((row) => row.paneKey === key)?.state
+    )
+    .toBe('working')
+  fireEvent.click(screen.getByLabelText('Close recent'))
+  await vi.waitFor(() =>
+    expect(
+      useRunningTerminalCloseConfirmStore.getState().runningTerminalCloseConfirm?.terminalTabId
+    ).toBe('recent')
+  )
+  expect(tabs()).toEqual(['recent'])
+  expect(kill).not.toHaveBeenCalled()
+})

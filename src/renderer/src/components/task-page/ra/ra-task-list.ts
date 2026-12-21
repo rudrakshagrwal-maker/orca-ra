@@ -15,7 +15,7 @@ export const companies = {
 } as const
 
 export type PageRow = PlanIdea | PlanTask
-export type Save = (action: PlanChange, message: string) => void
+export type Save = (action: PlanChange, message?: string) => void
 
 // Python supplies both membership and order.
 export function groupPage(page: PlansPage) {

@@ -127,6 +127,14 @@ export function usePlansPage(
       writing.current = false
       setBusy(false)
     }
+    if (!message) {
+      setUndo(undefined)
+      if (notice.current !== undefined) {
+        toast.dismiss(notice.current)
+        notice.current = undefined
+      }
+      return
+    }
     const token = result.undo
     setUndo(token)
     const clear = () => setUndo((current) => (current === token ? undefined : current))

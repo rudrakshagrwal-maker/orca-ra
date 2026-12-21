@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input'
 import { ShortcutKeyCombo } from '@/components/ShortcutKeyCombo'
 import { hasVisibleOverlay } from '@/lib/overlay-interaction/visible-overlay'
 import type { TaskCompany } from '../../../../../shared/ra-tasks'
-import { Details, Dot, shortDate, TaskRow } from './TaskRow'
+import { Details, Dot, shortDate, TaskMenu, TaskRow } from './TaskRow'
 import { useLiveTaskAgents, usePlansPage } from './use-ra-task-data'
 import { companies, groupPage, reviewAction, type PageRow } from './ra-task-list'
 import './ra-task-page.css'
@@ -176,38 +176,40 @@ export function RaTaskPage({ initialId = '' }: { initialId?: string }) {
           (!rows.length ? (
             <p className="ra-task-empty">{isReview(lane) ? 'All clear.' : 'Nothing here.'}</p>
           ) : review ? (
-            <div className="ra-task-review" data-id={review.id}>
-              <small>
-                {companies[review.company]} · added{' '}
-                {shortDate('task' in review ? review.added : review.date)}
-              </small>
-              <Button
-                variant="ghost"
-                className="ra-review-title"
-                aria-expanded={expanded === review.id}
-                onClick={() => setExpanded(expanded === review.id ? '' : review.id)}
-              >
-                {'task' in review ? review.task : review.title}
-              </Button>
-              {review.label?.why && <small>{review.label.why}</small>}
-              {expanded === review.id && (
-                <div className="text-sm text-muted-foreground">
-                  <Details row={review} {...actions} openAgent={links.get(review.id)} />
-                </div>
-              )}
-              <div className="ra-task-actions">
-                <Button variant="secondary" onClick={() => decide(review, false)}>
-                  ← {ideas ? 'Kill' : 'Drop'}
+            <TaskMenu key={review.id} row={review} save={save}>
+              <div className="ra-task-review" data-id={review.id}>
+                <small>
+                  {companies[review.company]} · added{' '}
+                  {shortDate('task' in review ? review.added : review.date)}
+                </small>
+                <Button
+                  variant="ghost"
+                  className="ra-review-title"
+                  aria-expanded={expanded === review.id}
+                  onClick={() => setExpanded(expanded === review.id ? '' : review.id)}
+                >
+                  {'task' in review ? review.task : review.title}
                 </Button>
-                <Button onClick={() => decide(review, true)}>Keep →</Button>
+                {review.label?.why && <small>{review.label.why}</small>}
+                {expanded === review.id && (
+                  <div className="text-sm text-muted-foreground">
+                    <Details row={review} {...actions} openAgent={links.get(review.id)} />
+                  </div>
+                )}
+                <div className="ra-task-actions">
+                  <Button variant="secondary" onClick={() => decide(review, false)}>
+                    ← {ideas ? 'Kill' : 'Drop'}
+                  </Button>
+                  <Button onClick={() => decide(review, true)}>Keep →</Button>
+                </div>
+                <div className="mt-4 h-0.5 bg-border">
+                  <div
+                    className="h-full bg-chart-2 motion-safe:transition-[width]"
+                    style={{ width: `${100 * (1 - rows.length / Math.max(total, rows.length))}%` }}
+                  />
+                </div>
               </div>
-              <div className="mt-4 h-0.5 bg-border">
-                <div
-                  className="h-full bg-chart-2 motion-safe:transition-[width]"
-                  style={{ width: `${100 * (1 - rows.length / Math.max(total, rows.length))}%` }}
-                />
-              </div>
-            </div>
+            </TaskMenu>
           ) : (
             <>
               {rows.slice(0, count).map((row) => draw(row, Boolean(company)))}

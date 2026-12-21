@@ -10,10 +10,7 @@ import {
 import { createWorkspaceTabCloseCommands } from '../tab-group/workspace-tab-close-commands'
 import { closeTerminalTab } from '../terminal/terminal-tab-actions'
 import { useRunningTerminalCloseConfirmStore } from '@/store/slices/tabs/closing/running-terminal-close-confirm'
-import {
-  canonicalOrchestrationForRow,
-  hasLaterPaneActivity
-} from '@/runtime/agent-orchestration/visible-agent-orchestration'
+import { canonicalOrchestrationForRow } from '@/runtime/agent-orchestration/visible-agent-orchestration'
 import { requestWorkerPaneClose } from '../terminal/worker-pane-close'
 import { workersForTab, isSettledWorker, stopWorkersBeforeClose } from '../terminal/worker-tab-stop'
 import { dismissAgentRow } from './sidebar-agent-dismissals'
@@ -23,13 +20,9 @@ export function closeAgentRow({
   tab,
   agent,
   closed = false,
-  dismissOnly,
-  clearFinished = false,
-  onlySettledPane = false
+  dismissOnly
 }: Pick<SidebarRow, 'tab' | 'agent' | 'dismissOnly'> & {
   closed?: boolean
-  clearFinished?: boolean
-  onlySettledPane?: boolean
 }): void {
   // Neither a placeholder nor an in-pane child owns the tab carried by its row.
   if (agent && (closed || agent.rowSource === 'subagent' || dismissOnly)) {
@@ -53,21 +46,6 @@ export function closeAgentRow({
   }
   const split = root?.type === 'split'
   const settled = !!context?.dispatchId && isSettledWorker(context.dispatchStatus)
-  if (
-    clearFinished &&
-    agent &&
-    ((context?.dispatchId && !settled) ||
-      hasLaterPaneActivity(
-        state,
-        agent.paneKey,
-        context?.dispatchId ? context.dispatchCompletedAt : agent.entry.updatedAt
-      ))
-  ) {
-    return
-  }
-  if (onlySettledPane && (!settled || !split)) {
-    return
-  }
   const confirmStop = (onConfirm: () => void) =>
     useRunningTerminalCloseConfirmStore.getState().requestRunningTerminalCloseConfirm({
       terminalTabId: id,
