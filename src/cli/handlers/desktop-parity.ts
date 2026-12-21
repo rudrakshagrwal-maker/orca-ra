@@ -11,7 +11,7 @@ import { RuntimeClientError } from '../runtime/types'
 import { rejectRemoteSelectionFlags } from '../remote-selection-flag-rejection'
 import { getOptionalWorktreeSelector, getTerminalHandle } from '../selectors'
 import { isKeybindingActionId, KEYBINDING_DEFINITIONS } from '../../shared/keybindings/definitions'
-import { DesktopCommand, OPEN_EXCALIDRAW_ACTION } from '../../shared/rpc-contract/desktop-command-params'
+import { DesktopCommand } from '../../shared/rpc-contract/desktop-command-params'
 import { TerminalQuickCommandsUpdate } from '../../shared/rpc-contract/terminal-quick-command-params'
 import type { TerminalQuickCommand } from '../../shared/terminal/quick-commands/terminal-quick-command-types'
 import type { ProjectGroup } from '../../shared/project-group-types'
@@ -152,8 +152,7 @@ export const DESKTOP_PARITY_HANDLERS: Record<string, CommandHandler> = {
               : actionId === 'app.newAgentBar'
                 ? ['project']
                 : []
-        })),
-        { id: OPEN_EXCALIDRAW_ACTION, title: 'Open Excalidraw board', args: ['project'] }
+        }))
       ]
       console.log(
         context.json
@@ -168,7 +167,7 @@ export const DESKTOP_PARITY_HANDLERS: Record<string, CommandHandler> = {
       )
       return
     }
-    if (!id || (!isKeybindingActionId(id) && id !== OPEN_EXCALIDRAW_ACTION)) {
+    if (!id || !isKeybindingActionId(id)) {
       invalid('Specify a valid action ID. Run orca do --list to discover actions.')
     }
     const entries = new Map<string, string>()

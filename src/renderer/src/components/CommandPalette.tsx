@@ -11,7 +11,6 @@ import {
 import { SHOW_SESSION_SEARCH } from '@/app-shell/fork-surface-visibility'
 import { dispatchAppCommand } from '@/lib/app-commands/app-command-dispatch'
 import { useAppStore } from '@/store'
-import { openProjectBoardFromUi } from '@/lib/editor/file-operations/open-project-board'
 import { getIndexedWorktreeMap } from '@/store/slices/worktrees/listing/worktree-catalog-index'
 import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
 import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
@@ -154,15 +153,7 @@ function destinations() {
     { id: 'project', title: 'Add project', select: () => state.openModal('add-repo') }
   ]
   if (state.activeWorktreeId) {
-    commands.push(
-      { id: 'file', title: 'Go to File', select: () => state.openModal('quick-open') },
-      {
-        id: 'board',
-        title: 'Open Excalidraw board',
-        keywords: ['drawing', 'diagram', 'whiteboard'],
-        select: () => openProjectBoardFromUi()
-      }
-    )
+    commands.push({ id: 'file', title: 'Go to File', select: () => state.openModal('quick-open') })
   }
   if (SHOW_SESSION_SEARCH) {
     commands.push({

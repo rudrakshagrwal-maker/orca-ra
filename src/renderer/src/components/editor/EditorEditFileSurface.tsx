@@ -10,7 +10,6 @@ import { ConflictBanner, ConflictPlaceholderView } from './ConflictComponents'
 import {
   CsvViewer,
   CsvPagedViewer,
-  ExcalidrawEditor,
   ImageViewer,
   MermaidViewer,
   MonacoEditor,
@@ -215,26 +214,6 @@ export function EditorEditFileSurface({
       <div className="flex flex-1 min-h-0 flex-col">
         {externalChangeBanner}
         <div className="min-h-0 flex-1">{changesView}</div>
-      </div>
-    )
-  }
-
-  if (/\.excalidraw(?:\.json)?$/i.test(activeFile.filePath)) {
-    return (
-      <div className="flex min-h-0 flex-1 flex-col">
-        {externalChangeBanner}
-        <div className="min-h-0 flex-1">
-          {!fileContent.isStale || editBuffer !== undefined ? (
-            <ExcalidrawEditor
-              key={editorViewStateKey}
-              content={currentContent}
-              readOnly={Boolean(activeFile.readOnly)}
-              dirty={activeFile.isDirty}
-              onChange={handleContentChange}
-              onSave={handleSave}
-            />
-          ) : null}
-        </div>
       </div>
     )
   }

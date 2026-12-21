@@ -11,8 +11,7 @@ import { RepoIconGlyph } from '@/components/repo/repo-icon'
 import { launchInWorkspace } from '../ra-new-agent/launch-in-workspace'
 import { RA_AGENT_LAUNCH_OPTIONS } from '../ra-new-agent/ra-agent-launch-options'
 import { useState, type ReactNode } from 'react'
-import { ChevronDown, Globe, Laptop, PencilRuler, Plus } from 'lucide-react'
-import { openProjectBoardFromUi } from '@/lib/editor/file-operations/open-project-board'
+import { ChevronDown, Globe, Laptop, Plus } from 'lucide-react'
 import { useAppStore } from '@/store'
 import { useNowSnapshot } from '@/hooks/use-now'
 import {
@@ -305,10 +304,6 @@ export function SidebarAgentGroups({
                       {label}
                     </DropdownMenuItem>
                   ))}
-                  <DropdownMenuItem onSelect={() => openProjectBoardFromUi(workspaceId)}>
-                    <PencilRuler size={15} />
-                    Excalidraw board
-                  </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : null}
