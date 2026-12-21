@@ -1,10 +1,8 @@
 import {
   buildHttpLinkActions,
-  httpLinkActionDestinationsFor,
-  type HttpLinkActionDestinations
+  systemBrowserDestination,
+  openRoutedHttpLink
 } from '@/lib/browser/navigation/http-link-destinations'
-import type { HttpLinkSourceOwner } from '@/lib/browser/navigation/http-link-routing'
-import type { AppState } from '@/store/types'
 import {
   buildFileLinkActions,
   type FileLinkActions,
@@ -14,28 +12,9 @@ import { routeNativeChatHref } from '../../../../../../shared/native-chat/native
 import { useAppStore } from '../../../../store/index'
 import { resolveNativeChatFileLink, type NativeChatResolvedFileLink } from './native-chat-file-link'
 import type { NativeChatFileLinkContext } from './native-chat-file-link-context'
-import {
-  canNativeChatOpenOwnedBrowser,
-  resolveNativeChatHttpLinkSourceOwner
-} from './native-chat-http-link-source-owner'
-import { openNativeChatWebLink } from './native-chat-web-link-actions'
+import { resolveNativeChatHttpLinkSourceOwner } from './native-chat-http-link-source-owner'
 import { showFileLinkOpenFailureToast } from '@/lib/files/open/file-link-open-failure-toast'
 import type { Translate } from '@/i18n/use-translate'
-
-export function resolveNativeChatHttpLinkRouting(
-  state: AppState,
-  worktreeId: string
-): { sourceOwner: HttpLinkSourceOwner; destinations: HttpLinkActionDestinations } {
-  const sourceOwner = resolveNativeChatHttpLinkSourceOwner(state, worktreeId)
-  return {
-    sourceOwner,
-    destinations: httpLinkActionDestinationsFor(
-      state.settings,
-      sourceOwner,
-      canNativeChatOpenOwnedBrowser(state, worktreeId, sourceOwner)
-    )
-  }
-}
 
 /** How a chat file link opens; an underlined link must answer every open, so a miss says why. */
 export function nativeChatFileOpenDeps(
@@ -84,39 +63,16 @@ export function nativeChatLinkActions(
   if (route.kind !== 'web' || !/^https?:/i.test(route.url)) {
     return null
   }
-  const routing = resolveNativeChatHttpLinkRouting(useAppStore.getState(), context.worktreeId)
+  const sourceOwner = resolveNativeChatHttpLinkSourceOwner(
+    useAppStore.getState(),
+    context.worktreeId
+  )
   return {
     destination: route.url,
     kind: 'url',
     ...buildHttpLinkActions(
-      routing.destinations,
-      (destination) =>
-        openNativeChatWebLink(
-          route.url,
-          {
-            worktreeId: context.worktreeId,
-            sourceTabId: context.sourceTabId,
-            sourceOwner: routing.sourceOwner
-          },
-          destination
-        ),
-      {
-        worktreeId: context.worktreeId,
-        sourceTabId: context.sourceTabId,
-        sourceOwner: routing.sourceOwner,
-        url: route.url,
-        openInSourceGroup: () =>
-          openNativeChatWebLink(
-            route.url,
-            {
-              worktreeId: context.worktreeId,
-              sourceTabId: context.sourceTabId,
-              sourceOwner: routing.sourceOwner
-            },
-            'orca',
-            true
-          )
-      },
+      systemBrowserDestination,
+      () => openRoutedHttpLink(route.url, { worktreeId: context.worktreeId, sourceOwner }),
       t
     )
   }

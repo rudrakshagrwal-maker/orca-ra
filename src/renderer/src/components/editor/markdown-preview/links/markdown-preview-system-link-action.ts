@@ -34,9 +34,6 @@ export function handleMarkdownPreviewSystemLinkClick({
   if (!isMarkdownPreviewSystemBrowserModifier(event, isMac)) {
     return false
   }
-  if (sourceOwner.kind === 'unknown') {
-    return true
-  }
   const osTarget = getMarkdownPreviewLinkTarget(href, filePath)
   if (!osTarget) {
     return true
@@ -54,7 +51,7 @@ export function handleMarkdownPreviewSystemLinkClick({
     )
     return true
   }
-  if (parsed.protocol !== 'file:') {
+  if (parsed.protocol !== 'file:' || sourceOwner.kind === 'unknown') {
     return true
   }
   if (

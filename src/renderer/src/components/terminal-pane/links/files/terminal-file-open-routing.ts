@@ -1,3 +1,4 @@
+import { opensInDefaultApp } from '@/lib/files/open/open-media-file'
 import { backgroundJobsDisabled } from '../../../../../../shared/fork-background-policy'
 import { hasBinaryFileExtension } from '../../../../../../shared/file-preview/binary-file-extensions'
 import { filePreviewForPath } from '../../../../../../shared/file-preview/file-preview-kind'
@@ -177,10 +178,10 @@ export function openDetectedFilePath(
     }
 
     const canOpenWithSystemDefault = shouldOpenTerminalFileWithSystemDefault(fileContext)
-    const unsupportedBinary =
-      hasBinaryFileExtension(mappedFilePath) && filePreviewForPath(mappedFilePath) === null
-    const editorOff = backgroundJobsDisabled()
-    const needsSystemDefault = openWithSystemDefault || unsupportedBinary || editorOff
+    const externalFile =
+      opensInDefaultApp(mappedFilePath) ||
+      (hasBinaryFileExtension(mappedFilePath) && filePreviewForPath(mappedFilePath) === null)
+    const needsSystemDefault = openWithSystemDefault || externalFile || backgroundJobsDisabled()
     if (explicitGroupRequest && needsSystemDefault) {
       refuseExplicitNonEditorRoute()
       return
@@ -204,7 +205,7 @@ export function openDetectedFilePath(
       if (await window.api.shell.openFilePath(mappedFilePath, LOCAL_EXECUTION_HOST_ID)) {
         return
       }
-      if (unsupportedBinary) {
+      if (externalFile) {
         deps.onOpenFailure?.({ verdict: 'unavailable' })
         return
       }
@@ -237,7 +238,7 @@ export function openDetectedFilePath(
       if (await downloadAndOpenRemoteTerminalFile(fileContext, mappedFilePath, download)) {
         return
       }
-      if (unsupportedBinary) {
+      if (externalFile) {
         deps.onOpenFailure?.({ verdict: 'unavailable' })
         return
       }
@@ -271,7 +272,7 @@ export function openDetectedFilePath(
       return
     }
 
-    if (editorOff) {
+    if (backgroundJobsDisabled()) {
       if (isCurrentRequest()) {
         deps.onOpenFailure?.({ verdict: 'unavailable' })
       }

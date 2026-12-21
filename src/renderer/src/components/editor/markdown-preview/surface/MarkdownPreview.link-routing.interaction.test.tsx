@@ -202,11 +202,11 @@ describe('MarkdownPreview http link routing (Cmd vs Cmd+Shift click)', () => {
     expect(createBrowserTabMock).not.toHaveBeenCalled()
   })
 
-  it('keeps system-browser HTTP and file links inert while ownership is unknown', () => {
+  it('opens HTTP links but keeps file links inert while ownership is unknown', () => {
     connectionOwner.value = undefined
     const httpAnchor = render()
     click(httpAnchor, { metaKey: true, shiftKey: true })
-    expect(openUrlMock).not.toHaveBeenCalled()
+    expect(openUrlMock).toHaveBeenCalledWith('https://example.com/')
     expect(createBrowserTabMock).not.toHaveBeenCalled()
 
     act(() => {
@@ -251,10 +251,8 @@ describe('MarkdownPreview http link routing (Cmd vs Cmd+Shift click)', () => {
     expect(anchor.textContent).toBe('[12]')
     expect(container.textContent).not.toContain('<sup>')
     click(anchor, { metaKey: true })
-    expect(createBrowserTabMock).toHaveBeenCalledWith('wt-1', 'https://example.com/', {
-      activate: true
-    })
-    expect(openUrlMock).not.toHaveBeenCalled()
+    expect(openUrlMock).toHaveBeenCalledWith('https://example.com/')
+    expect(createBrowserTabMock).not.toHaveBeenCalled()
   })
 
   describe('file links with a #L line', () => {

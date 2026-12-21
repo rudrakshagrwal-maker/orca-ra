@@ -4,7 +4,6 @@ import { useRestoredBannerPaneState } from '../session-restore/use-restored-bann
 import { useQueuedIssueCommandSplit } from '../layout/split/use-queued-issue-command-split'
 import { useRef } from 'react'
 import { useAppStore } from '../../../store/index'
-import { useLinkRoutingPreferenceDialog } from '@/components/link-routing-preference-dialog-context'
 import { isWindowsUserAgent } from '../../../app-shell/platform/user-agent-platform'
 import { useTerminalPaneStoreActions } from './use-terminal-pane-store-actions'
 import type { TerminalPaneChatController } from '../chat/use-terminal-pane-chat-state'
@@ -28,7 +27,6 @@ export function useTerminalPaneStoreBindings(controller: TerminalPaneChatControl
     expectedLayoutLeafIds.length > 0 ? expectedLayoutLeafIds.join(' ') : undefined
   const initialLayoutRef = useRef(restoredLayout)
   const settings = useAppStore((store) => store.settings)
-  const requestLinkRoutingPreference = useLinkRoutingPreferenceDialog()
   const keybindings = useAppStore((store) => store.keybindings)
   const rightClickToPaste = settings?.terminalRightClickToPaste ?? isWindowsUserAgent()
   const forceBracketedMultilineTextPaste = isWindowsUserAgent()
@@ -54,7 +52,6 @@ export function useTerminalPaneStoreBindings(controller: TerminalPaneChatControl
     markTerminalBell,
     settings,
     updateSettings,
-    requestLinkRoutingPreference,
     keybindings,
     rightClickToPaste,
     forceBracketedMultilineTextPaste,

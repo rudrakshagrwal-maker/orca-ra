@@ -61,16 +61,6 @@ export function createMarkdownLinkAction(
             : resolvedConnectionId === null
               ? { kind: 'local' }
               : { kind: 'ssh', connectionId: resolvedConnectionId })
-      if (sourceOwner.kind === 'unknown') {
-        return
-      }
-      const sourceConnectionId = sourceOwner.kind === 'ssh' ? sourceOwner.connectionId : undefined
-      const fileContext = {
-        target: runtimeTargetForOwnerEnvironment(runtimeOwnerId),
-        worktreeId: ctx.worktreeId,
-        worktreePath: ctx.worktreeRoot,
-        connectionId: sourceConnectionId
-      }
       const target = resolveMarkdownLinkTarget(rawHref, ctx.sourceFilePath, ctx.worktreeRoot)
       if (!target) {
         return
@@ -81,6 +71,16 @@ export function createMarkdownLinkAction(
       if (target.kind === 'external') {
         openHttpLink(target.url, { worktreeId: ctx.worktreeId, sourceOwner })
         return
+      }
+      if (sourceOwner.kind === 'unknown') {
+        return
+      }
+      const sourceConnectionId = sourceOwner.kind === 'ssh' ? sourceOwner.connectionId : undefined
+      const fileContext = {
+        target: runtimeTargetForOwnerEnvironment(runtimeOwnerId),
+        worktreeId: ctx.worktreeId,
+        worktreePath: ctx.worktreeRoot,
+        connectionId: sourceConnectionId
       }
       if (target.kind === 'file') {
         const { line, column } = target

@@ -125,3 +125,16 @@ export type EditorOpenTargetOptions = {
   runtimeEnvironmentId?: string | null
   forceContentReload?: boolean
 }
+
+/** A read-only tab named by absolute path is this computer's file: an AI Vault log or a client-local link. */
+export function isClientLocalReadOnlyTab(
+  file: Pick<OpenFile, 'filePath' | 'relativePath' | 'readOnly' | 'liveTail'> &
+    Partial<Pick<OpenFile, 'runtimeEnvironmentId'>>
+): boolean {
+  return (
+    file.readOnly === true &&
+    // Why: a server-granted file (live or restored without its grant) names a server path.
+    !file.runtimeEnvironmentId?.trim() &&
+    (file.liveTail === true || file.relativePath === file.filePath)
+  )
+}

@@ -1,24 +1,14 @@
-import type { HttpLinkActionDestinations as TerminalHttpLinkActionDestinations } from '@/lib/browser/navigation/http-link-destinations'
 import type { PaneManager } from '@/lib/pane-manager/pane-manager'
 import { useAppStore } from '@/store/index'
 import { getConnectionId } from '@/lib/workspace/ownership/connection-context'
-import { httpLinkActionDestinationsFor } from '@/lib/browser/navigation/http-link-destinations'
 import '@/lib/browser/workspace/workspace-browser-tab-open'
-import {
-  canOpenWorkspaceBrowserTabOnRuntime,
-  canOpenWorkspaceBrowserTabOnSsh
-} from '@/lib/browser/workspace/workspace-browser-route-eligibility'
 import { resolvePaneWslDistro } from '../host-state/terminal-pane-wsl-distro'
 import {
   resolveTerminalHttpLinkSourceOwner,
   resolveTerminalLinkRuntimeEnvironmentId,
   resolveTerminalRuntimeHandle
 } from '../links/http/terminal-http-link-source-owner'
-import {
-  getTerminalFileOpenHint,
-  getTerminalUrlOpenHint,
-  terminalUrlOpenHintOptionsFor
-} from '../links/terminal-link-open-hints'
+import { getTerminalFileOpenHint, getTerminalUrlOpenHint } from '../links/terminal-link-open-hints'
 import type { LinkHandlerDeps } from '../links/files/terminal-link-handlers'
 import type { TerminalPathExistsCache } from '../links/files/terminal-path-exists-cache'
 import type { TerminalLinkActionContext } from '../links/terminal-link-action-request'
@@ -58,8 +48,6 @@ export type TerminalPaneMountPreparation = {
   getHttpLinkSourceOwnerForPane: (
     paneId: number
   ) => ReturnType<typeof resolveTerminalHttpLinkSourceOwner>
-  canOpenOwnedBrowserForPane: (paneId: number) => boolean
-  getHttpLinkActionDestinations: (paneId: number) => TerminalHttpLinkActionDestinations
   getLinkActionContext: (paneId: number) => TerminalLinkActionContext | null
   linkDeps: LinkHandlerDeps
   queueResizeAll: (focusActive: boolean) => void
@@ -110,30 +98,6 @@ export function prepareTerminalPaneMount(
     paneId: number
   ): ReturnType<typeof resolveTerminalHttpLinkSourceOwner> =>
     resolveTerminalHttpLinkSourceOwner(paneTransports.get(paneId))
-  const canOpenOwnedBrowserForPane = (paneId: number): boolean => {
-    const sourceOwner = getHttpLinkSourceOwnerForPane(paneId)
-    if (sourceOwner.kind === 'runtime') {
-      return canOpenWorkspaceBrowserTabOnRuntime(
-        useAppStore.getState(),
-        deps.worktreeId,
-        sourceOwner.runtimeEnvironmentId
-      )
-    }
-    return (
-      sourceOwner.kind === 'ssh' &&
-      canOpenWorkspaceBrowserTabOnSsh(
-        useAppStore.getState(),
-        deps.worktreeId,
-        sourceOwner.connectionId
-      )
-    )
-  }
-  const getHttpLinkActionDestinations = (paneId: number): TerminalHttpLinkActionDestinations =>
-    httpLinkActionDestinationsFor(
-      deps.settingsRef.current,
-      getHttpLinkSourceOwnerForPane(paneId),
-      canOpenOwnedBrowserForPane(paneId)
-    )
   const getLinkActionContext = (paneId: number): TerminalLinkActionContext | null => {
     const plainClickBehavior = terminalLinkClickBehaviorFor(deps.settingsRef.current)
     const middleClickBehavior = deps.settingsRef.current?.terminalUrlMiddleClickBehavior ?? 'open'
@@ -241,15 +205,7 @@ export function prepareTerminalPaneMount(
     getTabWideAgentHintLeafId: deps.getTabWideAgentHintLeafId
   })
   const fileOpenLinkHint = getTerminalFileOpenHint()
-  const getUrlOpenLinkHint = (paneId: number): string =>
-    getTerminalUrlOpenHint({
-      ...terminalUrlOpenHintOptionsFor(
-        deps.settingsRef.current,
-        getHttpLinkSourceOwnerForPane(paneId),
-        canOpenOwnedBrowserForPane(paneId)
-      ),
-      showActions: terminalLinkClickBehaviorFor(deps.settingsRef.current) === 'actions'
-    })
+  const getUrlOpenLinkHint = (): string => getTerminalUrlOpenHint({ showActions: false })
   return {
     container,
     expandedStyleSnapshots,
@@ -267,8 +223,6 @@ export function prepareTerminalPaneMount(
     getPaneLinkCwd,
     getUrlOpenLinkHint,
     getHttpLinkSourceOwnerForPane,
-    canOpenOwnedBrowserForPane,
-    getHttpLinkActionDestinations,
     getLinkActionContext,
     linkDeps,
     queueResizeAll,

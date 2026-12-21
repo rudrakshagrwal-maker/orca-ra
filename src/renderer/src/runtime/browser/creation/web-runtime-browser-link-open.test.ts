@@ -7,16 +7,12 @@ vi.mock('../../../../../shared/fork-background-policy', () => ({
 import { requestBrowserFocus } from '@/components/browser-pane/host-guest/browser-focus'
 import type * as BrowserFocusModule from '@/components/browser-pane/host-guest/browser-focus'
 import '../../../store/testing/app-store-test-fixture'
-import { getDefaultSettings } from '../../../../../shared/constants'
 import '../../../../../shared/session-tabs-runtime-capabilities'
 import '../../../../../shared/protocol-version'
-import '../../../lib/browser/navigation/http-link-in-group-availability'
 import { createWebRuntimeSessionBrowserTab } from './web-runtime-browser-creation'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAppStore } from '../../../store/index'
-import * as workspaceBrowserTabOpen from '../../../lib/browser/workspace/workspace-browser-tab-open'
 import { openWorkspaceBrowserTabForLink } from '../../../lib/browser/workspace/workspace-browser-tab-open'
-import { openHttpLink } from '../../../lib/browser/navigation/http-link-routing'
 import { captureLinkOpenIntent } from '../../../lib/links/placement/link-open-intent'
 import { beginLinkOpenRequest } from '../../../lib/links/link-open-request'
 import { makeWorktree } from '../../../store/slices/worktrees/worktree.test-fixture'
@@ -101,19 +97,7 @@ function open(explicit = false) {
 
 describe('runtime link opens through staging and materialization', () => {
   it('does not request browser focus after a routed link completes with another pane focused', async () => {
-    useAppStore.setState({
-      settings: { ...getDefaultSettings('/home/test'), openLinksInApp: true }
-    })
-    const opening = vi.spyOn(workspaceBrowserTabOpen, 'openWorkspaceBrowserTabForLink')
-    openHttpLink('https://example.com/link', {
-      worktreeId: WT,
-      allowRemoteInApp: true,
-      sourceOwner: { kind: 'runtime', runtimeEnvironmentId: ENV },
-      linkContext: {
-        linkIntent: captureLinkOpenIntent(useAppStore.getState(), WT, SOURCE.unifiedTabId),
-        isCurrentRequest: beginLinkOpenRequest()
-      }
-    })
+    const opening = open()
     await vi.waitFor(() => expect(pendingCreates).toHaveLength(1))
     const owner = captureWebSessionIntentOwner(ENV)
     expect(peekWebSessionFocusIntent(owner, WT)).not.toBeNull()
@@ -122,7 +106,7 @@ describe('runtime link opens through staging and materialization', () => {
     vi.mocked(requestBrowserFocus).mockClear()
 
     pendingCreates[0]!.resolve('routed-host-page')
-    expect(await opening.mock.results[0]!.value).toMatchObject({ status: 'opened' })
+    expect(await opening).toMatchObject({ status: 'opened' })
     await Promise.resolve()
     await Promise.resolve()
 

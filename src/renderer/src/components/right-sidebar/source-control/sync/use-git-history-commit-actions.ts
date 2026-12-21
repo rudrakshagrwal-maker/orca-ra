@@ -23,7 +23,7 @@ import {
   type SourceControlRowOpenEvent
 } from '../listing/split-open'
 import type { GitHistoryCommitAction } from './git-history-commit-context-menu'
-import { openWorkspaceBrowserTab } from '@/lib/browser/workspace/workspace-browser-tab-open'
+import { openHttpLink } from '@/lib/browser/navigation/http-link-routing'
 
 const EMPTY_BRANCH_CHANGE_ENTRIES: GitBranchChangeEntry[] = []
 
@@ -233,11 +233,7 @@ export function useGitHistoryCommitActions({
               )
               return
             }
-            return openWorkspaceBrowserTab({
-              workspaceId: activeWorktreeId,
-              url,
-              intent: { kind: 'url' }
-            })
+            openHttpLink(url)
           })
           .catch(() => {
             toast.error(

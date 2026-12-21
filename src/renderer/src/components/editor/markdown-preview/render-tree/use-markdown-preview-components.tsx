@@ -15,7 +15,6 @@ import {
   hasMarkdownPreviewNestedBlock
 } from '../review/markdown-preview-block-model'
 import { handleMarkdownPreviewLinkClick } from '../links/markdown-preview-link-actions'
-import { isMarkdownPreviewOpenModifier } from '../../markdown/link-routing/markdown-preview-links'
 import type { MarkdownPreviewPositionNode } from './markdown-preview-types'
 import type { MarkdownPreviewAnnotationRenderers } from '../review/use-markdown-preview-annotation-renderers'
 import type { MarkdownPreviewFoundation } from '../surface/use-markdown-preview-foundation'
@@ -152,7 +151,7 @@ export function useMarkdownPreviewComponents({
           imageAccess
         )
         const handleImageClick = (event: React.MouseEvent<HTMLImageElement>): void => {
-          if (!isMarkdownPreviewOpenModifier(event, isMac)) {
+          if (event.currentTarget.closest('a')) {
             return
           }
 

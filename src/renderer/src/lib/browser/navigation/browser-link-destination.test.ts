@@ -16,7 +16,6 @@ import '@/store/testing/app-store-test-fixture'
 import { makeUnifiedTab } from '@/store/slices/tabs/tab-group.test-fixture'
 import '@/store/slices/worktrees/worktree.test-fixture'
 import { makeFolderWorkspace } from '@/store/folder-workspaces/folder-workspace.test-fixture'
-import './http-link-in-group-availability'
 
 let store: BrowserLinkTestStore
 beforeEach(() => {

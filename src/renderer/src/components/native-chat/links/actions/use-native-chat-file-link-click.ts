@@ -1,3 +1,4 @@
+import { opensInDefaultApp } from '@/lib/files/open/open-media-file'
 import { useCallback, type RefObject } from 'react'
 import type { CommentMarkdownLinkClickHandler } from '@/components/sidebar/comment-markdown-element-renderers'
 import type { LinkActionRequest } from '@/components/link-actions/link-action-request'
@@ -43,7 +44,7 @@ export function useNativeChatFileLinkClick(
         showFileLinkUnresolvedToast(route.pathText)
         return
       }
-      if (behavior === 'open' || !request) {
+      if (behavior === 'open' || !request || opensInDefaultApp(target.absolutePath)) {
         openDetectedFilePath(target.absolutePath, target.line, target.column, {
           ...nativeChatFileOpenDeps(target, context),
           openWithSystemDefault: event.shiftKey

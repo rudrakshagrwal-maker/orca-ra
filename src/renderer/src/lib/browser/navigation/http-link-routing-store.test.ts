@@ -59,16 +59,25 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('reports where an opened link went', () => {
+it('always uses the system browser even with saved or explicit in-app routing', () => {
   const openUrl = vi.fn(async () => undefined)
   vi.stubGlobal('window', { ...window, api: { ...window.api, shell: { openUrl } } })
 
-  expect(openHttpLink(URL_TO_OPEN, { worktreeId: WORKSPACE })).toBe('orca-browser')
+  expect(openHttpLink(URL_TO_OPEN, { worktreeId: WORKSPACE })).toBe('system-browser')
   expect(openHttpLink(URL_TO_OPEN, { worktreeId: WORKSPACE, forceSystemBrowser: true })).toBe(
     'system-browser'
   )
-  expect(openUrl).toHaveBeenCalledExactlyOnceWith(URL_TO_OPEN)
+  expect(
+    openHttpLink(URL_TO_OPEN, {
+      worktreeId: WORKSPACE,
+      forceInApp: true,
+      modifierHeld: true,
+      sourceOwner: { kind: 'ssh', connectionId: 'remote' },
+      allowRemoteInApp: true
+    })
+  ).toBe('system-browser')
   expect(
     openHttpLink(URL_TO_OPEN, { worktreeId: WORKSPACE, sourceOwner: { kind: 'unknown' } })
-  ).toBe('none')
+  ).toBe('system-browser')
+  expect(openUrl.mock.calls).toEqual([[URL_TO_OPEN], [URL_TO_OPEN], [URL_TO_OPEN], [URL_TO_OPEN]])
 })

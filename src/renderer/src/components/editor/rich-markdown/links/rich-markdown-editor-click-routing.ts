@@ -1,14 +1,7 @@
 import { toast } from 'sonner'
-import {
-  httpLinkActionDestinationsFor,
-  openRoutedHttpLink
-} from '@/lib/browser/navigation/http-link-destinations'
+import { openRoutedHttpLink } from '@/lib/browser/navigation/http-link-destinations'
 import { useAppStore } from '@/store/index'
 import '@/lib/browser/workspace/workspace-browser-tab-open'
-import {
-  canOpenWorkspaceBrowserTabOnRuntime,
-  canOpenWorkspaceBrowserTabOnSsh
-} from '@/lib/browser/workspace/workspace-browser-route-eligibility'
 import {
   isLocalPathOpenBlocked,
   showLocalPathOpenBlockedToast
@@ -222,33 +215,15 @@ function openShiftModifiedMarkdownLink({
   sourceOwner: HttpLinkSourceOwner
   worktreeId: string
 }): void {
-  if (sourceOwner.kind === 'unknown') {
-    return
-  }
   const classified = resolveMarkdownLinkTarget(href, filePath, worktreeRoot)
   if (!classified) {
     return
   }
   if (classified.kind === 'external') {
-    const state = useAppStore.getState()
-    const canOpenOwnedBrowser =
-      sourceOwner.kind === 'runtime'
-        ? canOpenWorkspaceBrowserTabOnRuntime(state, worktreeId, sourceOwner.runtimeEnvironmentId)
-        : sourceOwner.kind === 'ssh' &&
-          canOpenWorkspaceBrowserTabOnSsh(state, worktreeId, sourceOwner.connectionId)
-    const destinations = httpLinkActionDestinationsFor(
-      state.settings,
-      sourceOwner,
-      canOpenOwnedBrowser
-    )
-    openRoutedHttpLink(classified.url, {
-      worktreeId,
-      sourceOwner,
-      forceDestination: destinations.alternate ?? destinations.primary
-    })
+    openRoutedHttpLink(classified.url, { worktreeId, sourceOwner })
     return
   }
-  if (classified.kind === 'anchor') {
+  if (sourceOwner.kind === 'unknown' || classified.kind === 'anchor') {
     return
   }
   if (

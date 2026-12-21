@@ -6,7 +6,6 @@ import { createPortal } from 'react-dom'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { ConfirmationDialogProvider } from './components/confirmation-dialog'
-import { LinkRoutingPreferenceDialogProvider } from './components/link-routing-preference-dialog'
 import PinnedTabCloseDialog from './components/terminal-pane/layout/close/PinnedTabCloseDialog'
 import RunningTerminalCloseDialog from './components/terminal-pane/layout/close/RunningTerminalCloseDialog'
 import WorktreeBaseFallbackDialog from './components/WorktreeBaseFallbackDialog'
@@ -96,12 +95,10 @@ function App(): React.JSX.Element {
           <BrowserPagePrompts />
           <BrowserWebAuthnAccountDialog />
           <BrowserExtensionInstallDialog />
-          <LinkRoutingPreferenceDialogProvider>
-            <AppBackgroundServices />
-            <AppWorkspaceShell layout={layout} />
-            <AppRootSurfaces />
-            <AddToChatPointMenuHost />
-          </LinkRoutingPreferenceDialogProvider>
+          <AppBackgroundServices />
+          <AppWorkspaceShell layout={layout} />
+          <AppRootSurfaces />
+          <AddToChatPointMenuHost />
         </ConfirmationDialogProvider>
         {createPortal(
           <Toaster closeButton toastOptions={{ className: 'font-sans text-sm' }} />,

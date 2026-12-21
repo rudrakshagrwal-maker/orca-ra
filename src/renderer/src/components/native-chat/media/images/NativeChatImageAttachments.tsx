@@ -1,3 +1,8 @@
+import { isRuntimePathAbsolute } from '../../../../../../shared/cross-platform-path'
+import { opensInDefaultApp, openMediaFile } from '@/lib/files/open/open-media-file'
+import { openHttpLink } from '@/lib/browser/navigation/http-link-routing'
+import { resolveImageAbsolutePath } from '@/components/editor/markdown/link-routing/markdown-preview-links'
+import { getRelativePathInsideWorktree } from '@/runtime/files/runtime-file-routing'
 import { useEffect, useRef, useState } from 'react'
 import { Image as ImageIcon } from 'lucide-react'
 import { cn } from '../../../../lib/class-names'
@@ -86,25 +91,32 @@ function TranscriptImagePreview({
     return observeTranscriptVisibility(element, setNear)
   }, [])
 
+  const viewImage = (): void => {
+    if (source && /^https?:/i.test(source)) {
+      openHttpLink(source)
+      return
+    }
+    const path =
+      block.path && isRuntimePathAbsolute(block.path)
+        ? block.path
+        : resolveImageAbsolutePath(source, filePath)
+    if (path && runtimeContext && opensInDefaultApp(path)) {
+      void openMediaFile({
+        ...runtimeContext,
+        filePath: path,
+        relativePath: getRelativePathInsideWorktree(runtimeContext.worktreePath, path) ?? path,
+        worktreeId: runtimeContext.worktreeId ?? undefined
+      })
+      return
+    }
+    setOpen(true)
+  }
   const previewable = Boolean(source) && (external || runtimeContext !== null)
   const showPreview =
     previewable && leaseActive && Boolean(displaySrc) && displaySrc !== thumbnailErrorSrc
 
   if (!previewable) {
     return <div ref={ref}>{fallback}</div>
-  }
-  // Offscreen or loading keeps the thumbnail's square so scrolling never rewraps the row.
-  if (!showPreview) {
-    return (
-      <div
-        ref={ref}
-        className="flex size-20 shrink-0 flex-col items-center justify-center gap-1 rounded-md border border-border bg-chat-canvas px-1.5 text-xs text-chat-foreground-faint"
-        title={label}
-      >
-        <ImageIcon className="size-4 shrink-0" />
-        <span className="max-w-full truncate">{label}</span>
-      </div>
-    )
   }
   return (
     <div ref={ref} className="relative size-20 shrink-0">
@@ -113,16 +125,20 @@ function TranscriptImagePreview({
         aria-label={`${viewImageLabel}: ${label}`}
         title={label}
         data-native-chat-copy-image-src={copySrc}
-        onClick={() => setOpen(true)}
+        onClick={viewImage}
         className="flex size-full items-center justify-center overflow-hidden rounded-md border border-border bg-chat-canvas transition-colors hover:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <img
-          src={displaySrc}
-          alt={label}
-          loading="lazy"
-          onError={() => setThumbnailErrorSrc(displaySrc ?? null)}
-          className="size-full object-cover"
-        />
+        {showPreview ? (
+          <img
+            src={displaySrc}
+            alt={label}
+            loading="lazy"
+            onError={() => setThumbnailErrorSrc(displaySrc ?? null)}
+            className="size-full object-cover"
+          />
+        ) : (
+          fallback
+        )}
       </button>
       <PanZoomImageDialog
         open={open}

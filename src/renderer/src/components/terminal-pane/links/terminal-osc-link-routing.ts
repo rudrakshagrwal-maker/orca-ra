@@ -1,7 +1,3 @@
-import type {
-  HttpLinkActionDestinations as TerminalHttpLinkActionDestinations,
-  HttpLinkRoutingPreferenceRequester as TerminalLinkRoutingPreferenceRequester
-} from '@/lib/browser/navigation/http-link-destinations'
 import { resolveFileLinkPath } from './files/terminal-file-link-target'
 import { isWindowsAbsolutePathLike } from '../../../../../shared/cross-platform-path'
 import type { LinkHandlerDeps } from './files/terminal-link-handlers'
@@ -51,9 +47,7 @@ export function handleOscLink(
       >
     > & {
       sourceOwner?: HttpLinkSourceOwner
-      requestOpenLinksInAppPreference?: TerminalLinkRoutingPreferenceRequester
       linkActionContext?: TerminalLinkActionContext | null
-      actionDestinations?: TerminalHttpLinkActionDestinations
     }
 ): boolean {
   if (!isDesktopOscLinkActivation(event)) {
@@ -88,9 +82,7 @@ export function handleOscLink(
           (deps.runtimeEnvironmentId
             ? { kind: 'runtime', runtimeEnvironmentId: deps.runtimeEnvironmentId }
             : { kind: 'local' }),
-        requestOpenLinksInAppPreference: deps.requestOpenLinksInAppPreference,
         linkActionContext: deps.linkActionContext,
-        actionDestinations: deps.actionDestinations,
         actionDestination: rawText
       })
     )

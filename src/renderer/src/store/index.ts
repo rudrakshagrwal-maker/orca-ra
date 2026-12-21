@@ -2,7 +2,6 @@
 import { registerTerminalGutterPreference } from '@/components/terminal-pane/clipboard/terminal-clipboard-selection-text'
 import { registerTerminalNoticeShutdownReader } from '@/components/terminal-pane/pty-transport/delivery/pty-notice-exit'
 import { registerStructuredSelectionCatalogStore } from '@/lib/agent-session/options/structured-agent-session-selection-controller'
-import { canOfferHttpLinkGroupAction } from '@/lib/browser/navigation/http-link-in-group-availability'
 import { create, type StateCreator } from 'zustand'
 import type { AppState } from './types'
 import { createRepoSlice } from './repos/create-repo-slice'
@@ -51,11 +50,7 @@ import { createEphemeralVmLifecycleSlice } from './slices/ephemeral-vm/ephemeral
 import { createWorkspaceAttentionSlice } from './slices/workspace-attention/workspace-attention-slice'
 import { e2eConfig } from '@/app-shell/startup/e2e-config'
 import type { createWebRuntimeSessionTerminal } from '@/runtime/hosted-terminals/creation/web-runtime-terminal-creation'
-import {
-  registerHttpLinkStoreAccessor,
-  registerHttpLinkGroupActionAvailability,
-  registerWorkspaceHttpLinkBrowserOpener
-} from '@/lib/browser/navigation/http-link-routing'
+import { registerHttpLinkStoreAccessor } from '@/lib/browser/navigation/http-link-routing'
 import { registerAppHttpLinkStateAccessor } from '@/lib/browser/navigation/app-http-link-open'
 import { installStoreListenerCensus } from './diagnostics/store-listener-census'
 import { installSettledSortEpoch } from './slices/ui/settled-sort-epoch'
@@ -154,42 +149,10 @@ registerStructuredSelectionCatalogStore({
   read: useAppStore.getState,
   subscribe: useAppStore.subscribe
 })
-registerHttpLinkStoreAccessor(() => useAppStore.getState(), useAppStore.subscribe)
-registerHttpLinkGroupActionAvailability((request) =>
-  canOfferHttpLinkGroupAction(useAppStore.getState(), request)
-)
+registerHttpLinkStoreAccessor(() => useAppStore.getState())
 registerAppHttpLinkStateAccessor(() => useAppStore.getState())
 attachEditorBufferIdentityEvents(() => useAppStore.getState())
 registerWindowsPathAccessEnvironments(() => useAppStore.getState().runtimeEnvironments)
-registerWorkspaceHttpLinkBrowserOpener(async (request) => {
-  const { openWorkspaceBrowserTab, openWorkspaceBrowserTabForLink } =
-    await import('@/lib/browser/workspace/workspace-browser-tab-open')
-  if (request.linkContext) {
-    const outcome = await openWorkspaceBrowserTabForLink({
-      ...request,
-      linkContext: request.linkContext
-    })
-    if (
-      outcome.status === 'failed' ||
-      (outcome.status === 'refused' && !request.linkContext.linkIntent?.targetGroupId)
-    ) {
-      const { intentPresentation } =
-        await import('@/lib/browser/workspace/workspace-browser-tab-presentation')
-      throw new Error(intentPresentation(request.intent, request.url).error)
-    }
-    if (
-      request.linkContext.linkIntent?.targetGroupId &&
-      (outcome.status === 'refused' || outcome.status === 'unsupported')
-    ) {
-      const { showOpenInGroupRefusedToast } =
-        await import('@/components/terminal-pane/links/files/terminal-file-open-in-group-toast')
-      showOpenInGroupRefusedToast(request.url)
-    }
-    return outcome.status === 'opened' ? outcome.result.browserPageId : null
-  }
-  return openWorkspaceBrowserTab(request)
-})
-
 // Name largest slices in renderer_memory_highwater breadcrumbs so OOM reports identify growth without local repro.
 registerRendererMemoryProfileContributor('store', () =>
   summarizeStateCollectionSizes(useAppStore.getState(), 20)

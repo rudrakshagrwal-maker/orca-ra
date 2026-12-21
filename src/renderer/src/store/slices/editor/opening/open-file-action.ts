@@ -1,3 +1,10 @@
+import { toast } from 'sonner'
+import { openMediaFile, opensInDefaultApp } from '@/lib/files/open/open-media-file'
+import {
+  fileOwnerUnresolvedMessage,
+  getRuntimeTargetForFileOwner
+} from '@/lib/files/access/file-owner-runtime-target'
+import { getConnectionIdForFileFromState } from '@/lib/workspace/ownership/connection-owner-resolution'
 import { editorPlacementIntent } from '../tabs/editor-placement-intent'
 import { openWorkspaceEditorItem } from '../tabs/workspace-editor-item'
 import { editorTabContentTypeForMode } from '../tabs/editor-tab-content-type'
@@ -12,7 +19,7 @@ import {
 } from '@/runtime/workspace-layout/intents/layout-owner-pending-tabs'
 import type { EditorGet, EditorSet } from '../types/editor-set-get'
 import type { EditorSlice } from '../types/editor-slice'
-import type { OpenFile } from '../types/open-file'
+import { isClientLocalReadOnlyTab, type OpenFile } from '../types/open-file'
 import type { OpenFileOptions } from '../types/editor-files-slice'
 import type { EditorOpenLinkIntent, EditorOpenResult } from '../types/editor-open-link-intent'
 
@@ -27,6 +34,34 @@ export function createOpenFileAction(
     /** The view once it is drawn; null when none was. */
     onShown?: (result: EditorOpenResult | null) => void
   ): { fileId: string; result: EditorOpenResult | null } => {
+    if (file.mode === 'edit' && !file.isUntitled && opensInDefaultApp(file.filePath)) {
+      const { filePath, worktreeId, relativePath, externalSshTargetId } = file
+      const local = isClientLocalReadOnlyTab(file)
+      const state = get()
+      const target = getRuntimeTargetForFileOwner(
+        state,
+        worktreeId,
+        local ? null : file.runtimeEnvironmentId
+      )
+      const connectionId = local
+        ? null
+        : (externalSshTargetId ?? getConnectionIdForFileFromState(state, worktreeId, filePath))
+      if (!target || (target.kind === 'local' && connectionId === undefined)) {
+        toast.error(fileOwnerUnresolvedMessage())
+      } else {
+        void openMediaFile({
+          target,
+          filePath,
+          worktreeId,
+          relativePath,
+          connectionId: connectionId ?? undefined,
+          expectedExternalSshTargetId: externalSshTargetId,
+          terminalArtifactGrantId: file.terminalArtifactGrantId
+        })
+      }
+      onShown?.(null)
+      return { fileId: filePath, result: null }
+    }
     const editorItemWorktreeId = options?.placementWorkspaceId ?? file.worktreeId
     const intent = editorPlacementIntent(get, editorItemWorktreeId)
     const scratch: OpenFileApplyScratch = {

@@ -1,4 +1,3 @@
-import type { HttpLinkRoutingPreferenceRequester as TerminalLinkRoutingPreferenceRequester } from '@/lib/browser/navigation/http-link-destinations'
 import type { WorkspaceAttentionSlice } from '@/store/slices/workspace-attention/workspace-attention-contract'
 import type { NotificationWorkspaceOwner } from '../../../../../shared/notification-source'
 import type { PanePtyBinding } from '../pty-connection/pane-pty-binding'
@@ -42,7 +41,6 @@ export type UseTerminalPaneLifecycleDeps = {
   systemPrefersDark: boolean
   settings: GlobalSettings | null | undefined
   settingsRef: React.RefObject<GlobalSettings | null | undefined>
-  requestOpenLinksInAppPreference: TerminalLinkRoutingPreferenceRequester
   requestTerminalLinkAction: TerminalLinkActionRequester
   /** Resolved Option-as-Alt: `'auto'` already mapped via the layout probe. */
   effectiveMacOptionAsAlt: EffectiveMacOptionAsAlt

@@ -1,7 +1,3 @@
-import type {
-  HttpLinkActionDestinations as TerminalHttpLinkActionDestinations,
-  HttpLinkRoutingPreferenceRequester as TerminalLinkRoutingPreferenceRequester
-} from '@/lib/browser/navigation/http-link-destinations'
 import type { PaneManager } from '@/lib/pane-manager/pane-manager'
 import type { DeferredSplitPaneHandoffHandle } from '../layout/split/deferred-split-pane-handoff'
 
@@ -31,10 +27,7 @@ export type TerminalPaneMountContext = {
   getHttpLinkSourceOwnerForPane: (
     paneId: number
   ) => ReturnType<typeof resolveTerminalHttpLinkSourceOwner>
-  getHttpLinkActionDestinations: (paneId: number) => TerminalHttpLinkActionDestinations
   getLinkActionContext: (paneId: number) => TerminalLinkActionContext | null
-  canOpenOwnedBrowserForPane: (paneId: number) => boolean
-  requestOpenLinksInAppPreference: TerminalLinkRoutingPreferenceRequester
   onShowSessionRestoredBanner: (paneId: number, reason?: SessionRestoredBannerReason) => void
   queueResizeAll: (focusActive: boolean) => void
   syncPaneCount: () => void

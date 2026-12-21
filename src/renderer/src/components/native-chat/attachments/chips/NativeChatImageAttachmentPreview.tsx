@@ -1,3 +1,4 @@
+import { opensInDefaultApp, openMediaFile } from '@/lib/files/open/open-media-file'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { FileText, Image as ImageIcon, ImageOff, X } from 'lucide-react'
 import { translate } from '@/i18n/i18n'
@@ -226,7 +227,17 @@ function NativeChatImageThumbnail({
           aria-busy={isPending}
           title={label}
           data-native-chat-copy-image-src={copySrc}
-          onClick={() => setIsOpen(true)}
+          onClick={() => {
+            if (!isPending && opensInDefaultApp(attachment.path) && !hostReadContext) {
+              void openMediaFile({
+                filePath: attachment.path,
+                target: { kind: 'local' },
+                connectionId: attachment.connectionId
+              })
+              return
+            }
+            setIsOpen(true)
+          }}
           className="flex size-full items-center justify-center overflow-hidden rounded-md border border-border bg-chat-canvas transition-colors hover:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {thumbnailSrc ? (

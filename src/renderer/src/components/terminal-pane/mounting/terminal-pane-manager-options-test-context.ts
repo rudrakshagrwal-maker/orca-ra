@@ -16,7 +16,6 @@ export function createPaneManagerOptionsTestContext(
       systemPrefersDark: false,
       settings: null,
       settingsRef: { current: null },
-      requestOpenLinksInAppPreference: vi.fn(),
       requestTerminalLinkAction: vi.fn(),
       effectiveMacOptionAsAlt: 'false',
       effectiveMacOptionAsAltRef: { current: 'false' },
@@ -62,12 +61,7 @@ export function createPaneManagerOptionsTestContext(
     getPaneLinkCwd: () => startupCwd,
     getUrlOpenLinkHint: () => '',
     getHttpLinkSourceOwnerForPane: () => ({ kind: 'local' }),
-    getHttpLinkActionDestinations: () => {
-      throw new Error('Link destinations are outside the terminal-options refresh contract')
-    },
     getLinkActionContext: () => null,
-    canOpenOwnedBrowserForPane: () => false,
-    requestOpenLinksInAppPreference: vi.fn(),
     onShowSessionRestoredBanner: vi.fn(),
     queueResizeAll: vi.fn(),
     syncPaneCount: vi.fn(),

@@ -1,3 +1,4 @@
+import { openHttpLink } from '@/lib/browser/navigation/http-link-routing'
 import React from 'react'
 import { PanZoomImageDialog } from '@/components/editor/PanZoomImageDialog'
 import { cn } from '@/lib/class-names'
@@ -69,7 +70,11 @@ export function ExpandableMarkdownImage({
           onClick?.(event)
           if (!event.defaultPrevented) {
             event.preventDefault()
-            setOpen(true)
+            if (src && /^https?:/i.test(src)) {
+              openHttpLink(src)
+            } else {
+              setOpen(true)
+            }
           }
         }}
         onAuxClick={onAuxClick}

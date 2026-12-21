@@ -195,7 +195,6 @@ export function buildFileLinkActions(
           localHtmlFileDestinations(),
           (browserDestination) =>
             openDetectedFilePath(filePath, line, column, { ...deps, browserDestination }),
-          undefined,
           t
         )
       : editorOff && systemDefaultRow && !worktreeRoot

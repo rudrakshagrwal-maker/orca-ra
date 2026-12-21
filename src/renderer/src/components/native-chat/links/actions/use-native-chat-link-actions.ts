@@ -1,3 +1,9 @@
+import { openRoutedHttpLink } from '@/lib/browser/navigation/http-link-destinations'
+import { resolveNativeChatHttpLinkSourceOwner } from './native-chat-http-link-source-owner'
+import {
+  isTerminalLinkActionActivation,
+  isTerminalLinkDirectActivation
+} from '@/components/terminal-pane/links/gestures/terminal-link-activation'
 import { useCallback, useState, type RefObject } from 'react'
 import {
   closeLinkActionRequest,
@@ -7,8 +13,6 @@ import type { CommentMarkdownLinkClickHandler } from '@/components/sidebar/comme
 import { routeNativeChatHref } from '../../../../../../shared/native-chat/native-chat-href-routing'
 import { useAppStore } from '../../../../store/index'
 import type { NativeChatFileLinkContext } from './native-chat-file-link-context'
-import { resolveNativeChatHttpLinkRouting } from './native-chat-link-target-actions'
-import { handleNativeChatWebLink } from './native-chat-web-link-actions'
 import { nativeChatPlainLinkClickBehavior } from './native-chat-link-click-behavior'
 import { useNativeChatFileLinkClick } from './use-native-chat-file-link-click'
 
@@ -18,7 +22,6 @@ export type NativeChatLinkActions = {
   closeLinkActions: (dismissed?: LinkActionRequest) => void
 }
 
-/** Match terminal destination popovers: files open in Orca/default app, HTTP(S) links in a browser. */
 export function useNativeChatLinkActions(
   context: NativeChatFileLinkContext | null,
   rootRef: RefObject<HTMLElement | null>,
@@ -55,20 +58,19 @@ export function useNativeChatLinkActions(
       }
       // Read at click time: settings and workspace ownership must not re-render the transcript.
       const state = useAppStore.getState()
-      const plainClickBehavior = nativeChatPlainLinkClickBehavior(state.settings)
-      const anchor = event.currentTarget
-      handleNativeChatWebLink(event, route.url, {
-        worktreeId: context.worktreeId,
-        sourceTabId: context.sourceTabId,
-        ...resolveNativeChatHttpLinkRouting(state, context.worktreeId),
-        actionsEnabled: plainClickBehavior === 'actions',
-        plainClickBehavior,
-        restoreFocus: () =>
-          (anchor.isConnected ? anchor : rootRef.current)?.focus({ preventScroll: true }),
-        request: setLinkActionRequest
-      })
+      if (
+        isTerminalLinkDirectActivation(event) ||
+        (isTerminalLinkActionActivation(event) &&
+          nativeChatPlainLinkClickBehavior(state.settings) !== 'none')
+      ) {
+        event.preventDefault()
+        openRoutedHttpLink(route.url, {
+          worktreeId: context.worktreeId,
+          sourceOwner: resolveNativeChatHttpLinkSourceOwner(state, context.worktreeId)
+        })
+      }
     },
-    [context, openFileLink, rootRef]
+    [context, openFileLink]
   )
 
   return {

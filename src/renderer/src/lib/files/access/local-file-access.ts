@@ -1,6 +1,6 @@
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../../shared/constants'
 import type { LocalFileAccess } from '../../../../../shared/file-access/local-file-access'
-import type { OpenFile } from '@/store/slices/editor/types/open-file'
+import { isClientLocalReadOnlyTab, type OpenFile } from '@/store/slices/editor/types/open-file'
 import { getConnectionIdForFile } from '../../workspace/ownership/connection-context'
 import { getRuntimeTargetForFileOwner } from './file-owner-runtime-target'
 import type { WorktreeRuntimeOwnerState } from '../../workspace/ownership/worktree-runtime-owner-state'
@@ -45,19 +45,6 @@ type EditorTabAccessFile = Pick<
   | 'liveTail'
 >
 
-/** A read-only tab named by absolute path is this computer's file: an AI Vault log or a client-local link. */
-export function isClientLocalReadOnlyTab(
-  file: Pick<OpenFile, 'filePath' | 'relativePath' | 'readOnly' | 'liveTail'> &
-    Partial<Pick<OpenFile, 'runtimeEnvironmentId'>>
-): boolean {
-  return (
-    file.readOnly === true &&
-    // Why: a server-granted file (live or restored without its grant) names a server path.
-    !file.runtimeEnvironmentId?.trim() &&
-    (file.liveTail === true || file.relativePath === file.filePath)
-  )
-}
-
 /** Persist gesture-based access for user-opened absolute/floating files across restart; other tabs remain bounded to project roots. */
 export function editorTabFileAccess(
   state: WorktreeRuntimeOwnerState,
@@ -94,3 +81,5 @@ export function editorTabDocumentFolderAccess(
     ? documentFolderAccess(file.filePath)
     : undefined
 }
+
+export { isClientLocalReadOnlyTab }

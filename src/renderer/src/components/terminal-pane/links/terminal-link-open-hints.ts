@@ -1,8 +1,4 @@
-import {
-  canSourceOwnerOpenInOrca,
-  type HttpLinkActionDestinations
-} from '@/lib/browser/navigation/http-link-destinations'
-import type { HttpLinkSourceOwner } from '@/lib/browser/navigation/http-link-routing'
+import type { HttpLinkActionDestinations } from '@/lib/browser/navigation/http-link-destinations'
 
 export function isMacPlatform(): boolean {
   return navigator.userAgent.includes('Mac')
@@ -42,28 +38,6 @@ export type TerminalUrlOpenHintOptions = {
   openLinksInApp?: boolean
   modifierInverts?: boolean
   showActions?: boolean
-}
-
-// Why: remote owners advertise Orca only when their existing browser route is eligible.
-export function terminalUrlOpenHintOptionsFor(
-  settings:
-    | {
-        openLinksInApp?: boolean
-        openLinksInAppModifierInverts?: boolean
-        activeRuntimeEnvironmentId?: string | null
-      }
-    | null
-    | undefined,
-  sourceOwner?: HttpLinkSourceOwner,
-  canOpenOwnedBrowser = false
-): TerminalUrlOpenHintOptions {
-  const sourceCanOpenInOrca = sourceOwner
-    ? canSourceOwnerOpenInOrca(sourceOwner, canOpenOwnedBrowser)
-    : !settings?.activeRuntimeEnvironmentId?.trim()
-  return {
-    openLinksInApp: settings?.openLinksInApp === true,
-    modifierInverts: settings?.openLinksInAppModifierInverts === true && sourceCanOpenInOrca
-  }
 }
 
 // With inversion, Shift means the other destination; name the resolved one instead of always promising the system browser.

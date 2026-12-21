@@ -3,15 +3,11 @@ import type { GlobalSettings } from '../../../../../shared/global-settings-types
 import { useAppStore } from '../../../store/index'
 import { matchesSettingsSearch } from '../search/settings-search'
 import { getBrowserPaneSearchEntries } from './browser-search'
-import { getBrowserLinkRoutingDescription } from './routing/browser-link-routing-copy'
 import { getBrowserUsePaneSearchEntries } from './use/browser-use-search'
 import { BrowserHomePageSetting } from './BrowserHomePageSetting'
 import { BrowserDefaultZoomSetting } from './BrowserDefaultZoomSetting'
 import { BrowserUseSetup } from './use/BrowserUsePane'
 import { BrowserSearchEngineSetting } from './BrowserSearchEngineSetting'
-import { BrowserLinkRoutingSetting } from './routing/BrowserLinkRoutingSetting'
-import { BrowserLinkRoutingModifierSetting } from './routing/BrowserLinkRoutingModifierSetting'
-import { BrowserLinkRoutingBackgroundSetting } from './routing/BrowserLinkRoutingBackgroundSetting'
 import { BrowserTerminalLinkActionsSetting } from './routing/BrowserTerminalLinkActionsSetting'
 import { BrowserClientHostedRemoteSetting } from './routing/BrowserClientHostedRemoteSetting'
 import { BrowserSshWorkspaceRoutingSetting } from './routing/BrowserSshWorkspaceRoutingSetting'
@@ -114,24 +110,16 @@ export function BrowserPane({ settings, updateSettings }: BrowserPaneProps): Rea
   const showHomePage = matchesSettingsSearch(searchQuery, [browserSearchEntries[0]])
   const showSearchEngine = matchesSettingsSearch(searchQuery, [browserSearchEntries[1]])
   const showDefaultZoom = matchesSettingsSearch(searchQuery, [browserSearchEntries[2]])
-  const showLinkRouting = matchesSettingsSearch(searchQuery, [browserSearchEntries[3]])
-  const showLinkRoutingModifier = matchesSettingsSearch(searchQuery, [browserSearchEntries[4]])
-  const showTerminalLinkActions = matchesSettingsSearch(searchQuery, [browserSearchEntries[5]])
-  const showCookies = matchesSettingsSearch(searchQuery, [browserSearchEntries[7]])
-  const showClientHostedRemote = matchesSettingsSearch(searchQuery, [browserSearchEntries[8]])
-  const showSshWorkspaceRouting = matchesSettingsSearch(searchQuery, [browserSearchEntries[9]])
-  const showUserAgent = matchesSettingsSearch(searchQuery, [browserSearchEntries[10]])
-  const showSitePermissions = matchesSettingsSearch(searchQuery, [browserSearchEntries[11]])
-  const showProfileScope = matchesSettingsSearch(searchQuery, [browserSearchEntries[12]])
-  const showLinkRoutingBackground = matchesSettingsSearch(searchQuery, [browserSearchEntries[13]])
+  const showTerminalLinkActions = matchesSettingsSearch(searchQuery, [browserSearchEntries[3]])
+  const showCookies = matchesSettingsSearch(searchQuery, [browserSearchEntries[5]])
+  const showClientHostedRemote = matchesSettingsSearch(searchQuery, [browserSearchEntries[6]])
+  const showSshWorkspaceRouting = matchesSettingsSearch(searchQuery, [browserSearchEntries[7]])
+  const showUserAgent = matchesSettingsSearch(searchQuery, [browserSearchEntries[8]])
+  const showSitePermissions = matchesSettingsSearch(searchQuery, [browserSearchEntries[9]])
+  const showProfileScope = matchesSettingsSearch(searchQuery, [browserSearchEntries[10]])
   const showPasswords = matchesSettingsSearch(searchQuery, [getBrowserPasswordsSearchEntry(t)])
   const showBrowserUse = matchesSettingsSearch(searchQuery, getBrowserUsePaneSearchEntries())
   const isMac = isMacUserAgent()
-  const linkRoutingDescription = getBrowserLinkRoutingDescription(
-    { isMac },
-    settings.openLinksInAppModifierInverts === true,
-    t
-  )
   const hostLabelOverrides = useMemo(() => getHostDisplayLabelOverrides(settings), [settings])
   const browserSessionHostOptions = useMemo(
     () =>
@@ -254,10 +242,7 @@ export function BrowserPane({ settings, updateSettings }: BrowserPaneProps): Rea
       showSearchEngine ||
       showDefaultZoom ||
       showUserAgent ||
-      showSitePermissions ||
-      showLinkRouting ||
-      showLinkRoutingModifier ||
-      showLinkRoutingBackground ? (
+      showSitePermissions ? (
         <SettingsGroup>
           {showHomePage ? (
             <BrowserHomePageSetting
@@ -289,30 +274,6 @@ export function BrowserPane({ settings, updateSettings }: BrowserPaneProps): Rea
           {showUserAgent ? <BrowserUserAgentSetting hostId={settingsFocusedHostId} /> : null}
 
           {showSitePermissions ? <BrowserSitePermissionsSetting /> : null}
-
-          {showLinkRouting ? (
-            <BrowserLinkRoutingSetting
-              settings={settings}
-              linkRoutingDescription={linkRoutingDescription}
-              isMac={isMac}
-              updateSettings={updateSettings}
-            />
-          ) : null}
-
-          {showLinkRoutingModifier ? (
-            <BrowserLinkRoutingModifierSetting
-              settings={settings}
-              isMac={isMac}
-              updateSettings={updateSettings}
-            />
-          ) : null}
-
-          {showLinkRoutingBackground ? (
-            <BrowserLinkRoutingBackgroundSetting
-              settings={settings}
-              updateSettings={updateSettings}
-            />
-          ) : null}
         </SettingsGroup>
       ) : null}
 

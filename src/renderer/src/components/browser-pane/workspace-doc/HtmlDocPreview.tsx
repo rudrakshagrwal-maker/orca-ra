@@ -1,3 +1,4 @@
+import { openHttpLink } from '@/lib/browser/navigation/http-link-routing'
 // RA: Remove unused surfaces and their startup dependencies from the lean fork.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertCircle, Loader2 } from 'lucide-react'
@@ -34,10 +35,8 @@ import { DocPreviewToolbar } from './doc-preview-toolbar'
 import { useDocPreviewWebviewHistory } from './doc-preview-webview-history'
 import { useDocPreviewGuestFocus } from './use-doc-preview-guest-focus'
 import { useDocPreviewGuestTools } from './use-doc-preview-guest-tools'
-import { useConfirmationDialog } from '@/components/confirmation-dialog-context'
 import { formatClipboardFilePath } from '@/lib/clipboard/clipboard-file-path'
 import { getOpenFileRevealOwner } from '@/lib/files/os-open/reveal-in-file-manager'
-import { subscribeDocPreviewExternalLinkConfirmation } from './doc-preview-external-link-confirmation'
 
 type PreviewState = 'loading' | 'ready' | 'unavailable'
 
@@ -45,7 +44,6 @@ const MAX_ASSET_FAILURES = 50
 
 export function HtmlDocPreview({
   previewId,
-  browserWorkspaceId,
   filePath,
   relativePath,
   worktreeId,
@@ -57,7 +55,6 @@ export function HtmlDocPreview({
   convertedTo = null
 }: HtmlDocPreviewProps): React.JSX.Element {
   const t = useTranslate()
-  const confirm = useConfirmationDialog()
   const containerRef = useRef<HTMLDivElement | null>(null)
   const webviewRef = useRef<Electron.WebviewTag | null>(null)
   const reloadRef = useRef<(() => void) | null>(null)
@@ -213,11 +210,15 @@ export function HtmlDocPreview({
         if (disposed || !containerRef.current) {
           return
         }
-        unsubscribeExternalLinks = subscribeDocPreviewExternalLinkConfirmation(confirm, {
-          grantId: handle.grantId,
-          owner: handle.location.owner,
-          worktreeId,
-          browserWorkspaceId
+        unsubscribeExternalLinks = window.api.docPreview?.onExternalLink?.(({ url, grantId }) => {
+          if (!disposed && grantId === handle.grantId) {
+            openHttpLink(url, {
+              sourceOwner:
+                handle.location.owner.kind === 'ssh'
+                  ? handle.location.owner
+                  : { kind: 'runtime', runtimeEnvironmentId: handle.location.owner.environmentId }
+            })
+          }
         })
         const attached = attachDocPreviewWebview({
           previewId,
@@ -265,8 +266,6 @@ export function HtmlDocPreview({
       detach?.()
     }
   }, [
-    browserWorkspaceId,
-    confirm,
     filePath,
     offerDirectoryAccess,
     previewId,

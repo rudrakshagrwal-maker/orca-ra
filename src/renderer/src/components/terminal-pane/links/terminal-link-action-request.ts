@@ -1,3 +1,4 @@
+import { opensInDefaultApp } from '@/lib/files/open/open-media-file'
 import type { TerminalLinkPointerGesture } from './gestures/terminal-link-pointer-gesture'
 import {
   isTerminalLinkActionActivation,
@@ -50,7 +51,11 @@ export function requestTerminalLinkAction(
   }
   event.preventDefault()
   const middleClick = isTerminalMiddleClickActivation(event)
-  if ((middleClick ? context.middleClickBehavior : context.plainClickBehavior) === 'open') {
+  if (
+    details.kind === 'url' ||
+    (details.kind === 'file' && opensInDefaultApp(details.copyValue ?? details.destination)) ||
+    (middleClick ? context.middleClickBehavior : context.plainClickBehavior) === 'open'
+  ) {
     context.focusTerminal()
     details.primary?.run()
     return true

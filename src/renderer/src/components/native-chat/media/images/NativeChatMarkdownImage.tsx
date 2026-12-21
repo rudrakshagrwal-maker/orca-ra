@@ -213,6 +213,11 @@ function NativeChatMarkdownImagePreview({ src, alt }: MarkdownImageProps): React
       triggerRef={triggerRef}
       triggerStyle={displaySrc && displaySrc === loadedImageSrc ? undefined : footprint}
       onClick={(event) => {
+        if (target && fileLinkContext && imageHref) {
+          event.preventDefault()
+          void nativeChatLinkActions(imageHref, fileLinkContext, t)?.primary.run()
+          return
+        }
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
           if (route.kind === 'file' && imageHref) {
             onFileLinkClick?.(event, imageHref)

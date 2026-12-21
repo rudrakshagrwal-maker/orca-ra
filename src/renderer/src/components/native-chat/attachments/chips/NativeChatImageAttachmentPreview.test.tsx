@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { NativeChatImageAttachments } from '../../media/images/NativeChatImageAttachments'
 import { NativeChatImageAttachmentPreview } from './NativeChatImageAttachmentPreview'
 import type { NativeChatComposerImageAttachment } from './native-chat-image-attachment'
 
@@ -22,6 +23,7 @@ vi.mock('@/lib/workspace/ownership/connection-context', () => ({
 }))
 
 vi.mock('@/components/editor/document-images/useLocalImageSrc', () => ({
+  getLocalImageCacheKey: (path: string) => path,
   useLocalImageSrc: mocks.useLocalImageSrc
 }))
 
@@ -48,39 +50,28 @@ function renderPreview(
   )
 }
 
-async function clickOn(target: Element): Promise<void> {
-  await act(async () => {
-    target.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }))
-    target.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 }))
-    target.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0 }))
-    await new Promise((resolve) => setTimeout(resolve, 0))
-  })
-}
-
 describe('NativeChatImageAttachmentPreview', () => {
-  it('stays open through a click on the chat context menu, but not elsewhere outside', async () => {
+  it('opens the original image with the system app even when a thumbnail is available', () => {
+    const openFilePath = vi.fn(async () => true)
+    vi.stubGlobal('api', { shell: { openFilePath } })
     mocks.useLocalImageSrc.mockReturnValue('blob:on-disk-1')
     renderPreview({ id: 'a1', path: '/tmp/example.png', previewUrl: 'data:thumbnail' })
-    fireEvent.click(screen.getByRole('button', { name: 'Image #1: View image: example.png' }))
-    expect(
-      within(screen.getByRole('dialog'))
-        .getByTestId('pan-zoom-image-canvas')
-        .closest('[data-native-chat-copy-image-src]')
-        ?.getAttribute('data-native-chat-copy-image-src')
-    ).toBe('blob:on-disk-1')
-    const menu = document.body.appendChild(document.createElement('div'))
-    menu.setAttribute('data-native-chat-context-menu', '')
-    const copyItem = menu.appendChild(document.createElement('div'))
-    const elsewhere = document.body.appendChild(document.createElement('div'))
-    // Radix arms its outside-pointer listener a tick after the dialog opens.
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
-
-    await clickOn(copyItem)
-    expect(screen.queryByRole('dialog')).toBeTruthy()
-
-    await clickOn(elsewhere)
+    fireEvent.click(screen.getByRole('button', { name: /example.png/ }))
+    expect(openFilePath).toHaveBeenCalledWith('/tmp/example.png', 'local')
     expect(screen.queryByRole('dialog')).toBeNull()
-    menu.remove()
-    elsewhere.remove()
+  })
+  it('opens a transcript file even if the browser cannot render a thumbnail', () => {
+    const openFilePath = vi.fn(async () => true)
+    vi.stubGlobal('api', { shell: { openFilePath } })
+    vi.stubGlobal('IntersectionObserver', undefined)
+    render(
+      <NativeChatImageAttachments
+        blocks={[{ type: 'image-ref', path: 'C:\\photos\\album #1.HEIC' }]}
+        runtimeContext={{ target: { kind: 'local' }, worktreeId: 'wt', worktreePath: 'C:\\photos' }}
+      />
+    )
+    fireEvent.click(screen.getByRole('button'))
+    expect(openFilePath).toHaveBeenCalledWith('C:\\photos\\album #1.HEIC', 'local')
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })

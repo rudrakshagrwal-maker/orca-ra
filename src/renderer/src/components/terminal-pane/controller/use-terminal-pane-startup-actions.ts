@@ -5,7 +5,6 @@ import { useIssueCommandSplitSettlement } from '../layout/split/use-issue-comman
 import { useRestoredSessionBannerActions } from '../session-restore/use-restored-session-banner-actions'
 
 import { useTerminalQuickCommandEditor } from '../quick-commands/use-terminal-quick-command-editor'
-import { useTerminalLinkRoutingPreference } from '../links/use-terminal-link-routing-preference'
 import { useRef } from 'react'
 import { useTerminalPaneStoreActions } from './use-terminal-pane-store-actions'
 
@@ -25,7 +24,6 @@ export function useTerminalPaneStartupActions(controller: TerminalPaneStoreContr
     managerRef,
     onPtyExit,
     quickCommandEditorHostId,
-    requestLinkRoutingPreference,
     sessionRestoredBannerPaneIds,
     setQuickCommandDraft,
     setQuickCommandEditorHostId,
@@ -39,7 +37,6 @@ export function useTerminalPaneStartupActions(controller: TerminalPaneStoreContr
     shouldMeasureHiddenStartup,
     startup,
     tabId,
-    updateSettings,
     worktreeId
   } = controller
 
@@ -88,11 +85,6 @@ export function useTerminalPaneStartupActions(controller: TerminalPaneStoreContr
   // Startup callbacks can run before the next effect commit.
   // react-doctor-disable-next-line react-doctor/no-ref-current-in-render
   settingsRef.current = settings
-  const { requestOpenLinksInAppPreference } = useTerminalLinkRoutingPreference({
-    requestLinkRoutingPreference,
-    updateSettings,
-    settingsRef
-  })
   const effectiveMacOptionAsAlt = useEffectiveMacOptionAsAlt(settings?.terminalMacOptionAsAlt)
   const macOptionAsAltRef = useRef<MacOptionAsAlt>(effectiveMacOptionAsAlt)
   // Keyboard listeners need the current preference without a render lag.
@@ -117,7 +109,6 @@ export function useTerminalPaneStartupActions(controller: TerminalPaneStoreContr
     saveQuickCommand,
     settleTabStartupCommand,
     settingsRef,
-    requestOpenLinksInAppPreference,
     effectiveMacOptionAsAlt,
     macOptionAsAltRef,
     onPtyExitRef,
