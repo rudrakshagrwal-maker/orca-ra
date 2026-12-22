@@ -71,7 +71,12 @@ const NATIVE_MODULES = [
   'node-pty',
   'cpu-features',
   ...(rebuildPlatform === 'win32'
-    ? ['@orca/windows-registry', '@orca/windows-security', '@vscode/windows-process-tree']
+    ? [
+        '@orca/windows-power',
+        '@orca/windows-registry',
+        '@orca/windows-security',
+        '@vscode/windows-process-tree'
+      ]
     : [])
 ]
 const onlyModules = NATIVE_MODULES.filter((m) => !ignoreModules.includes(m))
@@ -570,6 +575,10 @@ if (failures.length > 0) {
 }
 
 function loadNativeModule(moduleName) {
+  if (moduleName === '@orca/windows-power') {
+    projectRequire(moduleName).isModernStandbyCapable()
+    return
+  }
   if (moduleName === '@orca/windows-registry') {
     const registry = projectRequire(moduleName)
     // Why: the package defers loading its .node addon until the first registry call.

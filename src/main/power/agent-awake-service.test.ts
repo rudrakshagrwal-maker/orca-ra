@@ -26,6 +26,7 @@ it('publishes live agent counts and the result of acquiring the sleep blocker', 
     logger: { debug: vi.fn(), warn: vi.fn() },
     now: () => 1_000,
     platform: 'win32',
+    windowsAssertion: { start: () => false, stop: vi.fn(), dispose: vi.fn() },
     powerMonitor: null
   })
   const publish = vi.fn()
@@ -56,4 +57,56 @@ it('publishes live agent counts and the result of acquiring the sleep blocker', 
     unsubscribe()
     service.dispose()
   }
+})
+
+it('replaces the Electron fallback with a Windows request and releases it on off and dispose', () => {
+  let nativeAvailable = false
+  let nativeHeld = false
+  let electronHeld = false
+  const service = new AgentAwakeService({
+    platform: 'win32',
+    powerMonitor: null,
+    windowsAssertion: {
+      start: () => {
+        nativeHeld = nativeAvailable
+        return nativeHeld
+      },
+      stop: () => {
+        nativeHeld = false
+      },
+      dispose: () => {
+        nativeHeld = false
+      }
+    },
+    blocker: {
+      start: () => {
+        electronHeld = true
+        return 1
+      },
+      stop: () => {
+        electronHeld = false
+      },
+      isStarted: () => electronHeld
+    }
+  })
+
+  try {
+    service.setMode('on')
+    expect(electronHeld).toBe(true)
+    nativeAvailable = true
+    service.setStatuses([])
+    expect(nativeHeld).toBe(true)
+    expect(electronHeld).toBe(false)
+    expect(service.getStatus()).toEqual({ mode: 'on', active: true, workingAgentCount: 0 })
+
+    service.setMode('off')
+    expect(nativeHeld).toBe(false)
+    expect(service.getStatus().active).toBe(false)
+    service.setMode('on')
+    expect(nativeHeld).toBe(true)
+    expect(electronHeld).toBe(false)
+  } finally {
+    service.dispose()
+  }
+  expect(nativeHeld).toBe(false)
 })

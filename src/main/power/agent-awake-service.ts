@@ -6,6 +6,7 @@ import {
 } from '../../shared/computer-awake-mode'
 import { LinuxLidSleepAssertion } from './linux-lid-sleep-assertion'
 import { MacosSystemSleepAssertion } from './macos-system-sleep-assertion'
+import { WindowsPowerRequestAssertion, windowsFallbackBlockerType } from './windows-power-request'
 import { AgentAwakeStatusLease, type AgentAwakeStatus } from './agent-awake-status-lease'
 
 type PowerSaveBlocker = {
@@ -33,6 +34,7 @@ type AgentAwakeServiceOptions = {
   logger?: Logger
   isLiveTurnWorking?: (status: AgentAwakeStatus) => boolean
   macosAssertion?: PlatformAwakeAssertion
+  windowsAssertion?: PlatformAwakeAssertion
   now?: () => number
   platform?: NodeJS.Platform
   powerMonitor?: PowerMonitorEventSource | null
@@ -47,6 +49,7 @@ export class AgentAwakeService {
   private readonly linuxAssertion: PlatformAwakeAssertion
   private readonly logger: Logger
   private readonly macosAssertion: PlatformAwakeAssertion
+  private readonly windowsAssertion: PlatformAwakeAssertion
   private readonly platform: NodeJS.Platform
   private readonly now: () => number
   private readonly statusLease: AgentAwakeStatusLease
@@ -77,6 +80,13 @@ export class AgentAwakeService {
         onUnexpectedFailure: (reason) => this.refresh(reason)
       })
     this.platform = options.platform ?? process.platform
+    this.windowsAssertion =
+      options.windowsAssertion ??
+      new WindowsPowerRequestAssertion({
+        logger: this.logger,
+        platform: this.platform,
+        onUnexpectedFailure: (reason) => this.refresh(reason)
+      })
     const resumeSource = options.powerMonitor === undefined ? powerMonitor : options.powerMonitor
     if (resumeSource) {
       const onResume = () => this.refresh('power-resume')
@@ -130,6 +140,7 @@ export class AgentAwakeService {
     this.statusLease.dispose()
     this.unsubscribeResume?.()
     this.stopBlocker('dispose')
+    this.windowsAssertion.dispose()
     this.macosAssertion.dispose()
     this.linuxAssertion.dispose()
   }
@@ -143,16 +154,23 @@ export class AgentAwakeService {
     const shouldBlock = this.mode === 'on' || (this.mode === 'auto' && runningStatusCount > 0)
     let active = false
     if (shouldBlock) {
-      const macosAssertionActive = this.platform === 'darwin' && this.startMacosAssertion(reason)
-      if (macosAssertionActive) {
-        this.stopBlocker('macos-assertion-active', runningStatusCount)
+      const nativeHeld =
+        (this.platform === 'win32' &&
+          this.runAssertion(this.windowsAssertion, 'start', 'Windows power', reason)) ||
+        (this.platform === 'darwin' &&
+          this.runAssertion(this.macosAssertion, 'start', 'macOS system', reason))
+      if (nativeHeld) {
+        this.stopBlocker('native-assertion-active', runningStatusCount)
       }
-      active = macosAssertionActive || this.startBlocker(reason, runningStatusCount)
-      this.startLinuxAssertion(reason)
+      active = nativeHeld || this.startBlocker(reason, runningStatusCount)
+      if (this.platform === 'linux') {
+        this.runAssertion(this.linuxAssertion, 'start', 'Linux lid', reason)
+      }
     } else {
       this.stopBlocker(reason, runningStatusCount)
-      this.stopMacosAssertion(reason)
-      this.stopLinuxAssertion(reason)
+      this.runAssertion(this.windowsAssertion, 'stop', 'Windows power', reason)
+      this.runAssertion(this.macosAssertion, 'stop', 'macOS system', reason)
+      this.runAssertion(this.linuxAssertion, 'stop', 'Linux lid', reason)
     }
     this.publishStatus({ mode: this.mode, active, workingAgentCount: runningStatusCount })
   }
@@ -181,7 +199,7 @@ export class AgentAwakeService {
     }
     try {
       const id = this.blocker.start(
-        this.platform === 'win32' ? 'prevent-app-suspension' : 'prevent-display-sleep'
+        this.platform === 'win32' ? windowsFallbackBlockerType() : 'prevent-display-sleep'
       )
       this.blockerId = id
       return this.reconcileBlocker('post-start')
@@ -196,52 +214,21 @@ export class AgentAwakeService {
     }
   }
 
-  private startMacosAssertion(reason: string): boolean {
+  private runAssertion(
+    assertion: PlatformAwakeAssertion,
+    action: 'start' | 'stop',
+    label: string,
+    reason: string
+  ): boolean {
     try {
-      return this.macosAssertion.start(reason) !== false
+      return assertion[action](reason) !== false
     } catch (err) {
-      this.logger.warn('[agent-awake] failed to start macOS system sleep assertion', {
+      this.logger.warn(`[agent-awake] failed to ${action} ${label} sleep assertion`, {
         reason,
         mode: this.mode,
         error: err
       })
       return false
-    }
-  }
-
-  private startLinuxAssertion(reason: string): void {
-    try {
-      this.linuxAssertion.start(reason)
-    } catch (err) {
-      this.logger.warn('[agent-awake] failed to start Linux lid sleep assertion', {
-        reason,
-        mode: this.mode,
-        error: err
-      })
-    }
-  }
-
-  private stopMacosAssertion(reason: string): void {
-    try {
-      this.macosAssertion.stop(reason)
-    } catch (err) {
-      this.logger.warn('[agent-awake] failed to stop macOS system sleep assertion', {
-        reason,
-        mode: this.mode,
-        error: err
-      })
-    }
-  }
-
-  private stopLinuxAssertion(reason: string): void {
-    try {
-      this.linuxAssertion.stop(reason)
-    } catch (err) {
-      this.logger.warn('[agent-awake] failed to stop Linux lid sleep assertion', {
-        reason,
-        mode: this.mode,
-        error: err
-      })
     }
   }
 

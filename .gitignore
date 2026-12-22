@@ -29,7 +29,9 @@ native/**/.build/
 native/windows-cli-launcher/target/
 native/windows-agent-hook/target/
 # node-gyp output for the Windows native addons; generated per host and ABI.
+native/windows-power/build/
 native/windows-registry/build/
+native/windows-power/bin/
 native/windows-registry/bin/
 native/windows-security/build/
 native/windows-security/bin/

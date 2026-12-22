@@ -41,7 +41,12 @@ const forceRebuild = process.argv.includes('--force')
 const NATIVE_MODULES = [
   'node-pty',
   ...(process.platform === 'win32'
-    ? ['@orca/windows-registry', '@orca/windows-security', '@vscode/windows-process-tree']
+    ? [
+        '@orca/windows-power',
+        '@orca/windows-registry',
+        '@orca/windows-security',
+        '@vscode/windows-process-tree'
+      ]
     : [])
 ]
 const NODE_PTY_CONPTY_RUNTIME_FILES = ['conpty.dll', 'OpenConsole.exe']
@@ -290,6 +295,10 @@ function loadNativeModule(moduleName) {
           'source. Rebuild it (pnpm run rebuild:electron) rather than using the published prebuild.'
       )
     }
+    return
+  }
+  if (moduleName === '@orca/windows-power') {
+    require(moduleName).isModernStandbyCapable()
     return
   }
   if (moduleName === '@orca/windows-registry') {

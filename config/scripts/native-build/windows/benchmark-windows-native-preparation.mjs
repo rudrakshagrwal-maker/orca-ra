@@ -29,6 +29,7 @@ import {
 
 const addonNames = [
   'node-pty',
+  '@orca/windows-power',
   '@orca/windows-registry',
   '@orca/windows-security',
   '@vscode/windows-process-tree'
@@ -158,6 +159,7 @@ function binaryReceipt(snapshot) {
     join(dirname(require.resolve('node-pty/package.json')), 'build/Release/conpty.node'),
     join(dirname(require.resolve('node-pty/package.json')), 'build/Release/conpty/conpty.dll'),
     join(dirname(require.resolve('node-pty/package.json')), 'build/Release/conpty/OpenConsole.exe'),
+    join(snapshot, 'native/windows-power/build/Release/orca_windows_power.node'),
     join(snapshot, 'native/windows-registry/build/Release/orca_windows_registry.node'),
     join(snapshot, 'native/windows-security/build/Release/orca_windows_security.node'),
     join(

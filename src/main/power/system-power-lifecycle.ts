@@ -30,6 +30,13 @@ export function subscribeSystemPowerLifecycle(listener: SystemPowerLifecycleList
   return () => listeners.delete(listener)
 }
 
+// Windows renews an existing request only on future resumes, without replaying the current state.
+export function onSystemResume(onResume: () => void): () => void {
+  const listener = { onSuspend: () => {}, onResume }
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
 export function publishSystemSuspend(): void {
   state = 'suspended'
   for (const listener of Array.from(listeners)) {
